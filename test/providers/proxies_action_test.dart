@@ -633,6 +633,87 @@ void main() {
   });
 
   group('delayTest', () {
+    test(
+      'one completed node batch summarizes only fresh matching results',
+      () async {
+        const values = <String, int?>{
+          'fast': 99,
+          'medium': 100,
+          'high': 300,
+          'slow': 1000,
+          'timeout': -1,
+          'failure': -2,
+          'missing': null,
+          'mismatch': 40,
+        };
+        when(() => core.asyncTestDelay(_testUrl, any())).thenAnswer((
+          call,
+        ) async {
+          final name = call.positionalArguments[1] as String;
+          final value = values[name];
+          return value == null
+              ? null
+              : Delay(
+                  name: name == 'mismatch' ? 'other' : name,
+                  url: _testUrl,
+                  value: value,
+                );
+        });
+        final container = _delayContainer(buildContainer);
+        final completed = <NodeDelayBatchMetrics>[];
+        final result = await actionOf(container).delayTestNodes(
+          [
+            for (final name in [...values.keys, 'fast'])
+              Proxy(name: name, type: 'ss'),
+          ],
+          _testUrl,
+          onMeasured: completed.add,
+        );
+        expect(result, NodeDelayBatchResult.observed);
+        expect(completed, [
+          (
+            targets: 8,
+            succeeded: 4,
+            timedOut: 1,
+            failed: 1,
+            unobserved: 2,
+            below100: 1,
+            from100To299: 1,
+            from300To999: 1,
+            atLeast1000: 1,
+          ),
+        ]);
+        verify(() => core.asyncTestDelay(_testUrl, any())).called(8);
+      },
+    );
+
+    test(
+      'cancelling an incomplete batch drops already observed bucket counts',
+      () async {
+        final pending = Completer<Delay?>();
+        when(() => core.asyncTestDelay(_testUrl, 'HK-01')).thenAnswer(
+          (_) async => const Delay(name: 'HK-01', url: _testUrl, value: 45),
+        );
+        when(
+          () => core.asyncTestDelay(_testUrl, 'HK-02'),
+        ).thenAnswer((_) => pending.future);
+        final container = _delayContainer(buildContainer);
+        final action = actionOf(container);
+        final completed = <NodeDelayBatchMetrics>[];
+        final result = action.delayTestNodes(
+          const [_proxy, Proxy(name: 'HK-02', type: 'ss')],
+          _testUrl,
+          onMeasured: completed.add,
+        );
+        await Future<void>.delayed(Duration.zero);
+        action.cancelDelayTests();
+        await result;
+        pending.complete(const Delay(name: 'HK-02', url: _testUrl, value: 23));
+        await Future<void>.delayed(Duration.zero);
+        expect(completed, isEmpty);
+      },
+    );
+
     test('collapses identical batches from concurrent entry points', () async {
       final release = Completer<Delay?>();
       when(
@@ -641,11 +722,17 @@ void main() {
       final container = _delayContainer(buildContainer);
       final action = actionOf(container);
       final first = action.delayTest(const [_proxy]);
-      final second = action.delayTestNodes(const [_proxy], _testUrl);
+      final claimed = <NodeDelayBatchMetrics>[];
+      final second = action.delayTestNodes(
+        const [_proxy],
+        _testUrl,
+        onMeasured: claimed.add,
+      );
       verify(() => core.asyncTestDelay(_testUrl, 'HK-01')).called(1);
       release.complete(const Delay(name: 'HK-01', url: _testUrl, value: 12));
       await first;
       expect(await second, NodeDelayBatchResult.observed);
+      expect(claimed, isEmpty);
       expect(container.read(pendingDelayTestsProvider), isEmpty);
     });
 

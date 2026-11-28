@@ -1,3 +1,5 @@
+import '../../providers/zolnit_posthog.dart';
+
 import 'dart:async';
 
 import 'package:fl_clash/common/context.dart';
@@ -84,6 +86,7 @@ class ZolnitPlansPage extends StatefulWidget {
     required this.onOrders,
     required this.onManageRenewals,
     this.compact = false,
+    this.posthog,
   });
 
   final ZolnitSessionController session;
@@ -91,6 +94,7 @@ class ZolnitPlansPage extends StatefulWidget {
   final VoidCallback onOrders;
   final VoidCallback onManageRenewals;
   final bool compact;
+  final ZolnitPosthog? posthog;
 
   @override
   State<ZolnitPlansPage> createState() => _ZolnitPlansPageState();
@@ -349,6 +353,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
   Future<void> _monthly(int planId, int paymentId) async {
     final session = widget.session;
     final generation = session.api.generation;
+    final analyticsGeneration = widget.posthog?.captureGeneration();
     final trade = await session.createMonthlyOrder(
       planId: planId,
       paymentId: paymentId,
@@ -356,6 +361,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
     if (trade == null || !mounted || session.api.generation != generation) {
       return;
     }
+    widget.posthog?.checkoutStarted('monthly', analyticsGeneration);
     widget.onOrderCreated(trade);
   }
 
@@ -394,8 +400,10 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
     if (approved != true || !mounted || session.api.generation != generation) {
       return;
     }
+    final analyticsGeneration = widget.posthog?.captureGeneration();
     final tradeNo = await session.createOrder(planId: plan.id!, period: period);
     if (tradeNo != null && mounted && session.api.generation == generation) {
+      widget.posthog?.checkoutStarted(period, analyticsGeneration);
       widget.onOrderCreated(tradeNo);
     }
   }

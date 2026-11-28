@@ -14033,6 +14033,66 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Usage analytics`
+  String get zolnitAnalyticsConsent {
+    return Intl.message(
+      'Usage analytics',
+      name: 'zolnitAnalyticsConsent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share selected app activity with PostHog in the United States.`
+  String get zolnitAnalyticsConsentDescription {
+    return Intl.message(
+      'Share selected app activity with PostHog in the United States.',
+      name: 'zolnitAnalyticsConsentDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection diagnostics`
+  String get zolnitDiagnosticsConsent {
+    return Intl.message(
+      'Connection diagnostics',
+      name: 'zolnitDiagnosticsConsent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share connection outcomes and timing with PostHog in the United States.`
+  String get zolnitDiagnosticsConsentDescription {
+    return Intl.message(
+      'Share connection outcomes and timing with PostHog in the United States.',
+      name: 'zolnitDiagnosticsConsentDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share feedback`
+  String get zolnitSurveyFeedback {
+    return Intl.message(
+      'Share feedback',
+      name: 'zolnitSurveyFeedback',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Online support could not open. Try again.`
+  String get zolnitWebSupportUnavailable {
+    return Intl.message(
+      'Online support could not open. Try again.',
+      name: 'zolnitWebSupportUnavailable',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

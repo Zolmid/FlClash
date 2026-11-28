@@ -8,6 +8,10 @@
 
 namespace {
 constexpr char kLanding[] = "https://link.zolmid.com/theme/ZolNit/app-login.html";
+constexpr char kOrigin[] = "https://link.zolmid.com";
+bool requires_proof(const std::string& path) {
+  return path == "/#/ticket" || path == "/#/profile";
+}
 struct State {
   GtkWidget* window = nullptr;
   WebKitWebView* web = nullptr;
@@ -68,7 +72,9 @@ gboolean decide_policy(WebKitWebView*, WebKitPolicyDecision* decision,
   auto* request = webkit_navigation_action_get_request(action);
   const gchar* uri = webkit_uri_request_get_uri(request);
   if (!uri || !g_str_has_prefix(uri, "https://link.zolmid.com/") ||
-      (state.pending && !state.code.empty() && std::strcmp(uri, kLanding) != 0)) {
+      (state.pending && std::strcmp(uri, kLanding) != 0 &&
+       ((!state.code.empty()) ||
+        (requires_proof(state.destination) && uri != kOrigin + state.destination)))) {
     webkit_policy_decision_ignore(decision);
     return TRUE;
   }
@@ -80,10 +86,11 @@ gboolean load_failed(WebKitWebView*, WebKitLoadEvent, const gchar*, GError*, gpo
   return FALSE;
 }
 
-struct Evaluation { unsigned long generation; };
+struct Evaluation { unsigned long generation; bool verifying_destination; };
 void evaluated(GObject* object, GAsyncResult* result, gpointer data) {
   auto* eval = static_cast<Evaluation*>(data);
   const auto generation = eval->generation;
+  const bool verifying_destination = eval->verifying_destination;
   delete eval;
   GError* error = nullptr;
 #if WEBKIT_MAJOR_VERSION < 2 || (WEBKIT_MAJOR_VERSION == 2 && WEBKIT_MINOR_VERSION < 40)
@@ -104,19 +111,25 @@ void evaluated(GObject* object, GAsyncResult* result, gpointer data) {
   g_clear_error(&error);
   if (generation != state.generation || object != G_OBJECT(state.web) || !state.pending) return;
   if (!ok) { close_session(); return; }
+  if (requires_proof(state.destination) && !verifying_destination) return;
+  state.destination.clear();
   if (state.timeout) { g_source_remove(state.timeout); state.timeout = 0; }
   respond(true);
 }
 
 void load_changed(WebKitWebView* web, WebKitLoadEvent event, gpointer) {
-  if (event != WEBKIT_LOAD_FINISHED || !state.pending || web != state.web ||
-      state.code.empty() || g_strcmp0(webkit_web_view_get_uri(web), kLanding) != 0) return;
-  const std::string script = "(function(){if(window.top===window && window.location.href==='" +
-      std::string(kLanding) + "' && window.ZolNitWebSession && typeof window.ZolNitWebSession.accept==='function'){window.ZolNitWebSession.accept('" +
-      state.code + "','" + state.destination + "');return true}return false})()";
+  if (event != WEBKIT_LOAD_FINISHED || !state.pending || web != state.web) return;
+  const char* uri = webkit_web_view_get_uri(web);
+  const bool verify = requires_proof(state.destination) && state.code.empty() &&
+      uri && uri == kOrigin + state.destination;
+  if (!verify && (state.code.empty() || g_strcmp0(uri, kLanding) != 0)) return;
+  const std::string script = verify
+      ? "(function(){try{const s=JSON.parse(localStorage.getItem('VUE_NAIVE_ACCESS_TOKEN')||'null');return location.href==='" + std::string(kOrigin) + state.destination + "' && typeof s?.value==='string' && /^Bearer [A-Za-z0-9_]{40,128}$/.test(s.value) && Number.isSafeInteger(s.expire) && s.expire>Date.now() && s.expire<=Date.now()+31*60*1000}catch(_){return false}})()"
+      : "(function(){if(window.top===window && window.location.href==='" +
+          std::string(kLanding) + "' && window.ZolNitWebSession && typeof window.ZolNitWebSession.accept==='function'){window.ZolNitWebSession.accept('" +
+          state.code + "','" + state.destination + "');return true}return false})()";
   state.code.clear();
-  state.destination.clear();
-  auto* eval = new Evaluation{state.generation};
+  auto* eval = new Evaluation{state.generation, verify};
 #if WEBKIT_MAJOR_VERSION < 2 || (WEBKIT_MAJOR_VERSION == 2 && WEBKIT_MINOR_VERSION < 40)
   webkit_web_view_run_javascript(web, script.c_str(), state.cancellable, evaluated, eval);
 #else
@@ -152,7 +165,8 @@ void handle_call(FlMethodChannel*, FlMethodCall* call, gpointer) {
   const char* code = code_value && fl_value_get_type(code_value) == FL_VALUE_TYPE_STRING ? fl_value_get_string(code_value) : nullptr;
   const char* dest = dest_value && fl_value_get_type(dest_value) == FL_VALUE_TYPE_STRING ? fl_value_get_string(dest_value) : nullptr;
   if (!valid_code(code) || !dest || (std::strcmp(dest, "/") != 0 &&
-      std::strcmp(dest, "/#/dashboard") != 0 && std::strcmp(dest, "/theme/ZolNit/downloads.html") != 0)) {
+      std::strcmp(dest, "/#/dashboard") != 0 && !requires_proof(dest) &&
+      std::strcmp(dest, "/theme/ZolNit/downloads.html") != 0)) {
     g_autoptr(FlValue) value = fl_value_new_bool(false);
     fl_method_call_respond_success(call, value, nullptr);
     return;

@@ -4,9 +4,16 @@ import 'session.dart';
 
 const zolnitWebLanding = 'https://link.zolmid.com/theme/ZolNit/app-login.html';
 const zolnitWebOrigin = 'https://link.zolmid.com';
+const zolnitWebSupport = '/#/ticket';
+const zolnitWebFeedback = '/#/profile';
+const zolnitWebAuthenticatedDestinations = {
+  zolnitWebSupport,
+  zolnitWebFeedback,
+};
 const zolnitWebDestinations = {
   '/',
   '/#/dashboard',
+  ...zolnitWebAuthenticatedDestinations,
   '/theme/ZolNit/downloads.html',
 };
 
@@ -43,8 +50,9 @@ class ZolnitWebSessionCoordinator {
     final closing = _closing;
     if (closing != null) return closing;
     if (!_browserActive) return Future.value();
-    _browserActive = false;
-    final operation = browser.close();
+    final operation = Future<void>.sync(browser.close).then((_) {
+      _browserActive = false;
+    });
     _closing = operation;
     return operation.whenComplete(() {
       if (identical(_closing, operation)) _closing = null;
@@ -84,12 +92,15 @@ class ZolnitWebSessionCoordinator {
     final destination = target.toString().startsWith(zolnitWebOrigin)
         ? target.toString().substring(zolnitWebOrigin.length)
         : '';
+    final mustAuthenticate = zolnitWebAuthenticatedDestinations.contains(
+      destination,
+    );
     if (!canAuthorize ||
         !zolnitWebDestinations.contains(destination) ||
         target.toString() != '$zolnitWebOrigin$destination' ||
         !session.authenticated ||
         session.api.origin.origin != zolnitWebOrigin) {
-      return fallback(target);
+      return mustAuthenticate ? false : fallback(target);
     }
     final generation = session.api.generation;
     final accountGeneration = session.accountGeneration;
@@ -124,7 +135,7 @@ class ZolnitWebSessionCoordinator {
     } catch (_) {
       await _closeBrowser().catchError((Object _) {});
     }
-    return current() ? fallback(target) : false;
+    return current() && !mustAuthenticate ? fallback(target) : false;
   }
 
   void cancel() {

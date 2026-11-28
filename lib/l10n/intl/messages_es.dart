@@ -2900,6 +2900,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Todas las regiones",
     ),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("Importe a pagar"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Análisis de uso",
+    ),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Comparte algunos eventos de uso de la app con PostHog en Estados Unidos.",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "Suscripción de App Store con renovación automática",
     ),
@@ -3041,6 +3047,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "No se pueden cargar las sesiones de inicio de sesión por ahora. Inténtalo de nuevo.",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Diagnóstico de conexión",
+    ),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Comparte los resultados y tiempos de conexión con PostHog en Estados Unidos.",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage(
       "Desconectar",
@@ -3582,6 +3594,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage(
       "Solicitudes de soporte",
     ),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
+      "Compartir comentarios",
+    ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage(
       "Sincronizar datos de la cuenta",
     ),
@@ -3625,6 +3640,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "Ver cotización mensual",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "No se pudo abrir el soporte en línea. Inténtalo de nuevo.",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage(
       "Abrir el sitio de ZolNit",

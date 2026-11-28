@@ -1620,5 +1620,11 @@
   "zolnitFreeInviteShort": "友達を招待して無料データを補充",
   "zolnitFreeInviteExplanation": "招待した新規ユーザーが登録するたびに、無料データが月間容量まで補充されます。補充分は累積せず、月次リセット日も変わりません。キャッシュバックとは別の特典です。",
   "zolnitRouteUnverified": "ルートが未選択です。手動をお試しください。",
-  "zolnitChooseRoute": "ルートを選択"
+  "zolnitChooseRoute": "ルートを選択",
+  "zolnitAnalyticsConsent": "利用状況の分析",
+  "zolnitAnalyticsConsentDescription": "アプリの利用状況の一部を米国の PostHog に共有します。",
+  "zolnitDiagnosticsConsent": "接続診断",
+  "zolnitDiagnosticsConsentDescription": "接続結果と所要時間を米国の PostHog に共有します。",
+  "zolnitSurveyFeedback": "フィードバックを送る",
+  "zolnitWebSupportUnavailable": "オンラインサポートを開けませんでした。もう一度お試しください。"
 }

@@ -115,21 +115,44 @@ class _DesktopWebSessionBrowser implements ZolnitWebSessionBrowser {
       ''');
       final loaded = Completer<bool>();
       var sawLanding = false;
+      var verifyingDestination = false;
+      final authenticatedProof =
+          r"""(function(){try{const s=JSON.parse(localStorage.getItem('VUE_NAIVE_ACCESS_TOKEN')||'null');return location.href===EXPECTED_PAGE && typeof s?.value==='string' && /^Bearer [A-Za-z0-9_]{40,128}$/.test(s.value) && Number.isSafeInteger(s.expire) && s.expire>Date.now() && s.expire<=Date.now()+31*60*1000}catch(_){return false}})()"""
+              .replaceFirst(
+                'EXPECTED_PAGE',
+                jsonEncode('$zolnitWebOrigin$destination'),
+              );
       void navigationChanged() {
         final state = window.navigationState.value;
         if (state.url == zolnitWebLanding) sawLanding = true;
-        if (!loaded.isCompleted &&
-            !state.isLoading &&
-            sawLanding &&
-            (state.url == zolnitWebLanding ||
-                state.url == '$zolnitWebOrigin$destination')) {
+        if (loaded.isCompleted || state.isLoading || !sawLanding) return;
+        final atDestination = state.url == '$zolnitWebOrigin$destination';
+        if (zolnitWebAuthenticatedDestinations.contains(destination)) {
+          if (!atDestination || verifyingDestination) return;
+          verifyingDestination = true;
+          unawaited(() async {
+            var verified = false;
+            try {
+              final value = await window.evaluateJavaScript(authenticatedProof);
+              verified =
+                  epoch == _epoch &&
+                  window.navigationState.value.url ==
+                      '$zolnitWebOrigin$destination' &&
+                  (value == true || value == 'true');
+            } catch (_) {}
+            if (!loaded.isCompleted) loaded.complete(verified);
+          }());
+        } else if (state.url == zolnitWebLanding || atDestination) {
           loaded.complete(true);
         }
       }
 
       window.navigationState.addListener(navigationChanged);
       final errors = window.onLoadError.listen((error) {
-        if (!loaded.isCompleted && error.url == zolnitWebLanding) {
+        if (!loaded.isCompleted &&
+            (error.url == zolnitWebLanding ||
+                (zolnitWebAuthenticatedDestinations.contains(destination) &&
+                    error.url == '$zolnitWebOrigin$destination'))) {
           loaded.complete(false);
         }
       });

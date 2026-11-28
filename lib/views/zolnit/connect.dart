@@ -6,6 +6,7 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_connection.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -687,6 +688,8 @@ class _ModeControlState extends ConsumerState<_ModeControl> {
     final session = widget.session;
     final generation = session.api.generation;
     final bundle = session.clientBundle;
+    final telemetry = ref.read(zolnitPosthogProvider);
+    final telemetryGeneration = telemetry.captureGeneration();
     bool sameAccount() =>
         mounted &&
         identical(widget.session, session) &&
@@ -709,6 +712,12 @@ class _ModeControlState extends ConsumerState<_ModeControl> {
                     _ready(),
               );
       if (sameAccount()) {
+        if (applied && next != Mode.direct) {
+          telemetry.featureUsed(
+            next == Mode.rule ? 'routing_rule' : 'routing_global',
+            telemetryGeneration,
+          );
+        }
         setState(() {
           _failed = !applied;
           _failedMode = applied ? null : next;

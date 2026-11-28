@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/proxies/card.dart' show selectGroupProxy;
@@ -48,6 +49,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   String _routingService = 'ai';
   String _query = '';
   Object? _measurementKey;
+  int _measurementRevision = 0;
   Timer? _measurementRetry;
   late int _generation = widget.session.api.generation;
   final _searchController = TextEditingController();
@@ -316,7 +318,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     if (target != null) _selectNode(groupName, target.proxyName);
   }
 
-  Future<NodeDelayBatchResult> _measureNodes() async {
+  Future<NodeDelayBatchResult> _measureNodes({bool manual = false}) async {
     if (!mounted ||
         !ref.read(appVisibleProvider) ||
         ref.read(safeModeProvider) ||
@@ -365,10 +367,46 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     final group = 'zolnit-nodes-${widget.session.api.generation}';
     final testing = ref.read(delayTestingGroupsProvider.notifier);
     if (!testing.start(group)) return NodeDelayBatchResult.unavailable;
+    final revision = ++_measurementRevision;
     try {
+      final telemetry = manual ? ref.read(zolnitPosthogProvider) : null;
+      if (telemetry != null) {
+        telemetry.featureUsed('latency_test', telemetry.captureGeneration());
+      }
+      final generation = telemetry?.captureGeneration(diagnostic: true);
+      final session = widget.session;
       return await ref
           .read(proxiesActionProvider.notifier)
-          .delayTestNodes(proxies, url);
+          .delayTestNodes(
+            proxies,
+            url,
+            onMeasured: generation == null || telemetry == null
+                ? null
+                : (metrics) {
+                    if (!mounted ||
+                        revision != _measurementRevision ||
+                        !identical(session, widget.session)) {
+                      return;
+                    }
+                    telemetry.capture(
+                      'node_latency_batch_completed',
+                      {
+                        'measurement': 'core_proxy_url_test',
+                        'target_count': metrics.targets,
+                        'succeeded': metrics.succeeded,
+                        'timed_out': metrics.timedOut,
+                        'failed': metrics.failed,
+                        'unobserved': metrics.unobserved,
+                        'latency_lt_100_ms': metrics.below100,
+                        'latency_100_299_ms': metrics.from100To299,
+                        'latency_300_999_ms': metrics.from300To999,
+                        'latency_ge_1000_ms': metrics.atLeast1000,
+                      },
+                      generation: generation,
+                      diagnostic: true,
+                    );
+                  },
+          );
     } catch (_) {
       return NodeDelayBatchResult.unavailable;
     } finally {
@@ -487,7 +525,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             if (canTest)
               _DelayTestButton(
                 groupName: 'zolnit-nodes-${widget.session.api.generation}',
-                onPressed: _measureNodes,
+                onPressed: () => _measureNodes(manual: true),
               ),
           ],
         ),

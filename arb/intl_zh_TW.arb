@@ -1620,5 +1620,11 @@
   "zolnitFreeInviteShort": "邀請好友補充免費流量",
   "zolnitFreeInviteExplanation": "每成功邀請一位新用戶註冊，免費流量補充至每月額度。補充不累積，也不改變每月重置日期；此獎勵與返現分開計算。",
   "zolnitRouteUnverified": "暫未選定線路，可切換手動。",
-  "zolnitChooseRoute": "選擇線路"
+  "zolnitChooseRoute": "選擇線路",
+  "zolnitAnalyticsConsent": "使用情況分析",
+  "zolnitAnalyticsConsentDescription": "向美國的 PostHog 分享部分應用程式使用事件。",
+  "zolnitDiagnosticsConsent": "連線診斷",
+  "zolnitDiagnosticsConsentDescription": "向美國的 PostHog 分享連線結果和耗時。",
+  "zolnitSurveyFeedback": "分享使用意見",
+  "zolnitWebSupportUnavailable": "暫時無法開啟線上客服，請重試。"
 }

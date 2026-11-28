@@ -2212,6 +2212,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("모든 서버"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("전체 지역"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("결제 금액"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage("사용 분석"),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "앱 사용 이벤트의 일부를 미국의 PostHog에 공유합니다.",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "App Store 자동 갱신 구독",
     ),
@@ -2335,6 +2339,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesTitle": MessageLookupByLibrary.simpleMessage("로그인 세션"),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "지금은 로그인 세션을 불러올 수 없습니다. 다시 시도해 주세요.",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage("연결 진단"),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "연결 결과와 소요 시간을 미국의 PostHog에 공유합니다.",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("연결 해제"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("연결 해제 중…"),
@@ -2724,6 +2732,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitStatusUnconfirmed": MessageLookupByLibrary.simpleMessage("상태 확인 중"),
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("요금제 선택"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("지원 요청"),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("의견 보내기"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("계정 데이터 동기화"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("계정 데이터가 동기화되었습니다"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("계정 데이터 동기화 중…"),
@@ -2750,6 +2759,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "업데이트가 준비되었습니다. ZolNit를 다시 시작하면 적용됩니다",
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage("월간 견적 보기"),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "온라인 지원을 열 수 없습니다. 다시 시도해 주세요.",
+    ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage("ZolNit 웹사이트 열기"),
     "zolnitWelcome": MessageLookupByLibrary.simpleMessage("다시 오신 것을 환영합니다"),
     "zolnitWorkspace": MessageLookupByLibrary.simpleMessage("내 작업 공간"),

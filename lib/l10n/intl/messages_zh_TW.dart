@@ -2026,6 +2026,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("全部線路"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("全部地區"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("應付金額"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage("使用情況分析"),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "向美國的 PostHog 分享部分應用程式使用事件。",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "App Store 自動續訂訂閱",
     ),
@@ -2139,6 +2143,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesTitle": MessageLookupByLibrary.simpleMessage("登入工作階段"),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "暫時無法取得登入工作階段，請重試。",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage("連線診斷"),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "向美國的 PostHog 分享連線結果和耗時。",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("中斷連線"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("正在中斷連線…"),
@@ -2476,6 +2484,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitStatusUnconfirmed": MessageLookupByLibrary.simpleMessage("狀態待確認"),
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("選擇方案"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("客服諮詢"),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("分享使用意見"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("同步帳號資料"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("帳號資料已同步"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("正在同步帳號資料…"),
@@ -2500,6 +2509,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "更新已準備好，重新啟動 ZolNit 後生效",
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage("查看包月報價"),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "暫時無法開啟線上客服，請重試。",
+    ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage("開啟 ZolNit 網站"),
     "zolnitWelcome": MessageLookupByLibrary.simpleMessage("歡迎回來"),
     "zolnitWorkspace": MessageLookupByLibrary.simpleMessage("我的空間"),

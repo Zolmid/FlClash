@@ -1620,5 +1620,11 @@
   "zolnitFreeInviteShort": "Пригласите друга и пополните бесплатный трафик",
   "zolnitFreeInviteExplanation": "Каждая успешная регистрация нового приглашённого пользователя пополняет бесплатный трафик до месячного лимита. Пополнения не накапливаются и не меняют дату месячного обновления. Это отдельная от кешбэка награда.",
   "zolnitRouteUnverified": "Маршрут не выбран. Попробуйте ручной режим.",
-  "zolnitChooseRoute": "Выбрать маршрут"
+  "zolnitChooseRoute": "Выбрать маршрут",
+  "zolnitAnalyticsConsent": "Аналитика использования",
+  "zolnitAnalyticsConsentDescription": "Отправлять отдельные события использования приложения в PostHog в США.",
+  "zolnitDiagnosticsConsent": "Диагностика подключения",
+  "zolnitDiagnosticsConsentDescription": "Отправлять результаты и время подключения в PostHog в США.",
+  "zolnitSurveyFeedback": "Поделиться отзывом",
+  "zolnitWebSupportUnavailable": "Не удалось открыть онлайн-поддержку. Попробуйте ещё раз."
 }

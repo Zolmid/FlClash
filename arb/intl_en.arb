@@ -1620,5 +1620,11 @@
   "zolnitFreeInviteShort": "Invite a friend to refill free data",
   "zolnitFreeInviteExplanation": "Each successful new invited registration refills your free data up to the monthly allowance. Refills do not accumulate or change your monthly reset date. This is separate from cashback.",
   "zolnitRouteUnverified": "No route selected. Try Manual.",
-  "zolnitChooseRoute": "Choose route"
+  "zolnitChooseRoute": "Choose route",
+  "zolnitAnalyticsConsent": "Usage analytics",
+  "zolnitAnalyticsConsentDescription": "Share selected app activity with PostHog in the United States.",
+  "zolnitDiagnosticsConsent": "Connection diagnostics",
+  "zolnitDiagnosticsConsentDescription": "Share connection outcomes and timing with PostHog in the United States.",
+  "zolnitSurveyFeedback": "Share feedback",
+  "zolnitWebSupportUnavailable": "Online support could not open. Try again."
 }

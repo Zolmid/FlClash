@@ -2262,6 +2262,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("すべてのサーバー"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("すべての地域"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("支払い金額"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage("利用状況の分析"),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "アプリの利用状況の一部を米国の PostHog に共有します。",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "App Store の自動更新サブスクリプション",
     ),
@@ -2379,6 +2383,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesTitle": MessageLookupByLibrary.simpleMessage("ログインセッション"),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "ログインセッションを取得できません。もう一度お試しください。",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage("接続診断"),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "接続結果と所要時間を米国の PostHog に共有します。",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("切断"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("切断中…"),
@@ -2770,6 +2778,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitStatusUnconfirmed": MessageLookupByLibrary.simpleMessage("状態を確認中"),
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("プランを選ぶ"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("サポート依頼"),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("フィードバックを送る"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("アカウントデータを同期"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("アカウントデータを同期しました"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("アカウントデータを同期中…"),
@@ -2797,6 +2806,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "月額の見積もりを表示",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "オンラインサポートを開けませんでした。もう一度お試しください。",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage("ZolNit サイトを開く"),
     "zolnitWelcome": MessageLookupByLibrary.simpleMessage("おかえりなさい"),

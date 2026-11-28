@@ -32,8 +32,9 @@ List<Json> _prepareHelpArticles(List<Json> articles) => [
 ];
 
 class ZolnitHelpPage extends StatefulWidget {
-  const ZolnitHelpPage({super.key, required this.session});
+  const ZolnitHelpPage({super.key, required this.session, this.openWebSupport});
   final ZolnitSessionController session;
+  final Future<bool> Function()? openWebSupport;
 
   @override
   State<ZolnitHelpPage> createState() => _ZolnitHelpPageState();
@@ -45,6 +46,8 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
   List<Json> _articles = const [];
   List<ZolnitTicket> _tickets = const [];
   bool _loading = false;
+  bool _openingWeb = false;
+  bool _webFailed = false;
   bool _started = false;
   String? _error;
 
@@ -125,6 +128,27 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
       }
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openWeb() async {
+    final open = widget.openWebSupport;
+    if (open == null || !_current || _openingWeb) return;
+    setState(() {
+      _openingWeb = true;
+      _webFailed = false;
+    });
+    var opened = false;
+    try {
+      opened = await open();
+    } catch (_) {
+    } finally {
+      if (_current) {
+        setState(() {
+          _openingWeb = false;
+          _webFailed = !opened;
+        });
+      }
     }
   }
 
@@ -227,8 +251,15 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
                   ZolnitSectionHeading(
                     title: text.zolnitSupportTickets,
                     actionLabel: text.zolnitNewTicket,
-                    onAction: () => _compose(),
+                    onAction: _openingWeb
+                        ? null
+                        : () => unawaited(
+                            widget.openWebSupport == null
+                                ? _compose()
+                                : _openWeb(),
+                          ),
                   ),
+                  if (_webFailed) Text(text.zolnitWebSupportUnavailable),
                   for (final ticket in _tickets)
                     ListTile(
                       title: Text(ticket.subject),

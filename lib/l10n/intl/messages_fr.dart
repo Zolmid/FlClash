@@ -2902,6 +2902,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Toutes les régions",
     ),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("Montant à payer"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Analyse de l’utilisation",
+    ),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Partage certains événements d’utilisation avec PostHog aux États-Unis.",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "Abonnement App Store à renouvellement automatique",
     ),
@@ -3049,6 +3055,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "Impossible de charger les sessions de connexion pour le moment. Veuillez réessayer.",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Diagnostic de connexion",
+    ),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Partage les résultats et délais de connexion avec PostHog aux États-Unis.",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage(
       "Déconnecter",
@@ -3590,6 +3602,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage(
       "Demandes d’assistance",
     ),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
+      "Donner mon avis",
+    ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage(
       "Synchroniser les données du compte",
     ),
@@ -3635,6 +3650,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "Voir le devis mensuel",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Impossible d’ouvrir l’assistance en ligne. Réessayez.",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage(
       "Ouvrir le site ZolNit",

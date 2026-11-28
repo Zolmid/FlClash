@@ -47,8 +47,9 @@ class _RecordingProxies extends ProxiesAction {
   @override
   Future<NodeDelayBatchResult> delayTestNodes(
     List<Proxy> proxies,
-    String testUrl,
-  ) async {
+    String testUrl, {
+    void Function(NodeDelayBatchMetrics)? onMeasured,
+  }) async {
     measurements.add((proxies.map((proxy) => proxy.name).toList(), testUrl));
     final blocked = blockedMeasurement;
     blockedMeasurement = null;

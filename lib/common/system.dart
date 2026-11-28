@@ -20,6 +20,8 @@ class System {
   static final _getEffectiveUid = DynamicLibrary.process()
       .lookupFunction<Uint32 Function(), int Function()>('geteuid');
   bool _isTV = false;
+  String? telemetryOsVersion;
+  String? telemetryDeviceType;
 
   @visibleForTesting
   ProcessRunner runProcess = Process.run;
@@ -62,6 +64,29 @@ class System {
         }.contains,
       ),
       _ => false,
+    };
+    final release = switch (deviceInfo) {
+      AndroidDeviceInfo(:final version) => version.release,
+      IosDeviceInfo(:final systemVersion) => systemVersion,
+      MacOsDeviceInfo(:final majorVersion, :final minorVersion) =>
+        '$majorVersion.$minorVersion',
+      WindowsDeviceInfo(:final majorVersion, :final buildNumber) =>
+        majorVersion == 10 && buildNumber >= 22000 ? '11' : '$majorVersion',
+      LinuxDeviceInfo(:final versionId) => versionId,
+      _ => null,
+    };
+    telemetryOsVersion = release == null
+        ? null
+        : RegExp(
+            r'^([1-9][0-9]?)(?:\.([0-9]{1,2}))?(?:\b|\.)',
+          ).firstMatch(release)?.group(0)?.replaceFirst(RegExp(r'\.$'), '');
+    telemetryDeviceType = switch (deviceInfo) {
+      IosDeviceInfo(:final model) => model == 'iPad' ? 'tablet' : 'mobile',
+      AndroidDeviceInfo() => _isTV ? 'tv' : 'mobile',
+      MacOsDeviceInfo() ||
+      WindowsDeviceInfo() ||
+      LinuxDeviceInfo() => 'desktop',
+      _ => null,
     };
     return switch (Platform.operatingSystem) {
       'macos' => (deviceInfo as MacOsDeviceInfo).majorVersion,

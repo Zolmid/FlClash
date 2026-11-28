@@ -1620,5 +1620,11 @@
   "zolnitFreeInviteShort": "Invitez un ami pour recharger vos données gratuites",
   "zolnitFreeInviteExplanation": "Chaque inscription réussie d’une personne invitée recharge vos données gratuites jusqu’au quota mensuel. Les recharges ne se cumulent pas et ne changent pas la date de réinitialisation mensuelle. Cet avantage est distinct du cashback.",
   "zolnitRouteUnverified": "Aucune route sélectionnée. Essayez le mode manuel.",
-  "zolnitChooseRoute": "Choisir une route"
+  "zolnitChooseRoute": "Choisir une route",
+  "zolnitAnalyticsConsent": "Analyse de l’utilisation",
+  "zolnitAnalyticsConsentDescription": "Partage certains événements d’utilisation avec PostHog aux États-Unis.",
+  "zolnitDiagnosticsConsent": "Diagnostic de connexion",
+  "zolnitDiagnosticsConsentDescription": "Partage les résultats et délais de connexion avec PostHog aux États-Unis.",
+  "zolnitSurveyFeedback": "Donner mon avis",
+  "zolnitWebSupportUnavailable": "Impossible d’ouvrir l’assistance en ligne. Réessayez."
 }

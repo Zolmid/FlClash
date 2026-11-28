@@ -14,8 +14,34 @@ import 'common/app_data.dart';
 import 'common/common.dart';
 import 'common/preferences_store.dart';
 import 'common/window.dart';
+import 'providers/zolnit_posthog.dart';
 
 void main(List<String> args) {
+  ProviderContainer? readyContainer;
+  void captureError(
+    Object error,
+    StackTrace? stack, {
+    required bool framework,
+  }) {
+    try {
+      final container = readyContainer;
+      if (container != null && container.exists(zolnitPosthogProvider)) {
+        container
+            .read(zolnitPosthogProvider)
+            .dartError(error, stack, framework: framework);
+      }
+    } catch (_) {}
+  }
+
+  void logError(Object error, StackTrace? stack) {
+    Future.microtask(() {
+      commonPrint.log(
+        'exception: $error stack: $stack',
+        logLevel: LogLevel.warning,
+      );
+    });
+  }
+
   runZonedGuarded(
     () async {
       WidgetsFlutterBinding.ensureInitialized();
@@ -28,12 +54,8 @@ void main(List<String> args) {
         linkManager.seedInitialLink(args);
       }
       FlutterError.onError = (details) {
-        Future.microtask(() {
-          commonPrint.log(
-            'exception: ${details.exception} stack: ${details.stack}',
-            logLevel: LogLevel.warning,
-          );
-        });
+        captureError(details.exception, details.stack, framework: true);
+        logError(details.exception, details.stack);
       };
       try {
         await RustLib.init();
@@ -42,6 +64,7 @@ void main(List<String> args) {
         await FlClashHttpOverrides.trustCoreRoots();
         HttpOverrides.global = FlClashHttpOverrides(container);
         request.attach(container.read);
+        readyContainer = container;
         runApp(
           UncontrolledProviderScope(
             container: container,
@@ -61,9 +84,8 @@ void main(List<String> args) {
       }
     },
     (error, stack) {
-      FlutterError.reportError(
-        FlutterErrorDetails(exception: error, stack: stack),
-      );
+      captureError(error, stack, framework: false);
+      logError(error, stack);
     },
   );
 }

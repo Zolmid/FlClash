@@ -2657,6 +2657,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("All servers"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("All regions"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("Amount due"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Usage analytics",
+    ),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Share selected app activity with PostHog in the United States.",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "Auto-renewing App Store subscription",
     ),
@@ -2796,6 +2802,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "Unable to load login sessions right now. Please try again.",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Connection diagnostics",
+    ),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Share connection outcomes and timing with PostHog in the United States.",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage(
       "Disconnect",
@@ -3299,6 +3311,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage(
       "Support requests",
     ),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
+      "Share feedback",
+    ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("Sync account data"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("Account data synced"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage(
@@ -3340,6 +3355,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "View monthly quote",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Online support could not open. Try again.",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage(
       "Open ZolNit website",

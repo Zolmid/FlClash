@@ -31,6 +31,8 @@ class ZolnitAccountPage extends StatefulWidget {
     required this.logout,
     required this.onCheckout,
     required this.showRewards,
+    this.openSurvey,
+    this.onRenewalCancelled,
     this.compact = false,
   });
 
@@ -43,6 +45,8 @@ class ZolnitAccountPage extends StatefulWidget {
   final VoidCallback logout;
   final ValueChanged<String> onCheckout;
   final VoidCallback showRewards;
+  final VoidCallback? openSurvey;
+  final Future<void> Function()? onRenewalCancelled;
   final bool compact;
 
   @override
@@ -85,6 +89,8 @@ class _ZolnitAccountPageState extends State<ZolnitAccountPage> {
               openHelp: widget.openHelp,
               logout: widget.logout,
               showRewards: widget.showRewards,
+              openSurvey: widget.openSurvey,
+              onRenewalCancelled: widget.onRenewalCancelled,
               compact: widget.compact,
             ),
             ZolnitAccountTab.orders => ZolnitOrdersPage(
@@ -110,6 +116,8 @@ class _AccountInfoTab extends StatefulWidget {
     required this.openHelp,
     required this.logout,
     required this.showRewards,
+    this.openSurvey,
+    this.onRenewalCancelled,
     this.compact = false,
   });
 
@@ -119,6 +127,8 @@ class _AccountInfoTab extends StatefulWidget {
   final VoidCallback openHelp;
   final VoidCallback logout;
   final VoidCallback showRewards;
+  final VoidCallback? openSurvey;
+  final Future<void> Function()? onRenewalCancelled;
   final bool compact;
 
   @override
@@ -312,9 +322,19 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
       ),
     );
     if (approved == true && _current(generation)) {
-      await (resume
-          ? widget.session.resumeRenewal(id)
-          : widget.session.cancelRenewal(id));
+      final session = widget.session;
+      final wasEnabled = ZolnitRenewal.fromOverview(
+        session.billingOverview,
+      ).any((row) => row.id == id && row.state == RenewalState.enabled);
+      await (resume ? session.resumeRenewal(id) : session.cancelRenewal(id));
+      if (!resume &&
+          wasEnabled &&
+          _current(generation) &&
+          ZolnitRenewal.fromOverview(
+            session.billingOverview,
+          ).any((row) => row.id == id && row.state == RenewalState.disabled)) {
+        unawaited(widget.onRenewalCancelled?.call());
+      }
     }
   }
 
@@ -516,6 +536,16 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
               ),
               trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 16),
               onTap: action,
+            ),
+          if (widget.openSurvey case final open?)
+            ListTile(
+              leading: GlyphIcon(AppGlyphs.help, size: 22, color: colors.muted),
+              title: Text(
+                text.zolnitSurveyFeedback,
+                style: zolnitText(context, 13, weight: FontWeight.w600),
+              ),
+              trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 16),
+              onTap: open,
             ),
         ],
       ),

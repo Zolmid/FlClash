@@ -3,13 +3,17 @@ import 'dart:collection';
 
 import 'package:fl_clash/common/context.dart';
 import 'package:fl_clash/common/inbox_coordinator.dart';
-import 'package:fl_clash/enum/enum.dart' show MessageLevel;
+import 'package:fl_clash/common/posthog_vpn.dart';
+import 'package:fl_clash/common/system.dart';
+import 'package:fl_clash/enum/enum.dart' show CoreStatus, MessageLevel;
+import 'package:fl_clash/plugins/service.dart' show TunnelState;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_registration.dart';
 import 'package:fl_clash/providers/zolnit_web_session.dart';
 import 'package:fl_clash/providers/zolnit_realtime.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -68,6 +72,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   int? _observedGeneration;
   bool _foreground = true;
   late final ZolnitSessionController _session;
+  late final ZolnitPosthog _posthog;
   late final ZolnitRegistrationCoordinator _registration;
   ZolnitWebSessionCoordinator? _webSession;
   late final ZolnitInboxCoordinator _inbox;
@@ -82,6 +87,10 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   CommonAction? _cachedActions;
   bool _updateHintsHealthy = false;
   final _brandKey = GlobalKey();
+  PosthogVpnAttempt? _vpnAttempt;
+  int _vpnActionRevision = 0;
+  bool _vpnActionPending = false;
+  bool _openingSurvey = false;
 
   BuildContext get _brandContext => _brandKey.currentContext ?? context;
 
@@ -89,7 +98,11 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _session = ref.read(zolnitSessionProvider)..addListener(_sessionChanged);
+    _posthog = ref.read(zolnitPosthogProvider)..addListener(_telemetryChanged);
+    _posthog.setForeground(_foreground);
     _registration = ref.read(zolnitRegistrationProvider);
     _inbox = ZolnitInboxCoordinator(
       api: () => _session.api,
@@ -114,8 +127,35 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     ref.listenManual(initProvider, (_, ready) {
       if (ready) unawaited(_refreshData(force: true));
     });
+    ref.listenManual(isStartProvider, (_, _) => _connectionChanged());
+    ref.listenManual(coreStatusProvider, (_, _) => _connectionChanged());
+    ref.listenManual(tunnelStateProvider, (_, _) => _connectionChanged());
+    ref.listenManual(
+      desktopListenersReadyProvider,
+      (_, _) => _connectionChanged(),
+    );
     _armRefresh();
     scheduleMicrotask(_sessionChanged);
+  }
+
+  void _telemetryChanged() {
+    if (mounted) {
+      if (_openingSurvey && !_posthog.surveyAvailable) _webSession?.cancel();
+      _connectionChanged();
+      setState(() {});
+    }
+  }
+
+  bool _confirmedConnection() =>
+      !ref.read(safeModeProvider) &&
+      ref.read(isStartProvider) &&
+      ref.read(coreStatusProvider) == CoreStatus.connected &&
+      (system.isMobile
+          ? ref.read(tunnelStateProvider) == TunnelState.connected
+          : system.isDesktop && ref.read(desktopListenersReadyProvider));
+
+  void _connectionChanged() {
+    if (mounted) _posthog.connectionObserved(_confirmedConnection());
   }
 
   DateTime get _now => ref.read(zolnitBundleClockProvider)();
@@ -329,10 +369,15 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final wasForeground = _foreground;
     _foreground = state == AppLifecycleState.resumed;
+    if (wasForeground != _foreground && mounted) setState(() {});
+    _posthog.setForeground(_foreground);
+    if (_foreground) _connectionChanged();
+    if (!_foreground) _posthog.clearNetworkObservation();
     if (!_foreground) _reportUpdateHints(false);
     _armRefresh();
     _realtime?.setForeground(_foreground);
     if (!_foreground) return;
+    if (!wasForeground) unawaited(_posthog.refreshSurveyEligibility());
     if (_session.api.clientPlatform != 'ios') {
       unawaited(_refreshData(force: true));
       return;
@@ -351,6 +396,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
 
   @override
   void dispose() {
+    _vpnAttempt?.cancel();
     _refreshTimer?.cancel();
     _reportUpdateHints(false);
     unawaited(_realtime?.dispose() ?? Future<void>.value());
@@ -360,6 +406,8 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     _registration.cancel();
     _webSession?.cancel();
     _session.removeListener(_sessionChanged);
+    _posthog.removeListener(_telemetryChanged);
+    _posthog.clearNetworkObservation();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -596,11 +644,47 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     await _registration.start();
   }
 
+  Future<bool> _openWebSupport() {
+    final browser =
+        _webSession ??
+        ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
+    _webSession = browser;
+    return browser.open(Uri.parse('$zolnitWebOrigin$zolnitWebSupport'));
+  }
+
+  Future<void> _openSurvey() async {
+    if (_openingSurvey || !_posthog.surveyAvailable) return;
+    _openingSurvey = true;
+    try {
+      final browser =
+          _webSession ??
+          ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
+      _webSession = browser;
+      final open = await browser.open(
+        Uri.parse('$zolnitWebOrigin$zolnitWebFeedback'),
+      );
+      if (!open && mounted && _posthog.surveyAvailable) {
+        context.showNotifier(
+          context.appLocalizations.zolnitFailure,
+          level: MessageLevel.error,
+        );
+      }
+    } finally {
+      _openingSurvey = false;
+    }
+  }
+
   void _openHelp(BuildContext from) {
+    _posthog.helpOpened('support_entry');
     unawaited(
       openZolnitPage<void>(
         from,
-        ZolnitHelpPage(session: ref.read(zolnitSessionProvider)),
+        ZolnitHelpPage(
+          session: ref.read(zolnitSessionProvider),
+          openWebSupport: _session.api.distribution == 'direct'
+              ? _openWebSupport
+              : null,
+        ),
       ),
     );
   }
@@ -640,6 +724,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   Future<void> _signedIn() async {
+    _posthog.explicitSignIn();
     final session = ref.read(zolnitSessionProvider);
     await Future.wait([session.refreshBilling(), _sync()]);
   }
@@ -676,15 +761,86 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     }
   }
 
+  bool _canObserveNetwork() =>
+      mounted &&
+      _foreground &&
+      !ref.read(safeModeProvider) &&
+      !ref.read(isStartProvider) &&
+      (system.isMobile
+          ? ref.read(tunnelStateProvider) == TunnelState.disconnected
+          : system.isDesktop && !ref.read(desktopListenersReadyProvider));
+
   Future<void> _connect() async {
     final session = ref.read(zolnitSessionProvider);
     final generation = session.api.generation;
+    final running = !ref.read(isStartProvider);
+    final actionRevision = ++_vpnActionRevision;
+    _vpnActionPending = true;
+    _vpnAttempt?.cancel();
+    _vpnAttempt = null;
+    PosthogVpnAttempt? attempt;
+    var observationOpen = running;
+    if (running && session.authenticated && !ref.read(safeModeProvider)) {
+      try {
+        final telemetry = ref.read(zolnitPosthogProvider);
+        final analytics = telemetry.captureGeneration();
+        final diagnostic = telemetry.captureGeneration(diagnostic: true);
+        if (analytics != null || diagnostic != null) {
+          attempt = PosthogVpnAttempt(
+            capture: telemetry.capture,
+            analyticsGeneration: analytics,
+            diagnosticGeneration: diagnostic,
+            current: () =>
+                mounted &&
+                session.authenticated &&
+                session.api.generation == generation &&
+                identical(_vpnAttempt, attempt),
+            confirmed: _confirmedConnection,
+          );
+          final recorded = _vpnAttempt = attempt;
+          if (diagnostic != null) {
+            unawaited(
+              telemetry.observeNetworkBeforeConnect(
+                disconnected: () =>
+                    observationOpen &&
+                    identical(_vpnAttempt, recorded) &&
+                    _canObserveNetwork(),
+              ),
+            );
+          }
+        }
+      } catch (_) {
+        // Analytics must never prevent a connection.
+      }
+    }
     var applied = false;
     try {
-      applied = await _setConnection(!ref.read(isStartProvider));
+      applied = await _setConnection(
+        running,
+        beforeStart: () {
+          observationOpen = false;
+          try {
+            final observed = _posthog.takeNetworkObservation();
+            if (_canObserveNetwork() && identical(_vpnAttempt, attempt)) {
+              attempt?.networkContext = observed;
+            }
+          } catch (_) {
+            _posthog.clearNetworkObservation();
+          }
+        },
+      );
     } catch (_) {
       applied = false;
+    } finally {
+      observationOpen = false;
+      if (mounted && actionRevision == _vpnActionRevision) {
+        setState(() => _vpnActionPending = false);
+      }
     }
+    attempt?.completed(
+      applied,
+      failureReason: _syncFailed ? 'configuration' : 'platform_failure',
+    );
     if (mounted &&
         session.authenticated &&
         session.api.generation == generation &&
@@ -697,7 +853,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     }
   }
 
-  Future<bool> _setConnection(bool running) async {
+  Future<bool> _setConnection(bool running, {VoidCallback? beforeStart}) async {
     if (ref.read(safeModeProvider)) return false;
     if (!running) {
       return ref.read(setupActionProvider.notifier).setRunning(false);
@@ -723,6 +879,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
       setState(() => _syncFailed = true);
       return false;
     }
+    beforeStart?.call();
     ref.read(currentProfileIdProvider.notifier).value = id;
     return ref
         .read(setupActionProvider.notifier)
@@ -894,6 +1051,39 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                     openRecovery: () => unawaited(_website('/forgetpassword')),
                   );
                 }
+                final modalCurrent = ModalRoute.isCurrentOf(context) ?? true;
+                final safePage =
+                    !_showingRewards &&
+                    !_showingPreferences &&
+                    _cashierTradeNo == null &&
+                    _popupRoute == null &&
+                    modalCurrent;
+                final eventRoute = safePage && _foreground
+                    ? const ['connect', 'nodes', 'plans', 'account'][_selected]
+                    : null;
+                final frameRoute = _pageTransition;
+                final frameForeground = _foreground;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted ||
+                      frameRoute != _pageTransition ||
+                      frameForeground != _foreground) {
+                    return;
+                  }
+                  _posthog.screen(
+                    eventRoute,
+                    plansReady: session.planList.isNotEmpty,
+                  );
+                  if (eventRoute == 'connect' &&
+                      !_vpnActionPending &&
+                      _canObserveNetwork()) {
+                    unawaited(
+                      _posthog.observeNetworkBeforeConnect(
+                        disconnected: () => _canObserveNetwork(),
+                        refreshIfStale: false,
+                      ),
+                    );
+                  }
+                });
                 final text = context.appLocalizations;
                 final labels = [
                   text.connection,
@@ -949,6 +1139,11 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                                 openPlans: () => _select(2),
                               ),
                             ),
+                            if (_posthog.helpShortcuts)
+                              TextButton(
+                                onPressed: () => _openHelp(context),
+                                child: Text(text.zolnitHelpSupport),
+                              ),
                             _HomeInvitationCard(
                               onTap: _showInvitations,
                               freePlan: session.usage?.freePlan != null,
@@ -970,6 +1165,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                           key: const ValueKey('zolnit-plans'),
                           session: session,
                           onOrderCreated: _showCashier,
+                          posthog: _posthog,
                           onOrders: _showOrders,
                           onManageRenewals: () => _select(3),
                           compact: false,
@@ -989,6 +1185,10 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                           logout: _logout,
                           onCheckout: _showCashier,
                           showRewards: _showRewards,
+                          openSurvey: _posthog.surveyAvailable
+                              ? _openSurvey
+                              : null,
+                          onRenewalCancelled: _posthog.refreshSurveyEligibility,
                         ),
                       };
                 return PopScope(

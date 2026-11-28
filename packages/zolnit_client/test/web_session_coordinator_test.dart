@@ -51,6 +51,57 @@ class TestBrowser implements ZolnitWebSessionBrowser {
 }
 
 void main() {
+  test(
+    'support and feedback require exact authenticated destinations',
+    () async {
+      final api = XboardClient(
+        origin: Uri.parse(zolnitWebOrigin),
+        client: MockClient(
+          (_) async => http.Response(
+            jsonEncode({
+              'data': {'code': code},
+            }),
+            200,
+          ),
+        ),
+      )..setAuthorization('Bearer current');
+      final session = TestSession(api, true);
+      final browser = TestBrowser()..result = false;
+      final fallback = <Uri>[];
+      final controller = ZolnitWebSessionCoordinator(
+        session: session,
+        browser: browser,
+        fallback: (target) async {
+          fallback.add(target);
+          return true;
+        },
+      );
+      addTearDown(() {
+        controller.dispose();
+        session.dispose();
+        api.close();
+      });
+      for (final path in zolnitWebAuthenticatedDestinations) {
+        expect(
+          await controller.open(Uri.parse('$zolnitWebOrigin$path')),
+          isFalse,
+        );
+        expect(browser.destination, path);
+      }
+      expect(browser.closes, 2);
+      expect(fallback, isEmpty);
+      session.authenticated = false;
+      for (final path in zolnitWebAuthenticatedDestinations) {
+        expect(
+          await controller.open(Uri.parse('$zolnitWebOrigin$path')),
+          isFalse,
+        );
+      }
+      expect(browser.opens, 2);
+      expect(fallback, isEmpty);
+    },
+  );
+
   test('different destinations open separately in request order', () async {
     final api = XboardClient(
       origin: Uri.parse(zolnitWebOrigin),

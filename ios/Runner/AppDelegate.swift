@@ -21,9 +21,10 @@ import WebKit
 private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptivePresentationControllerDelegate {
   private static let shared = WebSessionBridge()
   private let landing = "https://link.zolmid.com/theme/ZolNit/app-login.html"
-  private let destinations: Set<String> = ["/", "/#/dashboard", "/theme/ZolNit/downloads.html"]
+  private let destinations: Set<String> = ["/", "/#/dashboard", "/#/ticket", "/#/profile", "/theme/ZolNit/downloads.html"]
   private var controller: UIViewController?
   private var web: WKWebView?
+  private var authenticatedTarget: String?
   private var grant: (String, String)?
   private var openResult: FlutterResult?
   private var timeout: DispatchWorkItem?
@@ -65,6 +66,8 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
         shared.controller = vc
         shared.web = web
         shared.grant = (code, destination)
+        shared.authenticatedTarget = ["/#/ticket", "/#/profile"].contains(destination)
+          ? "https://link.zolmid.com" + destination : nil
         shared.openResult = result
         let timeout = DispatchWorkItem { [weak shared] in shared?.close() }
         shared.timeout = timeout
@@ -88,6 +91,7 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
 
   @objc private func close() {
     grant = nil
+    authenticatedTarget = nil
     timeout?.cancel()
     timeout = nil
     let pending = openResult
@@ -124,7 +128,8 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     guard let url = action.request.url else { decisionHandler(.cancel); return }
-    if grant != nil && action.targetFrame?.isMainFrame == true && url.absoluteString != landing {
+    if action.targetFrame?.isMainFrame == true && url.absoluteString != landing &&
+      (grant != nil || (authenticatedTarget != nil && url.absoluteString != authenticatedTarget)) {
       decisionHandler(.cancel); close(); return
     }
     if webView.url?.absoluteString == "https://link.zolmid.com/theme/ZolNit/downloads.html",
@@ -143,11 +148,25 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
   }
 
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-    if grant != nil { close() }
+    if webView === web && openResult != nil { close() }
   }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    guard webView === web, webView.url?.absoluteString == landing, let value = grant,
+    guard webView === web, openResult != nil else { return }
+    if let target = authenticatedTarget, grant == nil,
+      webView.url?.absoluteString == target {
+      webView.evaluateJavaScript("(function(){try{const s=JSON.parse(localStorage.getItem('VUE_NAIVE_ACCESS_TOKEN')||'null');return location.href==='\(target)' && typeof s?.value==='string' && /^Bearer [A-Za-z0-9_]{40,128}$/.test(s.value) && Number.isSafeInteger(s.expire) && s.expire>Date.now() && s.expire<=Date.now()+31*60*1000}catch(_){return false}})()") { [weak self, weak webView] valid, error in
+        guard let self = self, webView === self.web, let result = self.openResult else { return }
+        guard error == nil && (valid as? Bool) == true else { self.close(); return }
+        self.authenticatedTarget = nil
+        self.timeout?.cancel()
+        self.timeout = nil
+        self.openResult = nil
+        result(true)
+      }
+      return
+    }
+    guard webView.url?.absoluteString == landing, let value = grant,
       let data = try? JSONSerialization.data(withJSONObject: [value.0, value.1]),
       let args = String(data: data, encoding: .utf8),
       let landingData = try? JSONSerialization.data(withJSONObject: [landing]),
@@ -156,6 +175,7 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
     webView.evaluateJavaScript("(function(){if(window.top===window && window.location.href===\(landingArray)[0] && window.ZolNitWebSession && typeof window.ZolNitWebSession.accept==='function'){window.ZolNitWebSession.accept(...\(args));return true}return false})()") { [weak self, weak webView] value, error in
       guard let self = self, webView === self.web, let result = self.openResult else { return }
       if error != nil || (value as? Bool) != true { self.close(); return }
+      if self.authenticatedTarget != nil { return }
       self.timeout?.cancel()
       self.timeout = nil
       self.openResult = nil

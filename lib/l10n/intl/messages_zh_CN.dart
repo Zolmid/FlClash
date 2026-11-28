@@ -2008,6 +2008,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("全部线路"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("全部地区"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("应付金额"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage("使用情况分析"),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "向美国的 PostHog 分享部分应用使用事件。",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "App Store 自动续费订阅",
     ),
@@ -2121,6 +2125,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesTitle": MessageLookupByLibrary.simpleMessage("登录会话"),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "暂时无法获取登录会话，请重试。",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage("连接诊断"),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "向美国的 PostHog 分享连接结果和耗时。",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("断开连接"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("正在断开…"),
@@ -2454,6 +2462,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitStatusUnconfirmed": MessageLookupByLibrary.simpleMessage("状态待确认"),
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("选择套餐"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("客服咨询"),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("分享使用反馈"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("同步账号数据"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("账号数据已同步"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("正在同步账号数据…"),
@@ -2478,6 +2487,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "更新已准备好，重启 ZolNit 后生效",
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage("查看包月报价"),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "暂时无法打开在线客服，请重试。",
+    ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage("打开 ZolNit 网站"),
     "zolnitWelcome": MessageLookupByLibrary.simpleMessage("欢迎回来"),
     "zolnitWorkspace": MessageLookupByLibrary.simpleMessage("我的空间"),

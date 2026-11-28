@@ -1620,5 +1620,11 @@
   "zolnitFreeInviteShort": "Invita a un amigo para recargar datos gratis",
   "zolnitFreeInviteExplanation": "Cada nuevo registro realizado mediante tu invitación repone los datos gratuitos hasta el límite mensual. Las recargas no se acumulan ni cambian la fecha de reinicio mensual. Este beneficio es independiente del reembolso.",
   "zolnitRouteUnverified": "No se ha elegido una ruta. Prueba el modo manual.",
-  "zolnitChooseRoute": "Elegir ruta"
+  "zolnitChooseRoute": "Elegir ruta",
+  "zolnitAnalyticsConsent": "Análisis de uso",
+  "zolnitAnalyticsConsentDescription": "Comparte algunos eventos de uso de la app con PostHog en Estados Unidos.",
+  "zolnitDiagnosticsConsent": "Diagnóstico de conexión",
+  "zolnitDiagnosticsConsentDescription": "Comparte los resultados y tiempos de conexión con PostHog en Estados Unidos.",
+  "zolnitSurveyFeedback": "Compartir comentarios",
+  "zolnitWebSupportUnavailable": "No se pudo abrir el soporte en línea. Inténtalo de nuevo."
 }

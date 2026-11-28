@@ -2823,6 +2823,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("Все серверы"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("Все регионы"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("К оплате"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Аналитика использования",
+    ),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Отправлять отдельные события использования приложения в PostHog в США.",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "Автопродляемая подписка App Store",
     ),
@@ -2960,6 +2966,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesTitle": MessageLookupByLibrary.simpleMessage("Сеансы входа"),
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "Сейчас не удаётся загрузить сеансы входа. Повторите попытку.",
+    ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Диагностика подключения",
+    ),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Отправлять результаты и время подключения в PostHog в США.",
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage(
       "Отключиться",
@@ -3491,6 +3503,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage(
       "Обращения в поддержку",
     ),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
+      "Поделиться отзывом",
+    ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage(
       "Синхронизировать данные аккаунта",
     ),
@@ -3532,6 +3547,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "Посмотреть месячный расчёт",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Не удалось открыть онлайн-поддержку. Попробуйте ещё раз.",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage(
       "Открыть сайт ZolNit",

@@ -1620,5 +1620,11 @@
   "zolnitFreeInviteShort": "친구를 초대하고 무료 데이터 보충",
   "zolnitFreeInviteExplanation": "초대한 신규 사용자가 가입할 때마다 무료 데이터가 월 제공량까지 보충됩니다. 보충량은 누적되지 않고 월간 초기화 날짜도 바뀌지 않습니다. 캐시백과는 별도입니다.",
   "zolnitRouteUnverified": "선택된 경로가 없습니다. 수동 모드로 전환해 보세요.",
-  "zolnitChooseRoute": "경로 선택"
+  "zolnitChooseRoute": "경로 선택",
+  "zolnitAnalyticsConsent": "사용 분석",
+  "zolnitAnalyticsConsentDescription": "앱 사용 이벤트의 일부를 미국의 PostHog에 공유합니다.",
+  "zolnitDiagnosticsConsent": "연결 진단",
+  "zolnitDiagnosticsConsentDescription": "연결 결과와 소요 시간을 미국의 PostHog에 공유합니다.",
+  "zolnitSurveyFeedback": "의견 보내기",
+  "zolnitWebSupportUnavailable": "온라인 지원을 열 수 없습니다. 다시 시도해 주세요."
 }
