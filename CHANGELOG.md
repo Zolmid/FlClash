@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.25 (2026-11-29)
+
+**Features**
+
+- **client** Add connection and latency diagnostics with an account settings control. Open the signed-in ZolNit help desk from the app and offer feedback when an eligible account reaches a subscription milestone. (e5256e1)
+
 ## v1.1.24 (2026-11-28)
 
 **Bug Fixes**
