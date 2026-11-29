@@ -21,6 +21,7 @@ import 'motion.dart';
 import 'node_groups.dart';
 import 'nodes.dart' show zolnitProfileIsCurrent;
 import 'notices.dart' show showZolnitNotice;
+import 'replay_frame.dart';
 import 'skin.dart';
 
 String zolnitDisplayName(Json? account, ZolnitUsage? usage) {
@@ -472,22 +473,26 @@ class _ConnectPanel extends ConsumerWidget {
           : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ZolnitSwitcher(
-          switchKey: label,
-          duration: zolnitQuick,
-          alignment: centered
-              ? Alignment.center
-              : AlignmentDirectional.centerStart,
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              label,
-              textAlign: centered ? TextAlign.center : TextAlign.start,
-              style: zolnitText(
-                context,
-                headline,
-                leading: headline * 1.4,
-                weight: android ? FontWeight.w500 : FontWeight.w600,
+        ZolnitReplayCanvas.reveal(
+          context,
+          ZolnitReplayRegion.label,
+          ZolnitSwitcher(
+            switchKey: label,
+            duration: zolnitQuick,
+            alignment: centered
+                ? Alignment.center
+                : AlignmentDirectional.centerStart,
+            child: Semantics(
+              liveRegion: true,
+              child: Text(
+                label,
+                textAlign: centered ? TextAlign.center : TextAlign.start,
+                style: zolnitText(
+                  context,
+                  headline,
+                  leading: headline * 1.4,
+                  weight: android ? FontWeight.w500 : FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -507,13 +512,22 @@ class _ConnectPanel extends ConsumerWidget {
           style: zolnitText(context, sub, leading: 18, color: colors.muted),
         ),
         const SizedBox(height: 14),
-        ZolnitButton(
-          label: actionLabel,
-          primary: !running,
-          glyph: running ? AppGlyphs.close : AppGlyphs.power,
-          onPressed: blocked ? null : connect,
+        ZolnitReplayCanvas.reveal(
+          context,
+          ZolnitReplayRegion.action,
+          ZolnitButton(
+            label: actionLabel,
+            primary: !running,
+            glyph: running ? AppGlyphs.close : AppGlyphs.power,
+            onPressed: blocked ? null : connect,
+          ),
         ),
       ],
+    );
+    final indicator = ZolnitReplayCanvas.reveal(
+      context,
+      ZolnitReplayRegion.status,
+      _StatusDot(phase: phase, syncing: syncing && !running),
     );
     return ZolnitCard(
       padding: EdgeInsets.zero,
@@ -556,17 +570,13 @@ class _ConnectPanel extends ConsumerWidget {
                   if (centered)
                     Column(
                       mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _StatusDot(phase: phase, syncing: syncing && !running),
-                        const SizedBox(height: 12),
-                        copy,
-                      ],
+                      children: [indicator, const SizedBox(height: 12), copy],
                     )
                   else
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        _StatusDot(phase: phase, syncing: syncing && !running),
+                        indicator,
                         const SizedBox(width: 16),
                         Expanded(child: copy),
                       ],

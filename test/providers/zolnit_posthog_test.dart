@@ -102,6 +102,67 @@ http.Response _bootstrap(String subject) => http.Response(
 );
 
 void main() {
+  test(
+    'the production replay grant is closed until a literal true flag',
+    () async {
+      var calls = 0;
+      var samples = 0;
+      final session = _Session(
+        XboardClient(
+          origin: Uri.parse(ZolnitPosthog.firstParty),
+          clientPlatform: 'android',
+          distribution: 'direct',
+          client: MockClient((request) async {
+            expect(request.url.path, ZolnitPosthog.bootstrapPath);
+            final flag = [null, false, true, true][calls++];
+            return http.Response(
+              jsonEncode({
+                'data': {
+                  'project_token': 'phc_SyntheticOnly0123456789test',
+                  'analytics_subject_id': 'synthetic_subject_A',
+                  if (flag != null) 'app_replay_enabled': flag,
+                },
+              }),
+              200,
+            );
+          }),
+        )..setAuthorization('Bearer synthetic_A'),
+      );
+      final telemetry = ZolnitPosthog(
+        session: session,
+        sdk: _Sdk(),
+        preferences: _Preferences(),
+        sampleReplay: () {
+          samples++;
+          return true;
+        },
+      );
+      addTearDown(() {
+        telemetry.dispose();
+        session.dispose();
+      });
+
+      await _drain();
+      expect(telemetry.replayAccess, isNull);
+      session.switchAccount();
+      await _drain();
+      expect(telemetry.replayAccess, isNull);
+      expect(samples, 0);
+      session.switchAccount();
+      await _drain();
+      final access = telemetry.replayAccess!;
+      expect(samples, 1);
+      expect(access.reserve(), isTrue);
+      expect(access.reserve(), isFalse);
+      telemetry.setConsent(PosthogConsent.diagnostics, false);
+      expect(access.isCurrent(), isFalse);
+      expect(telemetry.replayAccess, isNull);
+      await _drain();
+      expect(telemetry.replayAccess, isNull);
+      expect(calls, 4);
+    },
+  );
+
   test('default analysis, route deduplication and account rotation', () async {
     final requests = <http.Request>[];
     final session = _Session(

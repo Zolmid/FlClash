@@ -32,6 +32,7 @@ import 'preferences.dart';
 import 'rewards.dart';
 import 'plans.dart';
 import 'shell.dart';
+import 'replay_frame.dart';
 import 'skin.dart';
 import 'help.dart';
 import 'kit.dart';
@@ -140,6 +141,8 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
 
   void _telemetryChanged() {
     if (mounted) {
+      if (_posthog.replayAccess == null)
+        ZolnitReplayCanvas.revokeForTransition();
       if (_openingSurvey && !_posthog.surveyAvailable) _webSession?.cancel();
       _connectionChanged();
       setState(() {});
@@ -187,6 +190,11 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   void _sessionChanged() {
+    if (!_session.authenticated ||
+        (_observedGeneration != null &&
+            _observedGeneration != _session.api.generation)) {
+      ZolnitReplayCanvas.revokeForTransition();
+    }
     if (!_session.authenticated) {
       if (_observedGeneration != null) _inbox.reset();
       _reportUpdateHints(false);
@@ -583,6 +591,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
           ),
         ),
       );
+      ZolnitReplayCanvas.revokeForTransition();
       _popupRoute = route;
       _popupItemId = item.id;
       _popupContent.value = latest;
@@ -913,6 +922,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   void _select(int index) {
+    if (index != _selected) ZolnitReplayCanvas.revokeForTransition();
     setState(() {
       _movePage(index);
       _selected = index;
@@ -944,6 +954,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   void _showInvitations() {
+    ZolnitReplayCanvas.revokeForTransition();
     if (!_session.authenticated) return;
     HapticFeedback.selectionClick();
     setState(() {
@@ -968,6 +979,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   void _showPreferences() {
+    ZolnitReplayCanvas.revokeForTransition();
     setState(() {
       if (!_showingPreferences) _preferencesOrigin = _selected;
       _movePage(4);
@@ -1081,6 +1093,19 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                 final eventRoute = safePage && _foreground
                     ? const ['connect', 'nodes', 'plans', 'account'][_selected]
                     : null;
+                final replay = system.isMobile && eventRoute == 'connect'
+                    ? _posthog.replayAccess
+                    : null;
+                final connectPage = ZolnitConnectPage(
+                  key: const ValueKey('zolnit-connect'),
+                  session: session,
+                  compact: false,
+                  syncing: _syncing,
+                  syncFailed: _syncFailed,
+                  connect: _connect,
+                  openNodes: () => _select(1),
+                  openPlans: () => _select(2),
+                );
                 final frameRoute = _pageTransition;
                 final frameForeground = _foreground;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -1139,16 +1164,18 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                         0 => Column(
                           children: [
                             Expanded(
-                              child: ZolnitConnectPage(
-                                key: const ValueKey('zolnit-connect'),
-                                session: session,
-                                compact: false,
-                                syncing: _syncing,
-                                syncFailed: _syncFailed,
-                                connect: _connect,
-                                openNodes: () => _select(1),
-                                openPlans: () => _select(2),
-                              ),
+                              child: replay == null
+                                  ? connectPage
+                                  : ZolnitReplayCanvas(
+                                      key: ObjectKey(replay),
+                                      access: replay,
+                                      connectVisible: () =>
+                                          mounted &&
+                                          _foreground &&
+                                          _selected == 0 &&
+                                          _homeContentCurrent(_brandContext),
+                                      child: connectPage,
+                                    ),
                             ),
                             if (_posthog.helpShortcuts)
                               TextButton(

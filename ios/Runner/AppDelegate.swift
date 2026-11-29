@@ -4,6 +4,7 @@ import WebKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var replayVisibility: ReplayVisibilityBridge?
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -15,6 +16,51 @@ import WebKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     ServiceChannel.register(with: engineBridge.applicationRegistrar.messenger())
     WebSessionBridge.register(engineBridge.applicationRegistrar.messenger())
+    replayVisibility = ReplayVisibilityBridge(engineBridge.applicationRegistrar.messenger())
+  }
+}
+
+private final class ReplayVisibilityBridge: NSObject {
+  private let channel: FlutterMethodChannel
+  private var armed = false
+
+  init(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.zolmid.zolnit/replay_visibility", binaryMessenger: messenger)
+    super.init()
+    NotificationCenter.default.addObserver(self, selector: #selector(revoke),
+      name: UIApplication.willResignActiveNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(revoke),
+      name: UIScene.willDeactivateNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(revoke),
+      name: UIScreen.capturedDidChangeNotification, object: nil)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { result(false); return }
+      guard call.method == "visible" else { result(FlutterMethodNotImplemented); return }
+      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        .filter { $0.activationState == .foregroundActive }
+      guard UIApplication.shared.applicationState == .active, scenes.count == 1,
+            let window = scenes[0].windows.first(where: { $0.isKeyWindow }),
+            !window.screen.isCaptured,
+            let controller = window.rootViewController as? FlutterViewController,
+            controller.presentedViewController == nil else {
+        self.armed = false
+        result(false)
+        return
+      }
+      self.armed = true
+      result(true)
+    }
+  }
+
+  @objc private func revoke() {
+    guard armed else { return }
+    armed = false
+    channel.invokeMethod("revoke", arguments: nil)
+  }
+
+  deinit {
+    channel.setMethodCallHandler(nil)
+    NotificationCenter.default.removeObserver(self)
   }
 }
 

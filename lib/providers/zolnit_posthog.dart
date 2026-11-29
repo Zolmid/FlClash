@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/widgets.dart';
@@ -9,6 +10,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import '../common/posthog_error.dart';
 import '../common/posthog_network_context.dart';
+import '../common/posthog_replay.dart';
 import '../common/posthog_sdk.dart';
 import '../common/system.dart';
 import '../state.dart';
@@ -37,6 +39,7 @@ class ZolnitPosthog extends ChangeNotifier {
     this.appVersion,
     this.appBuild,
     this.networkEpoch,
+    this.sampleReplay,
   }) {
     session.addListener(_sessionChanged);
     _sessionChanged();
@@ -54,6 +57,7 @@ class ZolnitPosthog extends ChangeNotifier {
   final String Function()? appVersion;
   final String Function()? appBuild;
   final int Function()? networkEpoch;
+  final bool Function()? sampleReplay;
 
   Timer? _bootstrapRefresh;
   Future<void> _operations = Future.value();
@@ -66,6 +70,9 @@ class ZolnitPosthog extends ChangeNotifier {
   bool _active = false;
   bool _helpShortcuts = false;
   bool _networkContext = false;
+  ZolnitReplayAccess? _replayAccess;
+  bool? _replaySampled;
+  bool _replayAttempted = false;
   (OwnedDnsResolver, int, int, int?)? _networkObservation;
   Map<String, Object>? _observedFields;
   final _networkObservationAge = Stopwatch();
@@ -102,6 +109,11 @@ class ZolnitPosthog extends ChangeNotifier {
 
   bool get choicesReady => eligible && _loaded && _owner != null;
   bool get helpShortcuts => _active && _helpShortcuts;
+  ZolnitReplayAccess? get replayAccess {
+    final access = _replayAccess;
+    return access != null && access.isCurrent() ? access : null;
+  }
+
   bool get surveyAvailable =>
       _surveyEnabled && _surveyMoment != null && captureGeneration() != null;
   bool hasConsent(PosthogConsent choice) => _consent.contains(choice);
@@ -143,6 +155,7 @@ class ZolnitPosthog extends ChangeNotifier {
       ..reset();
     _helpShortcuts = false;
     _networkContext = false;
+    _replayAccess = null;
     clearNetworkObservation();
     if (!retainScreen) {
       _screenIdentity = null;
@@ -159,6 +172,8 @@ class ZolnitPosthog extends ChangeNotifier {
     final owner = scope == null ? null : _accountKey;
     if (_session == scope && _owner == owner) return;
     if (_owner != owner) {
+      _replaySampled = null;
+      _replayAttempted = false;
       _opened = false;
       _openedThisAccount = false;
       _surveyUsageDay = null;
@@ -219,6 +234,14 @@ class ZolnitPosthog extends ChangeNotifier {
     unawaited(_bootstrap(revision));
   }
 
+  bool _sampleReplaySession() {
+    try {
+      return sampleReplay?.call() ?? Random.secure().nextInt(100) == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _bootstrap(int revision) async {
     var backoff = const Duration(minutes: 2);
     try {
@@ -246,6 +269,23 @@ class ZolnitPosthog extends ChangeNotifier {
         }
         _networkContext =
             response['network_context_path'] == posthogNetworkContextPath;
+        if (response['app_replay_enabled'] == true &&
+            hasConsent(PosthogConsent.diagnostics) &&
+            const {'android', 'ios'}.contains(session.api.clientPlatform) &&
+            (_replaySampled ??= _sampleReplaySession())) {
+          _replayAccess = ZolnitReplayAccess(
+            projectToken: token,
+            subject: subject,
+            isCurrent: () => captureGeneration(diagnostic: true) == revision,
+            reserve: () {
+              if (_replayAttempted ||
+                  captureGeneration(diagnostic: true) != revision)
+                return false;
+              _replayAttempted = true;
+              return true;
+            },
+          );
+        }
         _surveyEnabled =
             analytics &&
             response['survey_eligibility_path'] == surveyEligibilityPath &&

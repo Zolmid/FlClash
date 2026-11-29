@@ -1,5 +1,7 @@
 package com.zolmid.zolnit
 
+import android.view.WindowManager
+
 import android.content.Intent
 import android.os.Build
 import com.zolmid.zolnit.plugins.AppPlugin
@@ -12,8 +14,26 @@ import io.flutter.plugin.common.MethodChannel
 import java.util.UUID
 
 class MainActivity : FlutterFragmentActivity() {
+    private var replayVisibility: MethodChannel? = null
+    private var replayResumed = false
+    private var replayArmed = false
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        replayVisibility = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger, "com.zolmid.zolnit/replay_visibility",
+        ).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "visible") {
+                    val secure = window.attributes.flags and WindowManager.LayoutParams.FLAG_SECURE != 0
+                    val visible = replayResumed && hasWindowFocus() && !secure && !isFinishing && !isDestroyed
+                    replayArmed = visible
+                    result.success(visible)
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         flutterEngine.plugins.add(AppPlugin())
         flutterEngine.plugins.add(BatteryPlugin())
         flutterEngine.plugins.add(ServicePlugin())
@@ -51,8 +71,31 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        replayVisibility?.setMethodCallHandler(null)
+        replayVisibility = null
         WebSessionService.close()
         flutterEngine?.let(ServiceState::detachFlutterEngine)
         super.onDestroy()
+    }
+    override fun onResume() {
+        super.onResume()
+        replayResumed = true
+    }
+
+    override fun onPause() {
+        replayResumed = false
+        revokeReplayIfArmed()
+        super.onPause()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) revokeReplayIfArmed()
+    }
+
+    private fun revokeReplayIfArmed() {
+        if (!replayArmed) return
+        replayArmed = false
+        replayVisibility?.invokeMethod("revoke", null)
     }
 }
