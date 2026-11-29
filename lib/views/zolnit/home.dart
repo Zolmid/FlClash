@@ -155,7 +155,9 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
           : system.isDesktop && ref.read(desktopListenersReadyProvider));
 
   void _connectionChanged() {
-    if (mounted) _posthog.connectionObserved(_confirmedConnection());
+    if (!mounted) return;
+    _posthog.connectionObserved(_confirmedConnection());
+    _prefetchConnectionNetwork();
   }
 
   DateTime get _now => ref.read(zolnitBundleClockProvider)();
@@ -770,6 +772,29 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
           ? ref.read(tunnelStateProvider) == TunnelState.disconnected
           : system.isDesktop && !ref.read(desktopListenersReadyProvider));
 
+  bool _homeContentCurrent(BuildContext context) =>
+      !_showingRewards &&
+      !_showingPreferences &&
+      _cashierTradeNo == null &&
+      _popupRoute == null &&
+      (ModalRoute.isCurrentOf(context) ?? true);
+
+  bool _canPrefetchConnectionNetwork() =>
+      _canObserveNetwork() &&
+      _session.authenticated &&
+      _selected == 0 &&
+      _homeContentCurrent(_brandContext);
+
+  void _prefetchConnectionNetwork() {
+    if (_vpnActionPending || !_canPrefetchConnectionNetwork()) return;
+    unawaited(
+      _posthog.observeNetworkBeforeConnect(
+        disconnected: _canPrefetchConnectionNetwork,
+        refreshIfStale: false,
+      ),
+    );
+  }
+
   Future<void> _connect() async {
     final session = ref.read(zolnitSessionProvider);
     final generation = session.api.generation;
@@ -835,6 +860,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
       observationOpen = false;
       if (mounted && actionRevision == _vpnActionRevision) {
         setState(() => _vpnActionPending = false);
+        if (!running) _prefetchConnectionNetwork();
       }
     }
     attempt?.completed(
@@ -1051,13 +1077,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                     openRecovery: () => unawaited(_website('/forgetpassword')),
                   );
                 }
-                final modalCurrent = ModalRoute.isCurrentOf(context) ?? true;
-                final safePage =
-                    !_showingRewards &&
-                    !_showingPreferences &&
-                    _cashierTradeNo == null &&
-                    _popupRoute == null &&
-                    modalCurrent;
+                final safePage = _homeContentCurrent(context);
                 final eventRoute = safePage && _foreground
                     ? const ['connect', 'nodes', 'plans', 'account'][_selected]
                     : null;
@@ -1073,16 +1093,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                     eventRoute,
                     plansReady: session.planList.isNotEmpty,
                   );
-                  if (eventRoute == 'connect' &&
-                      !_vpnActionPending &&
-                      _canObserveNetwork()) {
-                    unawaited(
-                      _posthog.observeNetworkBeforeConnect(
-                        disconnected: () => _canObserveNetwork(),
-                        refreshIfStale: false,
-                      ),
-                    );
-                  }
+                  if (eventRoute == 'connect') _prefetchConnectionNetwork();
                 });
                 final text = context.appLocalizations;
                 final labels = [

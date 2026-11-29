@@ -3,10 +3,12 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:fl_clash/common/posthog_sdk.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/zolnit/brand.dart';
@@ -53,6 +55,21 @@ class _Backend implements CheckoutBackend {
 
   @override
   Future<int> status(String tradeNo) async => 0;
+}
+
+class _NetworkObservationPosthog extends ZolnitPosthog {
+  _NetworkObservationPosthog(ZolnitSessionController session)
+    : super(session: session, sdk: ZolnitPosthogSdk());
+
+  int reads = 0;
+
+  @override
+  Future<void> observeNetworkBeforeConnect({
+    required bool Function() disconnected,
+    bool refreshIfStale = true,
+  }) async {
+    if (disconnected()) reads++;
+  }
 }
 
 enum _MockFixture { empty, populated }
@@ -499,6 +516,40 @@ void main() {
       TargetPlatform.linux,
     }),
   );
+
+  testWidgets('connection page primes network after confirmed teardown', (
+    tester,
+  ) async {
+    final telemetry = _NetworkObservationPosthog(session);
+    addTearDown(telemetry.dispose);
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        zolnitSessionProvider.overrideWithValue(session),
+        zolnitSyncProfileProvider.overrideWithValue(() async => null),
+        zolnitClientBundleTransportProvider.overrideWithValue(false),
+        zolnitPosthogProvider.overrideWithValue(telemetry),
+        safeModeProvider.overrideWithValue(false),
+      ],
+    );
+    globalState.container = container;
+    final listeners = container.read(desktopListenersReadyProvider.notifier);
+    listeners.setReady(true);
+    await session.login('client@example.com', 'password123');
+    await mount(tester);
+
+    expect(telemetry.reads, 0);
+    listeners.setReady(false);
+    expect(telemetry.reads, greaterThan(0));
+
+    await tester.tap(find.text('Plans').first);
+    await tester.pumpAndSettle();
+    final readsOnPlan = telemetry.reads;
+    listeners.setReady(true);
+    listeners.setReady(false);
+    expect(telemetry.reads, readsOnPlan);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('signed-out desktop dark shows brand panel', (tester) async {
     await mount(tester, dark: true);
