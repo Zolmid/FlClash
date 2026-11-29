@@ -28,7 +28,7 @@ final class TunnelCoordinator {
   private let managerStore: any TunnelManagerAccess
   private let authority: TunnelIntentAuthority
   private let isSafeMode: () -> Bool
-  private let startConfirmationDelay: UInt64
+  private let waitForStartConfirmation: @MainActor () async throws -> Void
   private let restartHoldDuration: UInt64
   private var intentMonitor: Task<Void, Never>?
   private let onTunnelStateChanged: (TunnelTarget) -> Void
@@ -64,12 +64,15 @@ final class TunnelCoordinator {
     onExternalStart: @escaping () -> Void,
     onExternalStop: @escaping () -> Void,
     startConfirmationDelay: UInt64 = 5_000_000_000,
-    restartHoldDuration: UInt64 = 20_000_000_000
+    restartHoldDuration: UInt64 = 20_000_000_000,
+    waitForStartConfirmation: (@MainActor () async throws -> Void)? = nil
   ) {
     self.managerStore = managerStore
     self.authority = authority
     self.isSafeMode = isSafeMode
-    self.startConfirmationDelay = startConfirmationDelay
+    self.waitForStartConfirmation = waitForStartConfirmation ?? {
+      try await Task.sleep(nanoseconds: startConfirmationDelay)
+    }
     self.restartHoldDuration = restartHoldDuration
     self.onTunnelStateChanged = onTunnelStateChanged
     self.onConnectionStateChanged = onConnectionStateChanged
@@ -584,8 +587,9 @@ final class TunnelCoordinator {
       tunnelWait = wait
       consumeWaitStatus(manager.connection.status)
       if purpose == .starting, tunnelWait === wait {
+        let waitForStartConfirmation = self.waitForStartConfirmation
         wait.confirmation = Task { [weak self, weak wait] in
-          do { try await Task.sleep(nanoseconds: self?.startConfirmationDelay ?? 0) } catch { return }
+          do { try await waitForStartConfirmation() } catch { return }
           guard let self, let wait else { return }
           while self.tunnelWait === wait && self.isCurrent(request) {
             do {

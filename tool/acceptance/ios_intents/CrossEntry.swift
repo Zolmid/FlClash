@@ -28,6 +28,21 @@ typealias TunnelManagerStore = TestManagerStore
 extension TestManagerStore: TunnelManagerAccess {}
 #endif
 
+@MainActor private final class HeldStartConfirmation {
+  private var continuation: CheckedContinuation<Void, Never>?
+  var isWaiting: Bool { continuation != nil }
+
+  func wait() async {
+    await withCheckedContinuation { continuation = $0 }
+  }
+
+  func release() {
+    let waiting = continuation
+    continuation = nil
+    waiting?.resume()
+  }
+}
+
 @main struct CrossEntry {
   static func check(_ value: Bool) { precondition(value) }
   @MainActor static func until(_ condition: () -> Bool) async throws {
@@ -220,11 +235,14 @@ extension CrossEntry {
       let store = TestManagerStore(manager)
       if scenario == "load-error" { store.loadError = NSError(domain: "fixture", code: 1) }
       var states: [String] = []
+      let confirmation = scenario == "delayed-connecting" ? HeldStartConfirmation() : nil
+      defer { confirmation?.release() }
       let runner = TunnelCoordinator(managerStore: store,
         authority: TunnelIntentAuthority(directory: root.appendingPathComponent("bounded-" + scenario)),
         isSafeMode: { false }, onTunnelStateChanged: { _ in },
         onConnectionStateChanged: { states.append($0) }, onExternalStart: {}, onExternalStop: {},
-        startConfirmationDelay: 100_000_000)
+        startConfirmationDelay: 100_000_000,
+        waitForStartConfirmation: confirmation.map { gate in { await gate.wait() } })
       check(await runner.submitTunnelRequest(target: .running))
       if scenario == "load-error" {
         try await until { !runner.hasPendingWork }
@@ -243,11 +261,13 @@ extension CrossEntry {
           runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
           try await until { !runner.hasPendingWork }
           precondition(states.last == "connected" && !states.contains("failed") && manager.connection.starts == 1)
-        } else if scenario == "delayed-connecting" {
-          try await Task.sleep(nanoseconds: 40_000_000)
+        } else if let confirmation {
+          try await until { confirmation.isWaiting }
           manager.connection.status = .connecting
           runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
-          try await Task.sleep(nanoseconds: 130_000_000)
+          let published = states.count
+          confirmation.release()
+          try await until { states.count > published }
           precondition(runner.hasPendingWork && states.last == "pending" && manager.connection.stops == 0)
           manager.connection.status = .connected
           runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
