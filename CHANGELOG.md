@@ -1,10 +1,20 @@
 # Changelog
 
+## v1.1.26 (2026-11-29)
+
+**Features**
+
+- **client** Add VPN connection and latency diagnostics, app usage statistics, and signed-in support from the app. Show feedback prompts for eligible accounts. When enabled, sampled Android and iOS replays show only the connection controls. Manage diagnostics in Settings. (3ad58dc)
+
 ## v1.1.25 (2026-11-29)
 
 **Features**
 
 - **client** Add connection and latency diagnostics with an account settings control. Open the signed-in ZolNit help desk from the app and offer feedback when an eligible account reaches a subscription milestone. (e5256e1)
+
+**Bug Fixes**
+
+- **client** Limit mobile session replay to the connection controls after a connection attempt. (da1dc37)
 
 ## v1.1.24 (2026-11-28)
 
