@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'package:uuid/uuid.dart';
+import 'posthog_sdk.dart' show newPosthogUuid;
 
 final class ZolnitReplayAccess {
   const ZolnitReplayAccess({
@@ -49,7 +49,7 @@ final class ZolnitReplayBatch {
   final http.Client Function() _clientFactory;
   final _frames = <ZolnitReplayFrame>[];
   final _abort = Completer<void>();
-  late final _id = const Uuid().v4();
+  late final _id = newPosthogUuid();
   int _imageBytes = 0;
   bool _sending = false;
   http.Client? _client;
@@ -93,8 +93,9 @@ final class ZolnitReplayBatch {
     _sending = true;
     Uint8List? encoded;
     try {
-      if (!await visible().timeout(const Duration(seconds: 1)) || !active)
+      if (!await visible().timeout(const Duration(seconds: 1)) || !active) {
         return false;
+      }
       final body = encoded = utf8.encode(jsonEncode(_envelopes()));
       _clear();
       if (body.length > maxBodyBytes ||

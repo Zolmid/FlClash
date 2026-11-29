@@ -120,7 +120,7 @@ void main() {
                 'data': {
                   'project_token': 'phc_SyntheticOnly0123456789test',
                   'analytics_subject_id': 'synthetic_subject_A',
-                  if (flag != null) 'app_replay_enabled': flag,
+                  'app_replay_enabled': ?flag,
                 },
               }),
               200,

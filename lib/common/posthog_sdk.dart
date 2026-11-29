@@ -86,7 +86,7 @@ class ZolnitPosthogSdk {
     _pendingCapture.add((
       data: {
         'event': event,
-        'uuid': _uuid(time),
+        'uuid': newPosthogUuid(time),
         'timestamp': time.toIso8601String(),
         'distinct_id': subject,
         'properties': safe,
@@ -133,7 +133,7 @@ class ZolnitPosthogSdk {
         {
           'authorization': 'Bearer $token',
           'posthog-sdk-info': 'zolnit-app/1.0.0',
-          'posthog-request-id': _uuid(),
+          'posthog-request-id': newPosthogUuid(),
           'posthog-attempt': '1',
           'posthog-request-timestamp': now,
         },
@@ -219,7 +219,7 @@ Future<String?> _readResponse(Stream<List<int>> stream) async {
   return utf8.decode(bytes);
 }
 
-String _uuid([DateTime? eventTime]) {
+String newPosthogUuid([DateTime? eventTime]) {
   final random = Random.secure();
   final bytes = List<int>.generate(16, (_) => random.nextInt(256));
   if (eventTime != null) {

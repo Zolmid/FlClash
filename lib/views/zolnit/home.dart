@@ -141,8 +141,9 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
 
   void _telemetryChanged() {
     if (mounted) {
-      if (_posthog.replayAccess == null)
+      if (_posthog.replayAccess == null) {
         ZolnitReplayCanvas.revokeForTransition();
+      }
       if (_openingSurvey && !_posthog.surveyAvailable) _webSession?.cancel();
       _connectionChanged();
       setState(() {});
@@ -815,6 +816,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     PosthogVpnAttempt? attempt;
     var observationOpen = running;
     if (running && session.authenticated && !ref.read(safeModeProvider)) {
+      ZolnitReplayCanvas.startForConnect();
       try {
         final telemetry = ref.read(zolnitPosthogProvider);
         final analytics = telemetry.captureGeneration();
@@ -1093,7 +1095,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                 final eventRoute = safePage && _foreground
                     ? const ['connect', 'nodes', 'plans', 'account'][_selected]
                     : null;
-                final replay = system.isMobile && eventRoute == 'connect'
+                final replay = eventRoute == 'connect'
                     ? _posthog.replayAccess
                     : null;
                 final connectPage = ZolnitConnectPage(

@@ -1,9 +1,8 @@
 package com.zolmid.zolnit
 
-import android.view.WindowManager
-
 import android.content.Intent
 import android.os.Build
+import android.view.WindowManager
 import com.zolmid.zolnit.plugins.AppPlugin
 import com.zolmid.zolnit.plugins.BatteryPlugin
 import com.zolmid.zolnit.plugins.ServicePlugin
@@ -77,6 +76,7 @@ class MainActivity : FlutterFragmentActivity() {
         flutterEngine?.let(ServiceState::detachFlutterEngine)
         super.onDestroy()
     }
+
     override fun onResume() {
         super.onResume()
         replayResumed = true

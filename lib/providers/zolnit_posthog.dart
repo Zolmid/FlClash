@@ -279,8 +279,9 @@ class ZolnitPosthog extends ChangeNotifier {
             isCurrent: () => captureGeneration(diagnostic: true) == revision,
             reserve: () {
               if (_replayAttempted ||
-                  captureGeneration(diagnostic: true) != revision)
+                  captureGeneration(diagnostic: true) != revision) {
                 return false;
+              }
               _replayAttempted = true;
               return true;
             },

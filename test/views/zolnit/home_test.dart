@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:fl_clash/common/posthog_replay.dart';
 import 'package:fl_clash/common/posthog_sdk.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -17,6 +18,7 @@ import 'package:fl_clash/views/zolnit/catalogue.dart';
 import 'package:fl_clash/views/zolnit/connect.dart';
 import 'package:fl_clash/views/zolnit/home.dart';
 import 'package:fl_clash/views/zolnit/kit.dart';
+import 'package:fl_clash/views/zolnit/replay_frame.dart';
 import 'package:fl_clash/views/zolnit/shell.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
 import 'package:fl_clash/views/zolnit/native_home.dart';
@@ -70,6 +72,21 @@ class _NetworkObservationPosthog extends ZolnitPosthog {
   }) async {
     if (disconnected()) reads++;
   }
+}
+
+class _ReplayPosthog extends ZolnitPosthog {
+  _ReplayPosthog(ZolnitSessionController session)
+    : super(session: session, sdk: ZolnitPosthogSdk());
+
+  int reservations = 0;
+
+  @override
+  late final replayAccess = ZolnitReplayAccess(
+    projectToken: 'phc_SyntheticReplay0123456789',
+    subject: 'synthetic_replay_subject',
+    isCurrent: () => session.authenticated,
+    reserve: () => ++reservations == 1,
+  );
 }
 
 enum _MockFixture { empty, populated }
@@ -548,6 +565,46 @@ void main() {
     listeners.setReady(true);
     listeners.setReady(false);
     expect(telemetry.reads, readsOnPlan);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('replay stays idle until the actual home Connect action', (
+    tester,
+  ) async {
+    final telemetry = _ReplayPosthog(session);
+    addTearDown(telemetry.dispose);
+    var checks = 0;
+    const channel = MethodChannel('com.zolmid.zolnit/replay_visibility');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'visible') return null;
+      checks++;
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        zolnitSessionProvider.overrideWithValue(session),
+        zolnitSyncProfileProvider.overrideWithValue(() async => null),
+        zolnitClientBundleTransportProvider.overrideWithValue(true),
+        zolnitPosthogProvider.overrideWithValue(telemetry),
+        safeModeProvider.overrideWithValue(false),
+      ],
+    );
+    globalState.container = container;
+    await session.login('client@example.com', 'password123');
+    await mount(tester, phone: true, skin: ZolnitSkin.android);
+    expect(find.byType(ZolnitReplayCanvas), findsOneWidget);
+    await tester.pump(const Duration(seconds: 12));
+    expect(checks, 0);
+    expect(telemetry.reservations, 0);
+
+    await tester.tap(find.text('Connect'));
+    await tester.pump();
+    expect(checks, greaterThan(0));
+    expect(telemetry.reservations, 1);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
