@@ -161,13 +161,20 @@ import Shared
     let settled = NETunnelProviderManager()
     settled.connection.status = .disconnecting
     settled.connection.stopUpdatesStatus = false
+    let settledDirectory = root.appendingPathComponent("settled-stop")
     let settledClient = TunnelIntentClient(
-      authority: TunnelIntentAuthority(directory: root.appendingPathComponent("settled-stop")),
+      authority: TunnelIntentAuthority(directory: settledDirectory),
       loadManager: { settled }, isManaged: { _ in true }, isSafeMode: { false })
+    struct StopRecord: Decodable { let pending: Bool }
+    func isStopPending() throws -> Bool {
+      let data = try Data(contentsOf: settledDirectory.appendingPathComponent("intent.json"))
+      return try JSONDecoder().decode(StopRecord.self, from: data).pending
+    }
     _ = try await settledClient.request(.stop)
-    try await Task.sleep(nanoseconds: 300_000_000)
+    let pendingBeforeStop = try isStopPending()
+    precondition(pendingBeforeStop)
     settled.connection.status = .disconnected
-    try await Task.sleep(nanoseconds: 300_000_000)
+    try await until { (try? isStopPending()) == false }
     settled.connection.status = .connected
     _ = try await settledClient.request(.toggle)
     precondition(settled.connection.stops == 2 && settled.connection.starts == 0)
