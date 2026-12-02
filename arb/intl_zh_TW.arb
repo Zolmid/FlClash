@@ -1480,6 +1480,11 @@
   "zolnitConnectOnLaunch": "啟動後自動連線",
   "zolnitConnectOnLaunchHint": "啟動時自動連線到上次使用的線路。",
   "zolnitPreferencesSafeHint": "安全模式會保留你的偏好，但不會自動連線或變更系統網路。",
+  "zolnitEmailVerificationCode": "電子郵件驗證碼",
+  "zolnitSendEmailCode": "傳送驗證碼",
+  "zolnitEmailCodeSent": "驗證碼已傳送",
+  "zolnitAcceptRegistrationTerms": "我同意服務條款",
+  "zolnitReadRegistrationTerms": "閱讀服務條款",
   "zolnitRegister": "註冊",
   "zolnitForgotPassword": "忘記密碼？",
   "zolnitRegistrationWebsiteHint": "在 App 內完成官網註冊後，將自動登入 ZolNit。",
@@ -1626,5 +1631,6 @@
   "zolnitDiagnosticsConsent": "連線診斷",
   "zolnitDiagnosticsConsentDescription": "向美國的 PostHog 分享連線結果和耗時。",
   "zolnitSurveyFeedback": "分享使用意見",
+  "zolnitUseNativeTicket": "使用應用程式內工單",
   "zolnitWebSupportUnavailable": "暫時無法開啟線上客服，請重試。"
 }

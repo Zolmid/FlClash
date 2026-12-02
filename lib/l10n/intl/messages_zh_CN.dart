@@ -1992,6 +1992,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("是"),
     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
     "zhTW": MessageLookupByLibrary.simpleMessage("繁体中文"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "我同意服务条款",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("获取帮助"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "查看开通与续费订单",
@@ -2133,7 +2136,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("断开连接"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("正在断开…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("邮箱"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("验证码已发送"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage("请输入有效的邮箱地址。"),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "邮箱验证码",
+    ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage("熟悉的多端体验"),
     "zolnitExistingRenewal": MessageLookupByLibrary.simpleMessage(
       "请先在账号页的“自动续费”中取消原套餐续费，再开通新的连续包月。",
@@ -2365,6 +2372,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "暂时无法获取报价，请重试。",
     ),
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage("操作过于频繁，请稍后重试。"),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "阅读服务条款",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage("推荐线路"),
     "zolnitRecommendedNodesSub": MessageLookupByLibrary.simpleMessage(
       "套餐包含的线路",
@@ -2437,6 +2447,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("搜索线路或地区"),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("选择"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("选择线路"),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("发送验证码"),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("发送"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("创建时间"),
     "zolnitSessionExpired": MessageLookupByLibrary.simpleMessage(
@@ -2486,6 +2497,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "更新已准备好，重启 ZolNit 后生效",
     ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage("使用应用内工单"),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage("查看包月报价"),
     "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
       "暂时无法打开在线客服，请重试。",

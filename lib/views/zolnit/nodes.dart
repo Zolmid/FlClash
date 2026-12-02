@@ -47,6 +47,7 @@ class ZolnitNodesPage extends ConsumerStatefulWidget {
 class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   String _region = '';
   String _routingService = 'ai';
+  int _selectionRequest = 0;
   String _query = '';
   Object? _measurementKey;
   int _measurementRevision = 0;
@@ -216,21 +217,26 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   String? _activeProxy(_SelectorMatch match, {bool watch = true}) {
     final group = match.groupName;
     if (group == null) return null;
-    final live = watch
+    final core = watch
         ? ref.watch(coreStatusProvider)
         : ref.read(coreStatusProvider);
     final safe = watch
         ? ref.watch(safeModeProvider)
         : ref.read(safeModeProvider);
-    if (live == CoreStatus.connected && !safe) {
-      final provider = groupsProvider.select(
-        (groups) => groups.getGroup(group)?.realNow,
-      );
-      return watch ? ref.watch(provider) : ref.read(provider);
+    final live = core == CoreStatus.connected && !safe;
+    final groups = watch ? ref.watch(groupsProvider) : ref.read(groupsProvider);
+    final saved = watch
+        ? ref.watch(selectedMapProvider)
+        : ref.read(selectedMapProvider);
+    var next = group;
+    final visited = <String>{};
+    while (visited.add(next)) {
+      final choice = live ? groups.getGroup(next)?.realNow : saved[next];
+      if (choice == null || choice.isEmpty) return null;
+      if (match.members.contains(choice)) return choice;
+      next = choice;
     }
-    final provider = selectedMapProvider.select((map) => map[group]);
-    final saved = watch ? ref.watch(provider) : ref.read(provider);
-    return match.members.contains(saved) ? saved : null;
+    return null;
   }
 
   _SelectorMatch _findSelector(WidgetRef ref, {bool watch = true}) {
@@ -266,11 +272,22 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             .mode,
       );
       if (group == null) return const _SelectorMatch(null, null);
+      final allGroups = watch
+          ? ref.watch(groupsProvider)
+          : ref.read(groupsProvider);
+      final paths = zolnitManualNodePaths(
+        group,
+        allGroups,
+        widget.session.nodeList.map((node) => node.proxyName).toSet(),
+      );
       return _SelectorMatch(
         group.name,
         group.testUrl,
-        group.all.map((proxy) => proxy.name).toSet(),
+        group.type == GroupType.Selector
+            ? paths.keys.toSet()
+            : group.all.map((proxy) => proxy.name).toSet(),
         group.type == GroupType.Selector,
+        paths,
       );
     }
     final names = widget.session.nodeList.map((node) => node.proxyName).toSet();
@@ -304,18 +321,59 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     );
   }
 
-  void _selectEntry(String groupName, ZolnitRouteEntry entry) {
+  Future<void> _selectEntry(String groupName, ZolnitRouteEntry entry) async {
     final match = _findSelector(ref, watch: false);
     if (!match.manual || match.groupName != groupName) return;
-    if (entry.contains(_activeProxy(match, watch: false))) return;
+    final active = _activeProxy(match, watch: false);
     final target = zolnitPreferredMember(
       entry,
       (node) => ref.read(
         delayProvider(proxyName: node.proxyName, testUrl: match.testUrl),
       ),
+      active: active,
       eligible: (node) => match.members.contains(node.proxyName),
     );
-    if (target != null) _selectNode(groupName, target.proxyName);
+    if (target == null) return;
+    final path = match.paths[target.proxyName];
+    final request = ++_selectionRequest;
+    if (path == null || path.length == 1) {
+      if (!entry.contains(active)) _selectNode(groupName, target.proxyName);
+      return;
+    }
+    final session = widget.session;
+    final generation = session.api.generation;
+    final profile = ref.read(currentProfileProvider);
+    final mode = ref.read(patchClashConfigProvider).mode;
+    bool current() =>
+        mounted &&
+        _selectionRequest == request &&
+        identical(widget.session, session) &&
+        session.api.generation == generation &&
+        session.clientBundle?.isFresh(ref.read(zolnitBundleClockProvider)()) ==
+            true &&
+        ref.read(currentProfileProvider)?.id == profile?.id &&
+        ref.read(currentProfileProvider)?.zolnitBundleId ==
+            profile?.zolnitBundleId &&
+        ref.read(patchClashConfigProvider).mode == mode &&
+        !ref.read(safeModeProvider) &&
+        ref.read(coreStatusProvider) == CoreStatus.connected;
+    final actions = ref.read(proxiesActionProvider.notifier);
+    for (final hop in path.reversed) {
+      if (!current()) return;
+      final group = ref.read(groupsProvider).getGroup(hop.group);
+      if (group?.type != GroupType.Selector ||
+          !group!.all.any((proxy) => proxy.name == hop.member)) {
+        return;
+      }
+      if (group.realNow == hop.member) continue;
+      if (!await actions.changeProxyIfCurrent(
+        groupName: hop.group,
+        proxyName: hop.member,
+        isCurrent: current,
+      )) {
+        return;
+      }
+    }
   }
 
   Future<NodeDelayBatchResult> _measureNodes({bool manual = false}) async {
@@ -571,10 +629,12 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                   skin: skin,
                   onSelect:
                       canTest &&
+                          selector.manual &&
                           entry.members.any(
                             (node) => selector.members.contains(node.proxyName),
                           )
-                      ? () => _selectEntry(selector.groupName!, entry)
+                      ? () =>
+                            unawaited(_selectEntry(selector.groupName!, entry))
                       : null,
                 ),
             ],
@@ -610,12 +670,14 @@ class _SelectorMatch {
     this.testUrl, [
     this.members = const {},
     this.manual = true,
+    this.paths = const {},
   ]);
   final bool manual;
 
   final String? groupName;
   final String? testUrl;
   final Set<String> members;
+  final Map<String, List<ZolnitSelectorHop>> paths;
 }
 
 class _DelayTestButton extends ConsumerWidget {

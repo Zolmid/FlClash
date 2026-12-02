@@ -1480,6 +1480,11 @@
   "zolnitConnectOnLaunch": "Автоподключение при запуске",
   "zolnitConnectOnLaunchHint": "При запуске автоматически подключаться к последнему серверу.",
   "zolnitPreferencesSafeHint": "Безопасный режим сохраняет настройки, но не подключается автоматически и не меняет сеть системы.",
+  "zolnitEmailVerificationCode": "Код подтверждения из письма",
+  "zolnitSendEmailCode": "Отправить код",
+  "zolnitEmailCodeSent": "Код отправлен",
+  "zolnitAcceptRegistrationTerms": "Я принимаю условия обслуживания",
+  "zolnitReadRegistrationTerms": "Прочитать условия обслуживания",
   "zolnitRegister": "Регистрация",
   "zolnitForgotPassword": "Забыли пароль?",
   "zolnitRegistrationWebsiteHint": "Зарегистрируйтесь на сайте внутри приложения. После регистрации вход произойдёт автоматически.",
@@ -1626,5 +1631,6 @@
   "zolnitDiagnosticsConsent": "Диагностика подключения",
   "zolnitDiagnosticsConsentDescription": "Отправлять результаты и время подключения в PostHog в США.",
   "zolnitSurveyFeedback": "Поделиться отзывом",
+  "zolnitUseNativeTicket": "Открыть форму обращения в приложении",
   "zolnitWebSupportUnavailable": "Не удалось открыть онлайн-поддержку. Попробуйте ещё раз."
 }

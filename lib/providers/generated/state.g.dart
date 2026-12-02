@@ -380,7 +380,7 @@ final class SharedStateProvider
   }
 }
 
-String _$sharedStateHash() => r'7482cc8bb032534fc3985028bacde50fd6b099a9';
+String _$sharedStateHash() => r'faf86c24aeafe012eed8edbc069ad9213518f4e0';
 
 @ProviderFor(BuiltProfileTun)
 final builtProfileTunProvider = BuiltProfileTunProvider._();

@@ -102,6 +102,39 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets('support web failure offers the native ticket composer', (
+    tester,
+  ) async {
+    var opens = 0;
+    harness.panel = (request) => request.url.path.endsWith('/ticket/fetch')
+        ? zolnitJson([])
+        : zolnitPanelFixture(request);
+    await harness.mount(
+      tester,
+      ZolnitSkin.android,
+      child: ZolnitHelpPage(
+        session: harness.session,
+        openWebSupport: () async {
+          opens++;
+          return false;
+        },
+      ),
+    );
+    await tester.tap(find.text('发起咨询'));
+    await waitFor(tester, find.text('暂时无法打开在线客服，请重试。'));
+    expect(opens, 1);
+    final fallback = find.widgetWithText(TextButton, '使用应用内工单');
+    expect(fallback, findsOneWidget);
+    await tester.tap(fallback);
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsOneWidget);
+    expect(opens, 1);
+    expect(
+      harness.requests.any((r) => r.url.path.endsWith('/ticket/save')),
+      isFalse,
+    );
+  });
+
   testWidgets('ticket detail retries in place after a failed load', (
     tester,
   ) async {

@@ -24,6 +24,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import 'account.dart';
 import 'auth.dart';
+import 'native_registration.dart';
 import 'catalogue.dart';
 import 'connect.dart';
 import 'notices.dart';
@@ -56,6 +57,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   ZolnitPageDirection _pageDirection = ZolnitPageDirection.forward;
   ZolnitAccountTab _accountTab = ZolnitAccountTab.info;
   bool _showingPreferences = false;
+  bool _openingRegistration = false;
   bool _showingRewards = false;
   int _preferencesOrigin = 3;
   String? _cashierTradeNo;
@@ -653,7 +655,39 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   Future<void> _register() async {
-    await _registration.start();
+    if (_openingRegistration) return;
+    _openingRegistration = true;
+    final generation = _session.accountGeneration;
+    try {
+      ZolnitRegistrationFields? fields;
+      try {
+        final config = await _session.api.registrationSettings().timeout(
+          const Duration(seconds: 5),
+        );
+        fields = ZolnitRegistrationFields.fromConfig(
+          _session.api.origin,
+          config,
+        );
+      } catch (_) {}
+      if (!mounted ||
+          _session.authenticated ||
+          generation != _session.accountGeneration) {
+        return;
+      }
+      if (fields == null) {
+        await _registration.start();
+        return;
+      }
+      final signedIn = await openZolnitPage<bool>(
+        _brandContext,
+        ZolnitNativeRegistrationPage(session: _session, fields: fields),
+      );
+      if (signedIn == true && mounted && _session.authenticated) {
+        await _signedIn();
+      }
+    } finally {
+      _openingRegistration = false;
+    }
   }
 
   Future<bool> _openWebSupport() {
@@ -1080,6 +1114,13 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
               listenable: session,
               builder: (context, _) {
                 if (!session.authenticated) {
+                  if (session.restoring) {
+                    return Center(
+                      child: Text(
+                        context.appLocalizations.zolnitRestoringSession,
+                      ),
+                    );
+                  }
                   return ZolnitLoginPage(
                     session: session,
                     banner: const ZolnitUpdateBanner(

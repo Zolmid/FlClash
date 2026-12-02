@@ -71,6 +71,18 @@ class _RecordingProxies extends ProxiesAction {
   void changeProxyDebounce(String groupName, String proxyName) {
     selections.add((groupName, proxyName));
   }
+
+  @override
+  Future<bool> changeProxyIfCurrent({
+    required String groupName,
+    required String proxyName,
+    required bool Function() isCurrent,
+    Map<String, dynamic>? routingLease,
+  }) async {
+    if (!isCurrent()) return false;
+    selections.add((groupName, proxyName));
+    return true;
+  }
 }
 
 void main() {
@@ -275,6 +287,54 @@ void main() {
       },
     );
   }
+
+  testWidgets('smart routing selects through the nested manual path', (
+    tester,
+  ) async {
+    final group = await preparePrivateBundle(tester);
+    final nodes = harness.container.read(zolnitSessionProvider).nodeList;
+    harness.container.read(groupsProvider.notifier).value = [
+      Group(
+        name: group,
+        type: GroupType.Selector,
+        now: 'route-main',
+        all: const [Proxy(name: 'route-main', type: 'Selector')],
+      ),
+      const Group(
+        name: 'route-main',
+        type: GroupType.Selector,
+        now: 'route-auto',
+        all: [
+          Proxy(name: 'route-auto', type: 'URLTest'),
+          Proxy(name: 'route-manual', type: 'Selector'),
+        ],
+      ),
+      Group(
+        name: 'route-auto',
+        type: GroupType.URLTest,
+        now: nodes.last.proxyName,
+        all: [Proxy(name: nodes.last.proxyName, type: 'ss')],
+      ),
+      Group(
+        name: 'route-manual',
+        type: GroupType.Selector,
+        now: nodes.last.proxyName,
+        all: [
+          for (final node in nodes) Proxy(name: node.proxyName, type: 'ss'),
+        ],
+      ),
+    ];
+    await tester.pumpAndSettle();
+    final action =
+        harness.container.read(proxiesActionProvider.notifier)
+            as _RecordingProxies;
+    await tester.tap(find.text('HK').last);
+    await tester.pumpAndSettle();
+    expect(action.selections, [
+      ('route-manual', 'zn.node.hysteria.8'),
+      ('route-main', 'route-manual'),
+    ]);
+  });
 
   testWidgets(
     'automatic default is read-only and does not claim manual selection',

@@ -1480,6 +1480,11 @@
   "zolnitConnectOnLaunch": "Connexion automatique au lancement",
   "zolnitConnectOnLaunchHint": "Au lancement, connexion automatique au dernier serveur utilisé.",
   "zolnitPreferencesSafeHint": "Le mode sécurisé conserve vos préférences, mais ne se connecte pas automatiquement et ne modifie pas le réseau du système.",
+  "zolnitEmailVerificationCode": "Code de vérification par e-mail",
+  "zolnitSendEmailCode": "Envoyer le code",
+  "zolnitEmailCodeSent": "Code envoyé",
+  "zolnitAcceptRegistrationTerms": "J’accepte les conditions d’utilisation",
+  "zolnitReadRegistrationTerms": "Lire les conditions d’utilisation",
   "zolnitRegister": "Créer un compte",
   "zolnitForgotPassword": "Mot de passe oublié ?",
   "zolnitRegistrationWebsiteHint": "Inscrivez-vous sur le site depuis l’application. Vous serez ensuite connecté automatiquement.",
@@ -1626,5 +1631,6 @@
   "zolnitDiagnosticsConsent": "Diagnostic de connexion",
   "zolnitDiagnosticsConsentDescription": "Partage les résultats et délais de connexion avec PostHog aux États-Unis.",
   "zolnitSurveyFeedback": "Donner mon avis",
+  "zolnitUseNativeTicket": "Utiliser le formulaire de l’application",
   "zolnitWebSupportUnavailable": "Impossible d’ouvrir l’assistance en ligne. Réessayez."
 }

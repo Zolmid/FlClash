@@ -1309,9 +1309,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "inputRuleContent": MessageLookupByLibrary.simpleMessage(
       "Enter the rule content",
     ),
-    "installedAppsPermissionDeniedMessage": MessageLookupByLibrary.simpleMessage(
-      "The app list permission was denied, so installed apps cannot be listed. Please grant it manually in system settings.",
-    ),
+    "installedAppsPermissionDeniedMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "The app list permission was denied, so installed apps cannot be listed. Please grant it manually in system settings.",
+        ),
     "installedAppsPermissionDesc": MessageLookupByLibrary.simpleMessage(
       "This system hides the installed app list until the permission is granted. Authorize it to configure the per-app proxy.",
     ),
@@ -2637,6 +2638,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("Yes"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Simplified Chinese"),
     "zhTW": MessageLookupByLibrary.simpleMessage("Traditional Chinese"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "I accept the Terms of Service",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("Get help"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "View activation and renewal orders",
@@ -2816,8 +2820,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Disconnecting…",
     ),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("Email"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("Code sent"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
       "Enter a valid email address.",
+    ),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "Email verification code",
     ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage(
       "Familiar on every screen",
@@ -3154,6 +3162,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage(
       "Too many attempts. Please try again in a moment.",
     ),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "Read the Terms of Service",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage(
       "Recommended servers",
     ),
@@ -3274,6 +3285,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Select"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("Choose server"),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("Send code"),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("Send"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("Created"),
     "zolnitSessionExpired": MessageLookupByLibrary.simpleMessage(
@@ -3352,6 +3364,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyInstall": m106,
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "Update ready. It takes effect after you restart ZolNit",
+    ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage(
+      "Use the in-app ticket form",
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "View monthly quote",

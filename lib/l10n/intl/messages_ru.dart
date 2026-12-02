@@ -1369,9 +1369,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "inputRuleContent": MessageLookupByLibrary.simpleMessage(
       "Введите содержимое правила",
     ),
-    "installedAppsPermissionDeniedMessage": MessageLookupByLibrary.simpleMessage(
-      "Разрешение на список приложений отклонено, поэтому установленные приложения недоступны. Предоставьте его вручную в системных настройках.",
-    ),
+    "installedAppsPermissionDeniedMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "Разрешение на список приложений отклонено, поэтому установленные приложения недоступны. Предоставьте его вручную в системных настройках.",
+        ),
     "installedAppsPermissionDesc": MessageLookupByLibrary.simpleMessage(
       "Эта система не выдаёт список установленных приложений без разрешения. Предоставьте его, чтобы настроить прокси для отдельных приложений.",
     ),
@@ -2799,6 +2800,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("Да"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Упрощённый китайский"),
     "zhTW": MessageLookupByLibrary.simpleMessage("Традиционный китайский"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "Я принимаю условия обслуживания",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage(
       "Получить помощь",
     ),
@@ -2978,8 +2982,14 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("Отключение…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("Электронная почта"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage(
+      "Код отправлен",
+    ),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
       "Введите действительный адрес электронной почты.",
+    ),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "Код подтверждения из письма",
     ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage(
       "Привычный интерфейс на каждом экране",
@@ -3336,6 +3346,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage(
       "Слишком много попыток. Повторите чуть позже.",
     ),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "Прочитать условия обслуживания",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage(
       "Рекомендуемые серверы",
     ),
@@ -3466,6 +3479,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage(
       "Выбрать сервер",
     ),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage(
+      "Отправить код",
+    ),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("Отправить"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("Создан"),
     "zolnitSessionExpired": MessageLookupByLibrary.simpleMessage(
@@ -3544,6 +3560,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyInstall": m106,
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "Обновление готово. Оно вступит в силу после перезапуска ZolNit",
+    ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage(
+      "Открыть форму обращения в приложении",
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "Посмотреть месячный расчёт",

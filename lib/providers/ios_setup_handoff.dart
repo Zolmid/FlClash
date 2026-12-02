@@ -9,16 +9,18 @@ import 'package:zolnit_client/zolnit_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 final iosSetupHandoffEnabledProvider = Provider<bool>((ref) => system.isIOS);
+final androidSetupHandoffEnabledProvider = Provider<bool>(
+  (ref) => system.isAndroid,
+);
 
 final iosOwnedDNSRequiredProvider = Provider<bool>(
   (ref) => ownedDnsBinding != null,
 );
 
-final iosSetupHandoffProvider = NotifierProvider<IOSSetupHandoff, SetupParams?>(
-  IOSSetupHandoff.new,
-);
+final mobileSetupHandoffProvider =
+    NotifierProvider<MobileSetupHandoff, SetupParams?>(MobileSetupHandoff.new);
 
-class IOSSetupHandoff extends Notifier<SetupParams?> {
+class MobileSetupHandoff extends Notifier<SetupParams?> {
   @override
   SetupParams? build() {
     ref.watch(

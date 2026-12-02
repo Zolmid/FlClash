@@ -623,6 +623,9 @@ class XboardClient {
         as Json;
   }
 
+  Future<Json> registrationSettings() async =>
+      await request('/api/v1/guest/comm/config', authenticated: false) as Json;
+
   Future<dynamic> register(Json fields) => request(
     '/api/v1/passport/auth/register',
     method: 'POST',

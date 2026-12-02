@@ -18,6 +18,7 @@ import 'package:fl_clash/views/zolnit/catalogue.dart';
 import 'package:fl_clash/views/zolnit/connect.dart';
 import 'package:fl_clash/views/zolnit/home.dart';
 import 'package:fl_clash/views/zolnit/kit.dart';
+import 'package:fl_clash/views/zolnit/native_registration.dart';
 import 'package:fl_clash/views/zolnit/replay_frame.dart';
 import 'package:fl_clash/views/zolnit/shell.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
@@ -606,6 +607,30 @@ void main() {
     expect(checks, greaterThan(0));
     expect(telemetry.reservations, 1);
     await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('native registration requires verified first-party settings', () {
+    final origin = Uri.parse('https://panel.example');
+    const eligible = <String, dynamic>{
+      'is_captcha': 0,
+      'is_email_verify': 1,
+      'is_invite_force': 1,
+      'tos_url': '/terms',
+    };
+    final fields = ZolnitRegistrationFields.fromConfig(origin, eligible);
+    expect(fields?.terms, origin.resolve('/terms'));
+    expect(fields?.emailCode, isTrue);
+    expect(fields?.inviteRequired, isTrue);
+    for (final blocked in [
+      {...eligible, 'is_captcha': 1},
+      {...eligible, 'is_recaptcha': 1},
+      {...eligible, 'tos_url': 'https://outside.example/legal'},
+      {...eligible, 'tos_url': 'mailto:bad@example.com'},
+      {...eligible, 'tos_url': null},
+      {...eligible, 'is_email_verify': null},
+    ]) {
+      expect(ZolnitRegistrationFields.fromConfig(origin, blocked), isNull);
+    }
   });
 
   testWidgets('signed-out desktop dark shows brand panel', (tester) async {

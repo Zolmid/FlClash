@@ -259,7 +259,16 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
                                 : _openWeb(),
                           ),
                   ),
-                  if (_webFailed) Text(text.zolnitWebSupportUnavailable),
+                  if (_webFailed)
+                    Row(
+                      children: [
+                        Expanded(child: Text(text.zolnitWebSupportUnavailable)),
+                        TextButton(
+                          onPressed: () => unawaited(_compose()),
+                          child: Text(text.zolnitUseNativeTicket),
+                        ),
+                      ],
+                    ),
                   for (final ticket in _tickets)
                     ListTile(
                       title: Text(ticket.subject),

@@ -1480,6 +1480,11 @@
   "zolnitConnectOnLaunch": "Connect automatically on launch",
   "zolnitConnectOnLaunchHint": "Connect to the server you used last time when the app starts.",
   "zolnitPreferencesSafeHint": "Safe mode keeps your preferences but won't connect automatically or change system network settings.",
+  "zolnitEmailVerificationCode": "Email verification code",
+  "zolnitSendEmailCode": "Send code",
+  "zolnitEmailCodeSent": "Code sent",
+  "zolnitAcceptRegistrationTerms": "I accept the Terms of Service",
+  "zolnitReadRegistrationTerms": "Read the Terms of Service",
   "zolnitRegister": "Sign up",
   "zolnitForgotPassword": "Forgot password?",
   "zolnitRegistrationWebsiteHint": "Register on the website in the app. You’ll be signed in automatically when you finish.",
@@ -1626,5 +1631,6 @@
   "zolnitDiagnosticsConsent": "Connection diagnostics",
   "zolnitDiagnosticsConsentDescription": "Share connection outcomes and timing with PostHog in the United States.",
   "zolnitSurveyFeedback": "Share feedback",
+  "zolnitUseNativeTicket": "Use the in-app ticket form",
   "zolnitWebSupportUnavailable": "Online support could not open. Try again."
 }

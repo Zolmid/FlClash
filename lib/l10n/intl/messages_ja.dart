@@ -2244,6 +2244,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("はい"),
     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
     "zhTW": MessageLookupByLibrary.simpleMessage("繁体字中国語"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "利用規約に同意します",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("ヘルプを表示"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "開通・更新の注文を確認",
@@ -2391,8 +2394,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("切断"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("切断中…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("メールアドレス"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("コードを送信しました"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
       "有効なメールアドレスを入力してください。",
+    ),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "メール認証コード",
     ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage("どの画面でも使い慣れた操作"),
     "zolnitExistingRenewal": MessageLookupByLibrary.simpleMessage(
@@ -2667,6 +2674,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage(
       "操作が多すぎます。しばらくしてからもう一度お試しください。",
     ),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "利用規約を読む",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage("おすすめのサーバー"),
     "zolnitRecommendedNodesSub": MessageLookupByLibrary.simpleMessage(
       "近いノードを優先して、より速く接続",
@@ -2751,6 +2761,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("サーバーや地域を検索"),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("選択"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("サーバーを選択"),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("コードを送信"),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("送信"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("作成日時"),
     "zolnitSessionExpired": MessageLookupByLibrary.simpleMessage(
@@ -2803,6 +2814,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyInstall": m106,
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "アップデートの準備ができました。ZolNit を再起動すると適用されます",
+    ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage(
+      "アプリ内の問い合わせフォームを使う",
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "月額の見積もりを表示",

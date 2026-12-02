@@ -1480,6 +1480,11 @@
   "zolnitConnectOnLaunch": "起動後に自動接続",
   "zolnitConnectOnLaunchHint": "起動時に前回使用したサーバーへ自動接続します。",
   "zolnitPreferencesSafeHint": "セーフモードでは設定は保持されますが、自動接続やシステムネットワークの変更は行われません。",
+  "zolnitEmailVerificationCode": "メール認証コード",
+  "zolnitSendEmailCode": "コードを送信",
+  "zolnitEmailCodeSent": "コードを送信しました",
+  "zolnitAcceptRegistrationTerms": "利用規約に同意します",
+  "zolnitReadRegistrationTerms": "利用規約を読む",
   "zolnitRegister": "新規登録",
   "zolnitForgotPassword": "パスワードをお忘れですか？",
   "zolnitRegistrationWebsiteHint": "アプリ内の公式サイトで登録を完了すると、自動的にログインします。",
@@ -1626,5 +1631,6 @@
   "zolnitDiagnosticsConsent": "接続診断",
   "zolnitDiagnosticsConsentDescription": "接続結果と所要時間を米国の PostHog に共有します。",
   "zolnitSurveyFeedback": "フィードバックを送る",
+  "zolnitUseNativeTicket": "アプリ内の問い合わせフォームを使う",
   "zolnitWebSupportUnavailable": "オンラインサポートを開けませんでした。もう一度お試しください。"
 }

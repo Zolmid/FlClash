@@ -453,6 +453,38 @@ void main() {
     expect(vault.value, isNull);
   });
 
+  test(
+    'native registration stores the new credential for later restore',
+    () async {
+      final vault = _Vault();
+      final fixture = _Fixture(vault: vault);
+      addTearDown(fixture.session.dispose);
+      fixture.override = (request) async {
+        if (!request.url.path.endsWith('/register')) return null;
+        expect(request.method, 'POST');
+        expect(request.headers['Authorization'], isNull);
+        expect(jsonDecode(request.body), {
+          'email': 'new@example.invalid',
+          'email_code': '123456',
+          'invite_code': 'invite',
+          'password': 'synthetic-password',
+        });
+        return http.Response(
+          '{"data":{"auth_data":"Bearer newly-registered"}}',
+          200,
+        );
+      };
+      await fixture.session.register({
+        'email': 'new@example.invalid',
+        'email_code': '123456',
+        'invite_code': 'invite',
+        'password': 'synthetic-password',
+      });
+      expect(fixture.session.authenticated, isTrue);
+      expect(vault.value, 'Bearer newly-registered');
+    },
+  );
+
   test('restores a saved authorization into a new controller', () async {
     final vault = _Vault()..value = 'Bearer restored';
     final restored = _Fixture(vault: vault);

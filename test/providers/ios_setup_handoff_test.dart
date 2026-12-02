@@ -54,6 +54,72 @@ class _Vault implements ZolnitSessionVault {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   test(
+    'Android persists only the prepared managed setup and latest choice',
+    () async {
+      await mockPreferences();
+      await AppLocalizations.load(const Locale('en'));
+      final session = _Session();
+      final api = _Api();
+      when(() => session.api).thenReturn(api);
+      when(() => session.signedSubscriptions).thenReturn(null);
+      var authenticated = true;
+      when(() => session.authenticated).thenAnswer((_) => authenticated);
+      when(() => api.generation).thenReturn(3);
+      VoidCallback? listener;
+      when(() => session.addListener(any())).thenAnswer((call) {
+        listener = call.positionalArguments.single as VoidCallback;
+      });
+      final profile = Profile.custom(label: 'managed').copyWith(
+        id: 1,
+        zolnitAccountId: 'account',
+        zolnitBundleId: 'bundle',
+        zolnitOrigin: 'https://link.zolmid.com',
+        selectedMap: {'manual': 'sg', 'automatic': 'stale'},
+      );
+      final container = ProviderContainer(
+        overrides: [
+          androidSetupHandoffEnabledProvider.overrideWithValue(true),
+          zolnitSessionProvider.overrideWithValue(session),
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+        ],
+      );
+      addTearDown(container.dispose);
+      final subscription = container.listen(sharedStateProvider, (_, _) {});
+      addTearDown(subscription.close);
+      expect(container.read(sharedStateProvider).setupParams, isNull);
+      const prepared = SetupParams(
+        selectedMap: {'manual': 'us', 'automatic': 'REJECT'},
+        testUrl: 'https://example.invalid',
+        routingLease: {
+          'accountId': 'account',
+          'accountGeneration': 3,
+          'bundleId': 'bundle',
+          'services': [
+            {'automaticGroup': 'automatic'},
+          ],
+        },
+      );
+      expect(
+        container
+            .read(mobileSetupHandoffProvider.notifier)
+            .prepare(prepared, profileId: profile.id),
+        isTrue,
+      );
+      final payload =
+          jsonDecode(jsonEncode(container.read(sharedStateProvider))) as Map;
+      final sent = SetupParams.fromJson(
+        payload['setupParams'] as Map<String, dynamic>,
+      );
+      expect(sent.routingLease, prepared.routingLease);
+      expect(sent.selectedMap, {'manual': 'sg', 'automatic': 'REJECT'});
+      authenticated = false;
+      listener!();
+      expect(container.read(sharedStateProvider).setupParams, isNull);
+    },
+  );
+
+  test(
     'prepared setup survives actual iOS start and sync serialization, then invalidates',
     () async {
       await mockPreferences();
@@ -139,7 +205,7 @@ void main() {
         },
       );
       container
-          .read(iosSetupHandoffProvider.notifier)
+          .read(mobileSetupHandoffProvider.notifier)
           .prepare(prepared, profileId: profile.id);
       final calls = <Map<String, dynamic>>[];
       final service = Service.forTesting(isIOS: true);
@@ -167,7 +233,7 @@ void main() {
         stack: 'mips',
       );
       final start = container
-          .read(iosSetupHandoffProvider.notifier)
+          .read(mobileSetupHandoffProvider.notifier)
           .startAuthorized(
             params: prepared,
             isCurrent: () => true,
@@ -217,7 +283,7 @@ void main() {
       }
       expect(
         container
-            .read(iosSetupHandoffProvider.notifier)
+            .read(mobileSetupHandoffProvider.notifier)
             .prepare(
               prepared.copyWith(
                 routingLease: {...prepared.routingLease!, 'signedSerial': 8},
@@ -227,11 +293,11 @@ void main() {
         isTrue,
       );
       container
-          .read(iosSetupHandoffProvider.notifier)
+          .read(mobileSetupHandoffProvider.notifier)
           .prepare(prepared, profileId: profile.id);
       expect(
         container
-            .read(iosSetupHandoffProvider.notifier)
+            .read(mobileSetupHandoffProvider.notifier)
             .prepare(
               prepared.copyWith(
                 routingLease: {...prepared.routingLease!, 'signedIntent': 2},
@@ -240,12 +306,12 @@ void main() {
             ),
         isFalse,
       );
-      expect(container.read(iosSetupHandoffProvider), prepared);
+      expect(container.read(mobileSetupHandoffProvider), prepared);
       dnsRequired = false;
       container.invalidate(iosOwnedDNSRequiredProvider);
       expect(
         await container
-            .read(iosSetupHandoffProvider.notifier)
+            .read(mobileSetupHandoffProvider.notifier)
             .startAuthorized(
               params: prepared,
               isCurrent: () => true,
@@ -259,7 +325,7 @@ void main() {
       vault.value = null;
       await expectLater(
         container
-            .read(iosSetupHandoffProvider.notifier)
+            .read(mobileSetupHandoffProvider.notifier)
             .startAuthorized(
               params: prepared,
               isCurrent: () => true,

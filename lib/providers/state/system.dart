@@ -140,6 +140,10 @@ SharedState sharedState(Ref ref) {
   ref.watch(loadedLocaleProvider);
   final iosHandoff = ref.watch(iosSetupHandoffEnabledProvider);
   final profile = ref.watch(currentProfileProvider);
+  final androidHandoff =
+      ref.watch(androidSetupHandoffEnabledProvider) &&
+      profile != null &&
+      isZolnitBundleProfile(profile);
   final currentProfile = ref.watch(
     currentProfileProvider.select(
       (state) => CurrentProfileSelectorState(
@@ -164,6 +168,10 @@ SharedState sharedState(Ref ref) {
   final selectedMap = currentProfile.selectedMap;
   final onlyStatisticsProxy = appSetting.onlyStatisticsProxy;
   final testUrl = appSetting.testUrl;
+  final handoff = iosHandoff || androidHandoff
+      ? ref.watch(mobileSetupHandoffProvider)
+      : null;
+  final services = handoff?.routingLease?['services'];
   return SharedState(
     currentProfileName: currentProfileName,
     onlyStatisticsProxy: onlyStatisticsProxy,
@@ -172,21 +180,32 @@ SharedState sharedState(Ref ref) {
     stopTip: currentAppLocalizations.stopVpn,
     startTip: currentAppLocalizations.startVpn,
     localNetworkTip: currentAppLocalizations.localNetworkDeniedTip,
-    setupParams:
-        (iosHandoff ? ref.watch(iosSetupHandoffProvider) : null) ??
-        SetupParams(
-          routingLease:
-              iosHandoff && profile != null && isZolnitBundleProfile(profile)
-              ? const {'signedDeviceId': 'unprepared'}
-              : null,
-          routingObservation:
-              const bool.fromEnvironment('ZOLNIT_ROUTING_OBSERVATION')
-              ? true
-              : null,
-          selectedMap: selectedMap,
-          testUrl: testUrl,
-          skipCertVerify: !appSetting.checkCertificate,
-        ),
+    setupParams: androidHandoff
+        ? handoff?.copyWith(
+            selectedMap: {
+              ...handoff.selectedMap,
+              ...selectedMap,
+              for (final service in services is List ? services : const [])
+                if (service is Map && service['automaticGroup'] is String)
+                  service['automaticGroup'] as String: 'REJECT',
+            },
+          )
+        : handoff ??
+              SetupParams(
+                routingLease:
+                    iosHandoff &&
+                        profile != null &&
+                        isZolnitBundleProfile(profile)
+                    ? const {'signedDeviceId': 'unprepared'}
+                    : null,
+                routingObservation:
+                    const bool.fromEnvironment('ZOLNIT_ROUTING_OBSERVATION')
+                    ? true
+                    : null,
+                selectedMap: selectedMap,
+                testUrl: testUrl,
+                skipCertVerify: !appSetting.checkCertificate,
+              ),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
     excludeSSIDs: ref.watch(excludeSSIDsProvider),
     alwaysOn: ref.watch(alwaysOnProvider),

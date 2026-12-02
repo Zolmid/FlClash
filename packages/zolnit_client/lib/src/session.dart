@@ -362,6 +362,9 @@ class ZolnitSessionController extends ChangeNotifier {
     return _authenticate(() => api.login(email, password));
   }
 
+  Future<void> register(Json fields) =>
+      _authenticate(() async => _object(await api.register(fields)));
+
   Future<void> exchangeRegistration(String code, String codeVerifier) {
     return _authenticate(() => api.exchangeRegistration(code, codeVerifier));
   }

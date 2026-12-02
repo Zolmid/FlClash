@@ -182,19 +182,24 @@ class SetupAction extends _$SetupAction {
     }
   }
 
-  Future<void> restoreServiceState() async {
+  Future<void> restoreServiceState({bool duringStartup = false}) async {
     if (!system.isIOS ||
-        !ref.read(initProvider) ||
+        (!duringStartup && !ref.read(initProvider)) ||
         service?.tunnelState.value == TunnelState.pending) {
       return;
     }
-    await _adoptServiceState();
+    await _adoptServiceState(
+      timeout: duringStartup ? const Duration(seconds: 2) : null,
+    );
   }
 
-  Future<void> _adoptServiceState() async {
+  Future<void> _adoptServiceState({Duration? timeout}) async {
     final request = _latestRunRequest;
     final tunnelState = service?.tunnelState.value;
-    final startTime = await service?.getRunTime();
+    final runtime = service?.getRunTime();
+    final startTime = await (timeout == null
+        ? runtime
+        : runtime?.timeout(timeout));
     if (!ref.mounted ||
         !identical(request, _latestRunRequest) ||
         tunnelState != service?.tunnelState.value) {
@@ -440,7 +445,7 @@ class SetupAction extends _$SetupAction {
     final answered =
         startState != null && ref.read(iosSetupHandoffEnabledProvider)
         ? await ref
-              .read(iosSetupHandoffProvider.notifier)
+              .read(mobileSetupHandoffProvider.notifier)
               .startAuthorized(
                 params: startState.setupParams,
                 isCurrent: isCurrent,
@@ -1120,6 +1125,7 @@ class SetupAction extends _$SetupAction {
     ref.read(builtProfileTunProvider.notifier).value = null;
     var completed = false;
     SetupParams? preparedHandoff;
+    SetupParams? androidHandoff;
     try {
       SetupState? setupState;
       final realProfile = await globalState.safeRun(() async {
@@ -1159,11 +1165,15 @@ class SetupAction extends _$SetupAction {
           : rawSetupParams;
       if (system.isIOS) {
         if (!ref
-            .read(iosSetupHandoffProvider.notifier)
+            .read(mobileSetupHandoffProvider.notifier)
             .prepare(setupParams, profileId: profile?.id)) {
           throw const ClientFailure('superseded');
         }
         preparedHandoff = setupParams;
+      } else if (profile != null &&
+          isZolnitBundleProfile(profile) &&
+          ref.read(androidSetupHandoffEnabledProvider)) {
+        androidHandoff = setupParams;
       }
       final inputs = switch (setupState) {
         final state? when !profileFailed => (
@@ -1268,7 +1278,7 @@ class SetupAction extends _$SetupAction {
       }
       if (setupFailed || profileFailed) {
         if (system.isIOS) {
-          ref.read(iosSetupHandoffProvider.notifier).clear(preparedHandoff);
+          ref.read(mobileSetupHandoffProvider.notifier).clear(preparedHandoff);
         }
         ref.read(zolnitRoutingProvider).clear();
         return _SetupTaskResult.failed;
@@ -1276,8 +1286,18 @@ class SetupAction extends _$SetupAction {
       completed = true;
       return _SetupTaskResult.completed;
     } finally {
+      if (completed &&
+          androidHandoff != null &&
+          ref.mounted &&
+          ref
+              .read(mobileSetupHandoffProvider.notifier)
+              .prepare(androidHandoff, profileId: profile?.id)) {
+        try {
+          await preferences.saveShareState(ref.read(sharedStateProvider));
+        } catch (_) {}
+      }
       if (!completed && system.isIOS) {
-        ref.read(iosSetupHandoffProvider.notifier).clear(preparedHandoff);
+        ref.read(mobileSetupHandoffProvider.notifier).clear(preparedHandoff);
       }
       if (!completed &&
           identical(

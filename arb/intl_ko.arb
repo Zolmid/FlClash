@@ -1480,6 +1480,11 @@
   "zolnitConnectOnLaunch": "실행 후 자동 연결",
   "zolnitConnectOnLaunchHint": "앱을 시작하면 마지막으로 사용한 서버에 자동 연결합니다.",
   "zolnitPreferencesSafeHint": "안전 모드는 설정을 유지하지만 자동으로 연결하거나 시스템 네트워크를 변경하지 않습니다.",
+  "zolnitEmailVerificationCode": "이메일 인증 코드",
+  "zolnitSendEmailCode": "코드 보내기",
+  "zolnitEmailCodeSent": "코드를 보냈습니다",
+  "zolnitAcceptRegistrationTerms": "서비스 약관에 동의합니다",
+  "zolnitReadRegistrationTerms": "서비스 약관 읽기",
   "zolnitRegister": "회원가입",
   "zolnitForgotPassword": "비밀번호를 잊으셨나요?",
   "zolnitRegistrationWebsiteHint": "앱에서 공식 웹사이트 가입을 마치면 자동으로 로그인됩니다.",
@@ -1626,5 +1631,6 @@
   "zolnitDiagnosticsConsent": "연결 진단",
   "zolnitDiagnosticsConsentDescription": "연결 결과와 소요 시간을 미국의 PostHog에 공유합니다.",
   "zolnitSurveyFeedback": "의견 보내기",
+  "zolnitUseNativeTicket": "앱 내 문의 양식 사용",
   "zolnitWebSupportUnavailable": "온라인 지원을 열 수 없습니다. 다시 시도해 주세요."
 }

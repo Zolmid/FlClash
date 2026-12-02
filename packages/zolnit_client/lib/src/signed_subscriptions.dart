@@ -216,9 +216,53 @@ class ZolnitSignedSubscriptions {
       if (safe) return null;
       rethrow;
     }
-    final installation = await _installationId();
+    final storedInstallation = await vault.readInstallationId();
     final origin = api.origin.origin;
     final enrollment = await _enrollment(origin);
+    checkCurrent();
+    if (platform == 'ios' &&
+        _active == null &&
+        storedInstallation != null &&
+        _installation.hasMatch(storedInstallation) &&
+        enrollment != null &&
+        identityScope != null &&
+        enrollment.identityScope == identityScope &&
+        (expectedAccountId == null ||
+            enrollment.accountId == expectedAccountId)) {
+      final cached = await owner.status(
+        accountId: enrollment.accountId,
+        deviceId: enrollment.deviceId,
+      );
+      checkCurrent();
+      final serial = cached.serial;
+      if (cached.available &&
+          cached.installed &&
+          !cached.expired &&
+          !cached.revoked &&
+          !cached.needsRefresh &&
+          serial != null) {
+        try {
+          final projected = await owner.project(
+            accountId: enrollment.accountId,
+            deviceId: enrollment.deviceId,
+          );
+          checkCurrent();
+          _active = (
+            accountId: enrollment.accountId,
+            device: ZolnitClientDevice(
+              deviceId: enrollment.deviceId,
+              installationId: storedInstallation,
+            ),
+            serial: serial,
+            intent: intent,
+          );
+          return projected;
+        } on ClientFailure catch (error) {
+          if (error.code != 'signed_projection_unavailable') rethrow;
+        }
+      }
+    }
+    final installation = await _installationId(storedInstallation);
     checkCurrent();
     var device = _registeredGeneration == api.generation ? _registered : null;
     if (device == null) {
@@ -483,8 +527,7 @@ class ZolnitSignedSubscriptions {
     return operation;
   }
 
-  Future<String> _installationId() async {
-    final stored = await vault.readInstallationId();
+  Future<String> _installationId(String? stored) async {
     if (stored != null && _installation.hasMatch(stored)) return stored;
     final bytes = List<int>.generate(32, (_) => _random.nextInt(256));
     final created = base64UrlEncode(bytes).replaceAll('=', '');

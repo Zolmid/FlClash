@@ -848,6 +848,34 @@ class ServiceStateMachineTest {
     }
 
     @Test
+    fun `cold shortcut forwards signed context and refuses every core verification failure`() = runTest {
+        val gson = Gson()
+        val lease = gson.fromJson(
+            """{"accountId":"qa","signedDeviceId":"fixture","signedSerial":9007199254740993,"signedIntent":18446744073709551614}""",
+            com.google.gson.JsonObject::class.java,
+        )
+        for (code in listOf("", "subscription_expired", "subscription_tombstone",
+            "signed_subscription_stale_owner", "subscription_device_mismatch", "subscription_signature_invalid")) {
+            val host = FakeHost(backgroundScope)
+            host.storedSharedState = configuredState().copy(setupParams = configuredState().setupParams!!.copy(
+                base = gson.fromJson("""{"path":"/synthetic/profile","overlay":"rules: []"}""", com.google.gson.JsonObject::class.java),
+                routingLease = lease,
+            ))
+            host.setupResult = Result.success(code)
+            val machine = ServiceStateMachine(host)
+
+            machine.handleToggleAction()
+
+            val forwarded = gson.fromJson(host.lastSetupParams, com.google.gson.JsonObject::class.java)
+            assertEquals(lease, forwarded.get("routing-lease"))
+            assertEquals(host.storedSharedState.setupParams!!.base, forwarded.get("base"))
+            assertEquals(if (code.isEmpty()) 1 else 0, host.startCalls)
+            assertEquals(code.isEmpty(), machine.isRunRequested)
+            if (code.isNotEmpty()) assertTrue(host.toasts.contains(code))
+        }
+    }
+
+    @Test
     fun `a core that rejects the configuration reports its own message`() = runTest {
         val host = FakeHost(backgroundScope)
         host.setupResult = Result.success("proxy group not found")

@@ -1480,6 +1480,11 @@
   "zolnitConnectOnLaunch": "启动后自动连接",
   "zolnitConnectOnLaunchHint": "启动时自动连接到上次使用的线路。",
   "zolnitPreferencesSafeHint": "安全模式保留你的偏好，但不会自动连接或改变系统网络。",
+  "zolnitEmailVerificationCode": "邮箱验证码",
+  "zolnitSendEmailCode": "发送验证码",
+  "zolnitEmailCodeSent": "验证码已发送",
+  "zolnitAcceptRegistrationTerms": "我同意服务条款",
+  "zolnitReadRegistrationTerms": "阅读服务条款",
   "zolnitRegister": "注册",
   "zolnitForgotPassword": "忘记密码？",
   "zolnitRegistrationWebsiteHint": "在应用内完成官网注册后，将自动登录 ZolNit。",
@@ -1626,5 +1631,6 @@
   "zolnitDiagnosticsConsent": "连接诊断",
   "zolnitDiagnosticsConsentDescription": "向美国的 PostHog 分享连接结果和耗时。",
   "zolnitSurveyFeedback": "分享使用反馈",
+  "zolnitUseNativeTicket": "使用应用内工单",
   "zolnitWebSupportUnavailable": "暂时无法打开在线客服，请重试。"
 }

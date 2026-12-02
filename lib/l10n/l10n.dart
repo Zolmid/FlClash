@@ -7947,8 +7947,7 @@ class AppLocalizations {
   String customImportDroppedSubRules(num count, Object label) {
     return Intl.plural(
       count,
-      one:
-          '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
+      one: '1 SUB-RULE rule was dropped, since custom profiles do not support sub-rules',
       other:
           '$label SUB-RULE rules were dropped, since custom profiles do not support sub-rules',
       name: 'customImportDroppedSubRules',
@@ -12739,6 +12738,56 @@ class AppLocalizations {
     );
   }
 
+  /// `Email verification code`
+  String get zolnitEmailVerificationCode {
+    return Intl.message(
+      'Email verification code',
+      name: 'zolnitEmailVerificationCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send code`
+  String get zolnitSendEmailCode {
+    return Intl.message(
+      'Send code',
+      name: 'zolnitSendEmailCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Code sent`
+  String get zolnitEmailCodeSent {
+    return Intl.message(
+      'Code sent',
+      name: 'zolnitEmailCodeSent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `I accept the Terms of Service`
+  String get zolnitAcceptRegistrationTerms {
+    return Intl.message(
+      'I accept the Terms of Service',
+      name: 'zolnitAcceptRegistrationTerms',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read the Terms of Service`
+  String get zolnitReadRegistrationTerms {
+    return Intl.message(
+      'Read the Terms of Service',
+      name: 'zolnitReadRegistrationTerms',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Sign up`
   String get zolnitRegister {
     return Intl.message('Sign up', name: 'zolnitRegister', desc: '', args: []);
@@ -14079,6 +14128,16 @@ class AppLocalizations {
     return Intl.message(
       'Share feedback',
       name: 'zolnitSurveyFeedback',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use the in-app ticket form`
+  String get zolnitUseNativeTicket {
+    return Intl.message(
+      'Use the in-app ticket form',
+      name: 'zolnitUseNativeTicket',
       desc: '',
       args: [],
     );

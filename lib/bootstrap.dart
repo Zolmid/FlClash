@@ -187,6 +187,13 @@ class Bootstrap {
     await _handleFailedPreference();
     await _showCrashRecoveryTip();
     await _container.read(coreActionProvider.notifier).startCore();
+    if (system.isIOS && !_bootDecision.isDegraded) {
+      try {
+        await _container
+            .read(setupActionProvider.notifier)
+            .restoreServiceState(duringStartup: true);
+      } catch (_) {}
+    }
     final zolnit = _container.read(zolnitSessionProvider);
     await zolnit.restore();
     var managedProfileReady = false;

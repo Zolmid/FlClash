@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'package:fl_clash/common/yaml.dart';
 import 'package:fl_clash/common/zolnit_main_group.dart';
 import 'package:fl_clash/enum/enum.dart';
@@ -96,6 +98,35 @@ Group? zolnitNodesGroup(
   List<Group> groups,
   Mode mode,
 ) => zolnitMainGroup(metadata.defaultGroup, groups, mode);
+
+typedef ZolnitSelectorHop = ({String group, String member});
+
+Map<String, List<ZolnitSelectorHop>> zolnitManualNodePaths(
+  Group root,
+  List<Group> groups,
+  Set<String> nodes,
+) {
+  final pending = Queue<(Group, List<ZolnitSelectorHop>)>()
+    ..add((root, const []));
+  final visited = <String>{};
+  final paths = <String, List<ZolnitSelectorHop>>{};
+  while (pending.isNotEmpty) {
+    final (group, prefix) = pending.removeFirst();
+    if (group.type != GroupType.Selector || !visited.add(group.name)) continue;
+    for (final proxy in group.all) {
+      final member = proxy.name;
+      final hop = (group: group.name, member: member);
+      if (nodes.contains(member)) {
+        paths.putIfAbsent(member, () => [...prefix, hop]);
+      } else if (groups.getGroup(member) case final child?) {
+        if (child.type == GroupType.Selector && !visited.contains(member)) {
+          pending.add((child, [...prefix, hop]));
+        }
+      }
+    }
+  }
+  return paths;
+}
 
 final _hostCache = <String, ZolnitRouteMetadata>{};
 

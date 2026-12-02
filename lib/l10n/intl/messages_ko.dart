@@ -2194,6 +2194,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("예"),
     "zhCN": MessageLookupByLibrary.simpleMessage("중국어 간체"),
     "zhTW": MessageLookupByLibrary.simpleMessage("중국어 번체"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "서비스 약관에 동의합니다",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("도움말 보기"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "개통 및 갱신 주문 보기",
@@ -2347,8 +2350,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("연결 해제"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("연결 해제 중…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("이메일"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("코드를 보냈습니다"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
       "올바른 이메일 주소를 입력하세요.",
+    ),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "이메일 인증 코드",
     ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage("모든 화면에서 익숙한 경험"),
     "zolnitExistingRenewal": MessageLookupByLibrary.simpleMessage(
@@ -2629,6 +2636,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage(
       "요청이 너무 많습니다. 잠시 후 다시 시도하세요.",
     ),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "서비스 약관 읽기",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage("추천 서버"),
     "zolnitRecommendedNodesSub": MessageLookupByLibrary.simpleMessage(
       "가까운 노드를 우선하여 더 빠르게 연결합니다",
@@ -2707,6 +2717,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("서버 또는 지역 검색"),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("선택"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("서버 선택"),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("코드 보내기"),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("전송"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("생성됨"),
     "zolnitSessionExpired": MessageLookupByLibrary.simpleMessage(
@@ -2757,6 +2768,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyInstall": m106,
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "업데이트가 준비되었습니다. ZolNit를 다시 시작하면 적용됩니다",
+    ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage(
+      "앱 내 문의 양식 사용",
     ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage("월간 견적 보기"),
     "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
