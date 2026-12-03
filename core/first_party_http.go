@@ -103,7 +103,8 @@ func (s *firstPartyHTTPService) send(params FirstPartyHTTPParams) (result *First
 		parsed.User != nil || parsed.Fragment != "" || parsed.RawPath != "" ||
 		!firstPartyHTTPPath.MatchString(parsed.Path) || strings.Contains(parsed.Path, "//") ||
 		len(params.URL) > 8192 || (params.Method != http.MethodGet && params.Method != http.MethodPost) ||
-		!validFirstPartyHTTPHeaders(params.Headers) {
+		!validFirstPartyHTTPHeaders(params.Headers, params.Method == http.MethodPost &&
+			securityLoginPath(parsed.Path) && parsed.RawQuery == "" && !parsed.ForceQuery) {
 		return nil, firstPartyHTTPError("invalid_request")
 	}
 	if len(params.Body) > base64.StdEncoding.EncodedLen(firstPartyHTTPMaxRequest) {
@@ -253,7 +254,15 @@ func validFirstPartyHTTPHeaderValue(value string) bool {
 	return true
 }
 
-func validFirstPartyHTTPHeaders(headers map[string]string) bool {
+func securityLoginPath(path string) bool {
+	switch path {
+	case "/api/v1/zolnit-security/login/totp", "/api/v1/zolnit-security/login/passkey/start", "/api/v1/zolnit-security/login/passkey/finish":
+		return true
+	}
+	return false
+}
+
+func validFirstPartyHTTPHeaders(headers map[string]string, securityLogin bool) bool {
 	total := 0
 	seen := map[string]bool{}
 	for name, value := range headers {
@@ -263,7 +272,11 @@ func validFirstPartyHTTPHeaders(headers map[string]string) bool {
 		}
 		seen[lower] = true
 		total += len(name) + len(value)
-		if _, ok := firstPartyHTTPHeaders[strings.ToLower(name)]; !ok || !validFirstPartyHTTPHeaderValue(value) {
+		_, allowed := firstPartyHTTPHeaders[lower]
+		if securityLogin && lower == "origin" && value == "https://link.zolmid.com" {
+			allowed = true
+		}
+		if !allowed || !validFirstPartyHTTPHeaderValue(value) {
 			return false
 		}
 	}

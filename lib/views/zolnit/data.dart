@@ -135,6 +135,9 @@ String zolnitFailureText(
     'registration_return_expired' => text.zolnitRegistrationReturnExpired,
     'storage_unavailable' => text.zolnitSessionStorageUnavailable,
     'invalid_credentials' => text.zolnitSignInRejected,
+    'second_factor_rejected' => text.zolnitSecondFactorRejected,
+    'passkey_rejected' => text.zolnitPasskeyRejected,
+    'passkey_cancelled' => text.zolnitPasskeyCancelled,
     'unauthenticated' => text.zolnitSessionExpired,
     'entitlement_unavailable' => text.zolnitBundleForbidden,
     'client_api_unavailable' ||

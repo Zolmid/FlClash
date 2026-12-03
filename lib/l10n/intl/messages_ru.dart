@@ -3101,6 +3101,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage(
       "Оплатить в приложении",
     ),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("Входящие"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage(
       "Процент возврата",
     ),
@@ -3279,6 +3280,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Оплаченный доступ"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("Оплачено до"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "Вход с ключом доступа отменён.",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "Не удалось войти с ключом доступа. Повторите попытку или используйте пароль.",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "Введите текущий пароль и другой новый пароль не короче восьми символов.",
     ),
@@ -3481,6 +3488,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage(
       "Поиск серверов или регионов",
     ),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "Код подтверждения или восстановления",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "Код неверен, уже использован или просрочен. Введите другой код или войдите снова.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Выбор"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage(
       "Выбрать сервер",
@@ -3508,6 +3521,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Войти"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "Неверная почта или пароль. Попробуйте снова.",
+    ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "Войти с ключом доступа",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("Выйти"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
@@ -3557,6 +3573,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("осталось"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage(
       "Использовано за период",
+    ),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage(
+      "Двухэтапная проверка",
     ),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("Раз в два года"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage("Сеанс входа"),

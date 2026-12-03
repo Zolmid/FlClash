@@ -2479,6 +2479,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitHelpSupport": MessageLookupByLibrary.simpleMessage("ヘルプとサポート"),
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage("アプリ内で支払う"),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("受信箱"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage(
       "キャッシュバック率",
     ),
@@ -2617,6 +2618,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("支払済み利用権"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("支払済み利用期限"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "パスキーでのログインをキャンセルしました。",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "パスキーでログインできませんでした。再試行するか、パスワードを使用してください。",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "現在のパスワードと、8文字以上で異なる新しいパスワードを入力してください。",
     ),
@@ -2765,6 +2772,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSavePercent": m103,
     "zolnitScanToPay": MessageLookupByLibrary.simpleMessage("スキャンして支払う"),
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("サーバーや地域を検索"),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "確認コードまたはリカバリーコード",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "コードが無効、使用済み、または期限切れです。別のコードを試すか、再度ログインしてください。",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("選択"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("サーバーを選択"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("コードを送信"),
@@ -2784,6 +2797,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("ログイン"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "メールアドレスまたはパスワードが正しくありません。もう一度お試しください。",
+    ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "パスキーでログイン",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("ログアウト"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
@@ -2812,6 +2828,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeft": MessageLookupByLibrary.simpleMessage("残りの通信量"),
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("残り"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage("今期の使用量"),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage("2 段階認証"),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("2年ごと"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage("ログインセッション"),
     "zolnitUpdateAvailable": m104,

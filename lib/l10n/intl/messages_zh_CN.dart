@@ -2203,6 +2203,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitHelpNoArticles": MessageLookupByLibrary.simpleMessage("暂无帮助文章。"),
     "zolnitHelpSupport": MessageLookupByLibrary.simpleMessage("帮助与支持"),
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage("应用内付款"),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("收件箱"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage("返现比例"),
     "zolnitInviteCode": MessageLookupByLibrary.simpleMessage("邀请码"),
     "zolnitInviteCodeCopied": MessageLookupByLibrary.simpleMessage("邀请码已复制"),
@@ -2321,6 +2322,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("已付权益"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("已付权益截止"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "已取消 Passkey 登录。",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "Passkey 登录失败。请重试或使用密码。",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "请输入当前密码，并使用至少八个字符的不同新密码。",
     ),
@@ -2451,6 +2458,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSavePercent": m103,
     "zolnitScanToPay": MessageLookupByLibrary.simpleMessage("扫码付款"),
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("搜索线路或地区"),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage("验证码或恢复码"),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "验证码无效、已使用或已过期。请换一个验证码，或重新登录。",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("选择"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("选择线路"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("发送验证码"),
@@ -2468,6 +2479,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("登录"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "邮箱或密码不正确，请重试。",
+    ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "使用 Passkey 登录",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("退出登录"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage("开机时启动 ZolNit"),
@@ -2494,6 +2508,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeft": MessageLookupByLibrary.simpleMessage("剩余流量"),
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("剩余"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage("本期已用流量"),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage("两步验证"),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("两年付"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage("登录会话"),
     "zolnitUpdateAvailable": m104,

@@ -179,106 +179,112 @@ class _ZolnitNativeRegistrationPageState
             child: ListView(
               padding: const EdgeInsets.all(20),
               children: [
-                Form(
-                  key: _form,
-                  child: AutofillGroup(
-                    onDisposeAction: AutofillContextAction.cancel,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 16,
-                      children: [
-                        TextFormField(
-                          controller: _email,
-                          enabled: !_busy,
-                          decoration: InputDecoration(
-                            labelText: text.zolnitEmail,
-                          ),
-                          keyboardType: TextInputType.emailAddress,
-                          autofillHints: const [AutofillHints.email],
-                          validator: (_) =>
-                              _validEmail ? null : text.zolnitEmailInvalid,
-                        ),
-                        if (widget.fields.emailCode) ...[
+                ZolnitAccessPanel(
+                  padding: const EdgeInsets.all(20),
+                  child: Form(
+                    key: _form,
+                    child: AutofillGroup(
+                      onDisposeAction: AutofillContextAction.cancel,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 16,
+                        children: [
                           TextFormField(
-                            controller: _code,
+                            controller: _email,
                             enabled: !_busy,
                             decoration: InputDecoration(
-                              labelText: text.zolnitEmailVerificationCode,
+                              labelText: text.zolnitEmail,
                             ),
-                            keyboardType: TextInputType.number,
-                            autofillHints: const [AutofillHints.oneTimeCode],
-                            validator: (value) =>
-                                RegExp(r'^\d{6}$').hasMatch(value?.trim() ?? '')
-                                ? null
-                                : text.zolnitEmailVerificationCode,
+                            keyboardType: TextInputType.emailAddress,
+                            autofillHints: const [AutofillHints.email],
+                            validator: (_) =>
+                                _validEmail ? null : text.zolnitEmailInvalid,
                           ),
-                          Align(
-                            alignment: AlignmentDirectional.centerEnd,
-                            child: TextButton(
-                              onPressed: _busy || _resend?.isActive == true
+                          if (widget.fields.emailCode) ...[
+                            TextFormField(
+                              controller: _code,
+                              enabled: !_busy,
+                              decoration: InputDecoration(
+                                labelText: text.zolnitEmailVerificationCode,
+                              ),
+                              keyboardType: TextInputType.number,
+                              autofillHints: const [AutofillHints.oneTimeCode],
+                              validator: (value) =>
+                                  RegExp(
+                                    r'^\d{6}$',
+                                  ).hasMatch(value?.trim() ?? '')
                                   ? null
-                                  : () => unawaited(_sendCode()),
-                              child: Text(
-                                _resend?.isActive == true && _sentTo == _address
-                                    ? text.zolnitEmailCodeSent
-                                    : text.zolnitSendEmailCode,
+                                  : text.zolnitEmailVerificationCode,
+                            ),
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: TextButton(
+                                onPressed: _busy || _resend?.isActive == true
+                                    ? null
+                                    : () => unawaited(_sendCode()),
+                                child: Text(
+                                  _resend?.isActive == true &&
+                                          _sentTo == _address
+                                      ? text.zolnitEmailCodeSent
+                                      : text.zolnitSendEmailCode,
+                                ),
                               ),
                             ),
+                          ],
+                          TextFormField(
+                            controller: _password,
+                            enabled: !_busy,
+                            decoration: InputDecoration(
+                              labelText: text.zolnitNewPassword,
+                            ),
+                            obscureText: true,
+                            autofillHints: const [AutofillHints.newPassword],
+                            validator: (value) => (value?.length ?? 0) < 8
+                                ? text.zolnitPasswordTooShort
+                                : null,
+                          ),
+                          TextFormField(
+                            controller: _invite,
+                            enabled: !_busy,
+                            decoration: InputDecoration(
+                              labelText: text.zolnitInviteCode,
+                            ),
+                            validator: (value) =>
+                                widget.fields.inviteRequired &&
+                                    (value?.trim().isEmpty ?? true)
+                                ? text.zolnitInviteCode
+                                : null,
+                          ),
+                          CheckboxListTile(
+                            value: _consent,
+                            contentPadding: EdgeInsets.zero,
+                            onChanged: _busy
+                                ? null
+                                : (value) =>
+                                      setState(() => _consent = value == true),
+                            title: Text(text.zolnitAcceptRegistrationTerms),
+                          ),
+                          TextButton(
+                            onPressed: () => unawaited(
+                              launchUrl(
+                                widget.fields.terms,
+                                mode: LaunchMode.externalApplication,
+                              ),
+                            ),
+                            child: Text(text.zolnitReadRegistrationTerms),
+                          ),
+                          ZolnitFailureMessage(
+                            code: _failure,
+                            serverMessage: widget.session.failureMessage,
+                          ),
+                          FilledButton(
+                            onPressed: !_consent || _busy
+                                ? null
+                                : () => unawaited(_register()),
+                            child: Text(text.zolnitRegister),
                           ),
                         ],
-                        TextFormField(
-                          controller: _password,
-                          enabled: !_busy,
-                          decoration: InputDecoration(
-                            labelText: text.zolnitNewPassword,
-                          ),
-                          obscureText: true,
-                          autofillHints: const [AutofillHints.newPassword],
-                          validator: (value) => (value?.length ?? 0) < 8
-                              ? text.zolnitPasswordTooShort
-                              : null,
-                        ),
-                        TextFormField(
-                          controller: _invite,
-                          enabled: !_busy,
-                          decoration: InputDecoration(
-                            labelText: text.zolnitInviteCode,
-                          ),
-                          validator: (value) =>
-                              widget.fields.inviteRequired &&
-                                  (value?.trim().isEmpty ?? true)
-                              ? text.zolnitInviteCode
-                              : null,
-                        ),
-                        CheckboxListTile(
-                          value: _consent,
-                          contentPadding: EdgeInsets.zero,
-                          onChanged: _busy
-                              ? null
-                              : (value) =>
-                                    setState(() => _consent = value == true),
-                          title: Text(text.zolnitAcceptRegistrationTerms),
-                        ),
-                        TextButton(
-                          onPressed: () => unawaited(
-                            launchUrl(
-                              widget.fields.terms,
-                              mode: LaunchMode.externalApplication,
-                            ),
-                          ),
-                          child: Text(text.zolnitReadRegistrationTerms),
-                        ),
-                        ZolnitFailureMessage(
-                          code: _failure,
-                          serverMessage: widget.session.failureMessage,
-                        ),
-                        FilledButton(
-                          onPressed: !_consent || _busy
-                              ? null
-                              : () => unawaited(_register()),
-                          child: Text(text.zolnitRegister),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

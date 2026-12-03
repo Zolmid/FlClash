@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'owned_dns.dart';
 import 'request_failure.dart';
+import 'security_login.dart';
 
 import 'dart:io';
 import 'dart:typed_data' show BytesBuilder;
@@ -219,7 +220,16 @@ class AndroidFirstPartyClient extends http.BaseClient {
     var headerBytes = 0;
     for (final entry in request.headers.entries) {
       headerBytes += entry.key.length + entry.value.length;
-      if (!_allowedHeaders.contains(entry.key.toLowerCase()) ||
+      final name = entry.key.toLowerCase();
+      final allowed =
+          _allowedHeaders.contains(name) ||
+          (name == 'origin' &&
+              isZolnitSecurityLoginOrigin(
+                request.url,
+                request.method,
+                entry.value,
+              ));
+      if (!allowed ||
           entry.value.length > 8192 ||
           entry.value.codeUnits.any((byte) => byte < 32 || byte > 126)) {
         throw const FormatException('Invalid first-party request header');

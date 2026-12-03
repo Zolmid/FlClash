@@ -280,7 +280,7 @@ void main() {
         await tap(find.text(t.zolnitTabAccount).first);
         await tap(find.text(t.zolnitPreferences).last);
         await shot('12-preferences');
-        await tap(find.byTooltip(t.zolnitNotices));
+        await tap(find.byTooltip(t.zolnitInbox));
         await shot('13-notices');
         await close(find.byType(AlertDialog));
         await go(t.zolnitPlans);

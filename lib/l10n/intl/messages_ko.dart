@@ -2437,6 +2437,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitHelpSupport": MessageLookupByLibrary.simpleMessage("도움말 및 지원"),
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage("앱에서 결제"),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("받은 편지함"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage("캐시백 비율"),
     "zolnitInviteCode": MessageLookupByLibrary.simpleMessage("초대 코드"),
     "zolnitInviteCodeCopied": MessageLookupByLibrary.simpleMessage(
@@ -2579,6 +2580,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("결제된 이용 권한"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("결제된 이용 만료일"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "패스키 로그인이 취소되었습니다.",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "패스키로 로그인할 수 없습니다. 다시 시도하거나 비밀번호를 사용하세요.",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "현재 비밀번호를 입력하고, 8자 이상의 다른 새 비밀번호를 사용하세요.",
     ),
@@ -2721,6 +2728,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSavePercent": m103,
     "zolnitScanToPay": MessageLookupByLibrary.simpleMessage("스캔하여 결제"),
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("서버 또는 지역 검색"),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "인증 코드 또는 복구 코드",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "코드가 올바르지 않거나 이미 사용되었거나 만료되었습니다. 다른 코드를 사용하거나 다시 로그인하세요.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("선택"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("서버 선택"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("코드 보내기"),
@@ -2741,6 +2754,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "이메일 또는 비밀번호가 올바르지 않습니다. 다시 시도하세요.",
     ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage("패스키로 로그인"),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("로그아웃"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage("시작 시 ZolNit 실행"),
     "zolnitStartOnBootHint": MessageLookupByLibrary.simpleMessage(
@@ -2766,6 +2780,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeft": MessageLookupByLibrary.simpleMessage("남은 트래픽"),
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("남음"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage("이번 주기 사용량"),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage("2단계 인증"),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("2년마다"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage("로그인 세션"),
     "zolnitUpdateAvailable": m104,

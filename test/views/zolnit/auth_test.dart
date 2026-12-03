@@ -107,6 +107,41 @@ void main() {
     );
   }
 
+  testWidgets('password login switches to a second factor before signing in', (
+    tester,
+  ) async {
+    var signedIn = 0;
+    await mountLogin(
+      tester,
+      ZolnitSkin.ios,
+      onSignedIn: () async {
+        signedIn++;
+      },
+    );
+    harness.panel = (request) {
+      if (request.url.path.endsWith('/auth/login')) {
+        return zolnitJson({
+          'two_factor_required': true,
+          'flow': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+        });
+      }
+      return zolnitPanelFixture(request);
+    };
+    await fill(tester);
+    final signIn = find.byKey(const ValueKey('zolnit-sign-in'));
+    await tester.ensureVisible(signIn);
+    await tester.tap(signIn);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('zolnit-second-factor')), findsOneWidget);
+    expect(find.byKey(const ValueKey('zolnit-password')), findsNothing);
+    expect(harness.session.authenticated, isFalse);
+    expect(signedIn, 0);
+    await tester.tap(find.text('取消'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('zolnit-password')), findsOneWidget);
+    expect(find.byKey(const ValueKey('zolnit-second-factor')), findsNothing);
+  });
+
   for (final skin in ZolnitSkin.values) {
     testWidgets('login renders on ${skin.name}', (tester) async {
       await mountLogin(tester, skin, host: true);

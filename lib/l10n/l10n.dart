@@ -11123,6 +11123,66 @@ class AppLocalizations {
     return Intl.message('Email', name: 'zolnitEmail', desc: '', args: []);
   }
 
+  /// `Two-step verification`
+  String get zolnitTwoStepVerification {
+    return Intl.message(
+      'Two-step verification',
+      name: 'zolnitTwoStepVerification',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Verification or recovery code`
+  String get zolnitSecondFactorCode {
+    return Intl.message(
+      'Verification or recovery code',
+      name: 'zolnitSecondFactorCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This code is invalid, used, or expired. Try another code or sign in again.`
+  String get zolnitSecondFactorRejected {
+    return Intl.message(
+      'This code is invalid, used, or expired. Try another code or sign in again.',
+      name: 'zolnitSecondFactorRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sign in with a passkey`
+  String get zolnitSignInWithPasskey {
+    return Intl.message(
+      'Sign in with a passkey',
+      name: 'zolnitSignInWithPasskey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Passkey sign-in failed. Try again or use your password.`
+  String get zolnitPasskeyRejected {
+    return Intl.message(
+      'Passkey sign-in failed. Try again or use your password.',
+      name: 'zolnitPasskeyRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Passkey sign-in cancelled.`
+  String get zolnitPasskeyCancelled {
+    return Intl.message(
+      'Passkey sign-in cancelled.',
+      name: 'zolnitPasskeyCancelled',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Sign in`
   String get zolnitSignIn {
     return Intl.message('Sign in', name: 'zolnitSignIn', desc: '', args: []);
@@ -11856,6 +11916,11 @@ class AppLocalizations {
       desc: '',
       args: [],
     );
+  }
+
+  /// `Inbox`
+  String get zolnitInbox {
+    return Intl.message('Inbox', name: 'zolnitInbox', desc: '', args: []);
   }
 
   /// `Notices`

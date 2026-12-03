@@ -14,6 +14,7 @@ export 'src/platform_payments.dart';
 export 'src/policy.dart';
 export 'src/qr_view.dart';
 export 'src/session.dart';
+export 'src/security_login.dart' show isZolnitSecurityLoginOrigin;
 export 'src/signed_subscription.dart';
 export 'src/signed_subscriptions.dart';
 export 'src/session_vault.dart';

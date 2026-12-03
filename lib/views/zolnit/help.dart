@@ -272,16 +272,22 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
                       ],
                     ),
                   const SizedBox(height: 18),
-                  ZolnitSectionHeading(
-                    title: text.zolnitSupportTickets,
-                    actionLabel: text.zolnitNewTicket,
-                    onAction: _openingWeb
-                        ? null
-                        : () => unawaited(
-                            widget.openWebSupport == null
-                                ? _compose()
-                                : _openWeb(),
-                          ),
+                  ZolnitAccessPanel(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: ZolnitSectionHeading(
+                      title: text.zolnitSupportTickets,
+                      actionLabel: text.zolnitNewTicket,
+                      onAction: _openingWeb
+                          ? null
+                          : () => unawaited(
+                              widget.openWebSupport == null
+                                  ? _compose()
+                                  : _openWeb(),
+                            ),
+                    ),
                   ),
                   if (_webFailed)
                     Row(

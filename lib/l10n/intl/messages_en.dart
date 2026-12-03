@@ -2933,6 +2933,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage(
       "Pay in the app",
     ),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("Inbox"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage(
       "Cashback rate",
     ),
@@ -3101,6 +3102,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Paid access"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("Paid through"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "Passkey sign-in cancelled.",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "Passkey sign-in failed. Try again or use your password.",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "Enter your current password and a different new password of at least eight characters.",
     ),
@@ -3289,6 +3296,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage(
       "Search servers or regions",
     ),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "Verification or recovery code",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "This code is invalid, used, or expired. Try another code or sign in again.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Select"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("Choose server"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("Send code"),
@@ -3312,6 +3325,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Sign in"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "Email or password is incorrect. Try again.",
+    ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "Sign in with a passkey",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("Sign out"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
@@ -3357,6 +3373,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("remaining"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage(
       "Used this cycle",
+    ),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage(
+      "Two-step verification",
     ),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("Every two years"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage(

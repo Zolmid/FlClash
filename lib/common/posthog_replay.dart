@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
-import 'posthog_sdk.dart' show newPosthogUuid;
+import 'posthog_sdk.dart' show newPosthogUuid, zolnitPosthogRelayHost;
 
 final class ZolnitReplayAccess {
   const ZolnitReplayAccess({
@@ -43,7 +43,7 @@ final class ZolnitReplayBatch {
   static const maxFrameBytes = 96 * 1024;
   static const maxBodyBytes = 512 * 1024;
   static const _minimumSpan = Duration(seconds: 5);
-  static final _ingestion = Uri.https('us.i.posthog.com', '/s/');
+  static final _ingestion = Uri.https(zolnitPosthogRelayHost, '/s/');
 
   final ZolnitReplayAccess access;
   final http.Client Function() _clientFactory;

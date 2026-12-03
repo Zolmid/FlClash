@@ -370,7 +370,7 @@ void main() {
       final request = requests.single;
       expect(
         request.url.toString(),
-        'https://us.i.posthog.com/i/v1/analytics/events',
+        'https://relay.zolmid.com/i/v1/analytics/events',
       );
       expect(request.headers['authorization'], 'Bearer $token');
       expect(request.headers['posthog-sdk-info'], 'zolnit-app/1.0.0');
@@ -435,7 +435,7 @@ void main() {
       expect(await sdk.helpShortcuts(), isTrue);
       expect(
         requests.last.url.toString(),
-        'https://us.i.posthog.com/flags?v=2',
+        'https://relay.zolmid.com/flags?v=2',
       );
       expect(jsonDecode(requests.last.body), {
         'api_key': token,

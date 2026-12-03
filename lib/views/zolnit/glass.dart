@@ -3,6 +3,25 @@ import 'package:material_ui/material_ui.dart';
 
 import 'skin.dart';
 
+class ZolnitAccessPanel extends StatelessWidget {
+  const ZolnitAccessPanel({
+    super.key,
+    required this.padding,
+    required this.child,
+  });
+
+  final EdgeInsetsGeometry padding;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ZolnitGlassSurface(
+    corner: AppCorner.xxl,
+    floating: false,
+    tintOpacity: .67,
+    child: Padding(padding: padding, child: child),
+  );
+}
+
 class ZolnitGlassSurface extends StatelessWidget {
   const ZolnitGlassSurface({
     super.key,

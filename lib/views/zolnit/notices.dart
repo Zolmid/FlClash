@@ -73,7 +73,7 @@ Future<void> showZolnitNotices(
     context,
     (outer) => StatefulBuilder(
       builder: (outer, redraw) => AlertDialog(
-        title: Text(text.zolnitNotices),
+        title: Text(text.zolnitInbox),
         content: SizedBox(
           width: 420,
           child: visible.isEmpty && inbox.isEmpty

@@ -3184,6 +3184,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage(
       "Pagar en la aplicación",
     ),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("Bandeja de entrada"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage(
       "Porcentaje de reembolso",
     ),
@@ -3373,6 +3374,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Acceso pagado"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage(
       "Acceso pagado hasta",
+    ),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "Inicio de sesión con llave de acceso cancelado.",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "No se pudo iniciar sesión con la llave de acceso. Inténtalo de nuevo o usa tu contraseña.",
     ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "Introduce tu contraseña actual y una contraseña nueva distinta de al menos ocho caracteres.",
@@ -3572,6 +3579,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage(
       "Buscar servidores o regiones",
     ),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "Código de verificación o de recuperación",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "El código es inválido, ya se usó o ha caducado. Prueba otro código o vuelve a iniciar sesión.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Seleccionar"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage(
       "Elegir servidor",
@@ -3599,6 +3612,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Iniciar sesión"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "El correo o la contraseña no son correctos. Inténtalo de nuevo.",
+    ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "Iniciar sesión con una llave de acceso",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("Cerrar sesión"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
@@ -3648,6 +3664,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("restante"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage(
       "Usado en este ciclo",
+    ),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage(
+      "Verificación en dos pasos",
     ),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("Cada dos años"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage(

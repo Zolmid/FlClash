@@ -11,6 +11,8 @@ import 'posthog_network_context.dart';
 
 typedef _QueuedEvent = ({Map<String, Object> data, Completer<void> finished});
 
+const zolnitPosthogRelayHost = 'relay.zolmid.com';
+
 class ZolnitPosthogSdk {
   ZolnitPosthogSdk() : _clientFactory = http.Client.new;
 
@@ -19,10 +21,12 @@ class ZolnitPosthogSdk {
 
   final http.Client Function() _clientFactory;
   static final _captureUri = Uri.https(
-    'us.i.posthog.com',
+    zolnitPosthogRelayHost,
     '/i/v1/analytics/events',
   );
-  static final _flagsUri = Uri.https('us.i.posthog.com', '/flags', {'v': '2'});
+  static final _flagsUri = Uri.https(zolnitPosthogRelayHost, '/flags', {
+    'v': '2',
+  });
   static const _timeout = Duration(seconds: 5);
   http.Client? _client;
   String? _token;

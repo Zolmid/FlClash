@@ -480,7 +480,7 @@ class ZolnitTopBar extends StatelessWidget {
           count: unread,
           isLabelVisible: unread > 0,
           child: _BarButton(
-            tooltip: text.zolnitNotices,
+            tooltip: text.zolnitInbox,
             glyph: AppGlyphs.bell,
             onPressed: onNotices,
           ),

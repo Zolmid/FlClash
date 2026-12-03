@@ -13,6 +13,7 @@ import 'checkout.dart';
 import 'policy.dart';
 import 'subscriptions.dart';
 import 'session_vault.dart';
+import 'security_login.dart';
 import 'signed_subscriptions.dart';
 
 class _SessionWork {
@@ -64,6 +65,7 @@ class ZolnitSessionController extends ChangeNotifier {
   int _ordersRead = 0;
   int _billingRead = 0;
   bool _authenticated = false;
+  String? _secondFactorFlow;
   ZolnitClientBundle? _clientBundle;
   int _clientBundleRead = 0;
   String? _clientBundleAccountId;
@@ -117,6 +119,7 @@ class ZolnitSessionController extends ChangeNotifier {
       : null;
 
   bool get authenticated => _authenticated;
+  bool get secondFactorRequired => _secondFactorFlow != null;
   ZolnitRestoreState get restoreState => _restoreState;
   bool get restoring => _restoreState == ZolnitRestoreState.restoring;
   int get accountGeneration => _epoch;
@@ -359,7 +362,32 @@ class ZolnitSessionController extends ChangeNotifier {
   }
 
   Future<void> login(String email, String password) {
-    return _authenticate(() => api.login(email, password));
+    return _authenticate(
+      () => api.login(email, password),
+      acceptSecondFactor: true,
+    );
+  }
+
+  Future<void> loginWithPasskey(
+    Future<Json> Function(Json options) authorize,
+  ) => _authenticate(
+    () => api.loginWithPasskey(authorize),
+    timeout: const Duration(minutes: 3),
+  );
+
+  Future<void> verifyLoginSecondFactor(String code) {
+    final flow = _secondFactorFlow;
+    if (flow == null) return Future.value();
+    return _authenticate(
+      () => api.verifyLoginSecondFactor(flow, code),
+      secondFactorFlow: flow,
+    );
+  }
+
+  void cancelLoginSecondFactor() {
+    if (_disposed || _secondFactorFlow == null) return;
+    unawaited(_invalidate(deleteAuthorization: false));
+    notifyListeners();
   }
 
   Future<void> register(Json fields) =>
@@ -376,15 +404,34 @@ class ZolnitSessionController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _authenticate(Future<Json> Function() authenticate) {
+  Future<void> _authenticate(
+    Future<Json> Function() authenticate, {
+    bool acceptSecondFactor = false,
+    String? secondFactorFlow,
+    Duration? timeout,
+  }) {
     if (_disposed) return Future.value();
     final active = _flights['login'];
     if (active != null) return active as Future<void>;
     _invalidate(deleteAuthorization: false);
+    _secondFactorFlow = secondFactorFlow;
     return _run<void>('login', null, (work) async {
       try {
-        final result = await authenticate().timeout(authenticationTimeout);
+        final result = await authenticate().timeout(
+          timeout ?? authenticationTimeout,
+        );
         if (!_current(work)) return;
+        if (result['two_factor_required'] == true) {
+          final flow = result['flow'];
+          if (!acceptSecondFactor ||
+              flow is! String ||
+              !isZolnitSecurityFlow(flow) ||
+              result.containsKey('auth_data')) {
+            throw const ClientFailure('invalid_response');
+          }
+          _secondFactorFlow = flow;
+          return;
+        }
         final authorization = result['auth_data'];
         if (authorization is! String || authorization.isEmpty) {
           throw const ClientFailure('invalid_authorization');
@@ -397,6 +444,7 @@ class ZolnitSessionController extends ChangeNotifier {
         if (_current(work)) {
           await _persistAuthorization(work, authorization);
           if (!_current(work)) return;
+          _secondFactorFlow = null;
           _authenticated = true;
           _restoreState = ZolnitRestoreState.signedIn;
           unawaited(hydration);
@@ -420,7 +468,12 @@ class ZolnitSessionController extends ChangeNotifier {
   }
 
   Future<void> restore() {
-    if (_disposed || _authenticated) return Future.value();
+    if (_disposed ||
+        _authenticated ||
+        secondFactorRequired ||
+        _flights.containsKey('login')) {
+      return Future.value();
+    }
     final active = _flights['restore'];
     if (active != null) return active as Future<void>;
     final vault = this.vault;
@@ -592,6 +645,7 @@ class ZolnitSessionController extends ChangeNotifier {
     _vaultGeneration++;
     _flights.clear();
     _intents.clear();
+    _secondFactorFlow = null;
     api.setAuthorization(null);
     _clearSnapshots();
     _failure = null;
@@ -1107,6 +1161,7 @@ class ZolnitSessionController extends ChangeNotifier {
     if (_disposed) return;
     _disposed = true;
     _epoch++;
+    _secondFactorFlow = null;
     _flights.clear();
     _intents.clear();
     _clearSnapshots();

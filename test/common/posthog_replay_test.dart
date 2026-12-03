@@ -76,7 +76,7 @@ void main() {
       expect(batch.add(_frame(7)), isTrue);
       final delivered = batch.deliver(visible: () async => true);
       final request = await sent.future;
-      expect(request.url, Uri.https('us.i.posthog.com', '/s/'));
+      expect(request.url, Uri.https('relay.zolmid.com', '/s/'));
       expect(request.method, 'POST');
       expect(request.followRedirects, isFalse);
       expect(

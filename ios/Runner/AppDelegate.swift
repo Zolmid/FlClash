@@ -1,3 +1,4 @@
+import AuthenticationServices
 import Flutter
 import UIKit
 import WebKit
@@ -5,6 +6,7 @@ import WebKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var replayVisibility: ReplayVisibilityBridge?
+  private var passkeyBridge: AnyObject?
   private let glassAccessibility = GlassAccessibilityStream()
   override func application(
     _ application: UIApplication,
@@ -18,9 +20,110 @@ import WebKit
     ServiceChannel.register(with: engineBridge.applicationRegistrar.messenger())
     WebSessionBridge.register(engineBridge.applicationRegistrar.messenger())
     replayVisibility = ReplayVisibilityBridge(engineBridge.applicationRegistrar.messenger())
+    if #available(iOS 16.0, *) {
+      passkeyBridge = ZolnitPasskeyBridge(engineBridge.applicationRegistrar.messenger())
+    }
     FlutterEventChannel(
       name: "com.zolmid.zolnit/glass_accessibility", binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setStreamHandler(glassAccessibility)
+  }
+}
+
+@available(iOS 16.0, *)
+private final class ZolnitPasskeyBridge: NSObject, ASAuthorizationControllerDelegate,
+    ASAuthorizationControllerPresentationContextProviding {
+  private let channel: FlutterMethodChannel
+  private var controller: ASAuthorizationController?
+  private var completion: FlutterResult?
+  private weak var anchor: ASPresentationAnchor?
+  private let relyingParty = "link.zolmid.com"
+
+  init(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.zolmid.zolnit/passkey", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { result(false); return }
+      switch call.method {
+      case "available": result(self.available)
+      case "get": self.authorize(call.arguments, result)
+      default: result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private var available: Bool { Bundle.main.bundleIdentifier == "com.zolmid.zolnit" }
+
+  private func authorize(_ arguments: Any?, _ result: @escaping FlutterResult) {
+    guard available, completion == nil,
+          let json = arguments as? String, json.utf8.count <= 8192,
+          let options = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+          options["rpId"] as? String == relyingParty,
+          options["userVerification"] as? String == "required",
+          let value = options["challenge"] as? String, value.count == 43,
+          let challenge = Data(base64Encoded: value.replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/") + "="),
+          challenge.count == 32,
+          let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .filter({ $0.activationState == .foregroundActive }).flatMap(\.windows)
+            .first(where: \.isKeyWindow) else {
+      result(FlutterError(code: "unavailable", message: nil, details: nil))
+      return
+    }
+    let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: relyingParty)
+    let request = provider.createCredentialAssertionRequest(challenge: challenge)
+    request.userVerificationPreference = .required
+    let authorization = ASAuthorizationController(authorizationRequests: [request])
+    anchor = window
+    completion = result
+    controller = authorization
+    authorization.delegate = self
+    authorization.presentationContextProvider = self
+    authorization.performRequests()
+  }
+
+  func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+    anchor ?? ASPresentationAnchor()
+  }
+
+  func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+    guard self.controller === controller else { return }
+    guard let proof = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion else {
+      finish(FlutterError(code: "unavailable", message: nil, details: nil))
+      return
+    }
+    func encode(_ data: Data) -> String {
+      data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+    let id = encode(proof.credentialID)
+    let credential: [String: Any] = [
+      "id": id, "rawId": id, "type": "public-key",
+      "response": [
+        "clientDataJSON": encode(proof.rawClientDataJSON),
+        "authenticatorData": encode(proof.rawAuthenticatorData),
+        "signature": encode(proof.signature),
+        "userHandle": encode(proof.userID),
+      ],
+    ]
+    guard let data = try? JSONSerialization.data(withJSONObject: credential) else {
+      finish(FlutterError(code: "unavailable", message: nil, details: nil))
+      return
+    }
+    finish(String(decoding: data, as: UTF8.self))
+  }
+
+  func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+    guard self.controller === controller else { return }
+    let cancelled = (error as? ASAuthorizationError)?.code == .canceled
+    finish(FlutterError(code: cancelled ? "cancelled" : "unavailable", message: nil, details: nil))
+  }
+
+  private func finish(_ value: Any) {
+    let result = completion
+    completion = nil
+    controller = nil
+    anchor = nil
+    result?(value)
   }
 }
 

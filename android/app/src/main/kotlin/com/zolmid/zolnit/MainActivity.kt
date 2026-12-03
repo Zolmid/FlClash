@@ -14,11 +14,13 @@ import java.util.UUID
 
 class MainActivity : FlutterFragmentActivity() {
     private var replayVisibility: MethodChannel? = null
+    private var passkeys: PasskeyBridge? = null
     private var replayResumed = false
     private var replayArmed = false
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        passkeys = PasskeyBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         replayVisibility = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger, "com.zolmid.zolnit/replay_visibility",
         ).also { channel ->
@@ -70,6 +72,8 @@ class MainActivity : FlutterFragmentActivity() {
     }
 
     override fun onDestroy() {
+        passkeys?.close()
+        passkeys = null
         replayVisibility?.setMethodCallHandler(null)
         replayVisibility = null
         WebSessionService.close()
