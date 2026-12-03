@@ -2,6 +2,87 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "1.1.27",
+      "tag": "v1.1.27",
+      "date": "2026-12-03",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "4558f62",
+              "scope": "client",
+              "text": "Support two-factor verification during app sign-in. Passkeys appear when the website verifies the app’s signing identity."
+            },
+            {
+              "id": "93c5313",
+              "scope": "client",
+              "text": "Refine connection hierarchy and glass controls"
+            },
+            {
+              "id": "820ab4a",
+              "scope": "client",
+              "text": "Unify adaptive Liquid Glass navigation and controls"
+            },
+            {
+              "id": "ac866ec",
+              "scope": "client",
+              "text": "Add in-app support, hide failed routes, and retry unavailable plan quotes."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "f38159e",
+              "scope": "core",
+              "text": "Select owned HTTPS endpoints after verified TLS"
+            },
+            {
+              "id": "7b80c6b",
+              "scope": "client",
+              "text": "Keep home actions reachable on short displays"
+            },
+            {
+              "id": "fd2f6ac",
+              "scope": "client",
+              "text": "Restore reachable servers to the routes list"
+            },
+            {
+              "id": "945a0fd",
+              "text": "Discover nested plugin tests"
+            },
+            {
+              "id": "0a18978",
+              "text": "Defer page polling until after activation frame"
+            },
+            {
+              "id": "61b86db",
+              "scope": "client",
+              "text": "Stop support handoff when the app session is rejected"
+            },
+            {
+              "id": "8ba8e17",
+              "scope": "client",
+              "text": "Restore shortcut setup and nested route selection"
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "67edc6b",
+              "scope": "core",
+              "text": "Reuse TLS connections for owned DNS relay lookups"
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.1.26",
       "tag": "v1.1.26",
       "date": "2026-11-29",

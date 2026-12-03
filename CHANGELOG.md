@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.1.27 (2026-12-03)
+
+**Features**
+
+- **client** Support two-factor verification during app sign-in. Passkeys appear when the website verifies the app’s signing identity. (4558f62)
+- **client** Refine connection hierarchy and glass controls (93c5313)
+- **client** Unify adaptive Liquid Glass navigation and controls (820ab4a)
+- **client** Add in-app support, hide failed routes, and retry unavailable plan quotes. (ac866ec)
+
+**Bug Fixes**
+
+- **core** Select owned HTTPS endpoints after verified TLS (f38159e)
+- **client** Keep home actions reachable on short displays (7b80c6b)
+- **client** Restore reachable servers to the routes list (fd2f6ac)
+- Discover nested plugin tests (945a0fd)
+- Defer page polling until after activation frame (0a18978)
+- **client** Stop support handoff when the app session is rejected (61b86db)
+- **client** Restore shortcut setup and nested route selection (8ba8e17)
+
+**Performance**
+
+- **core** Reuse TLS connections for owned DNS relay lookups (67edc6b)
+
 ## v1.1.26 (2026-11-29)
 
 **Features**
