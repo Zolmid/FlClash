@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.0.0 (2026-12-03)
+
+**Features**
+
+- **client** Support two-factor verification during app sign-in. Passkey availability depends on website and app signing configuration. (4558f62)
+- **client** Give the connection screen a clearer VPN status and quick actions. (93c5313)
+- **client** Redesign navigation and controls with an adaptive Liquid Glass layout for phones, tablets, and desktops. (820ab4a)
+- **client** Add in-app support, hide failed routes, and retry unavailable plan quotes. (ac866ec)
+
+**Bug Fixes**
+
+- **core** Select owned HTTPS endpoints after verified TLS (f38159e)
+- **client** Keep home actions reachable on short displays (7b80c6b)
+- **client** Restore reachable servers to the routes list (fd2f6ac)
+- Discover nested plugin tests (945a0fd)
+- Defer page polling until after activation frame (0a18978)
+- **client** Stop support handoff when the app session is rejected (61b86db)
+- **client** Restore quick VPN controls and keep selected routes working across nested routing groups. (8ba8e17)
+
+**Performance**
+
+- **core** Reuse secure connections for DNS lookups to the ZolNit service. (67edc6b)
+
 ## v1.1.26 (2026-11-29)
 
 **Features**

@@ -2,6 +2,87 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.0.0",
+      "tag": "v2.0.0",
+      "date": "2026-12-03",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "4558f62",
+              "scope": "client",
+              "text": "Support two-factor verification during app sign-in. Passkey availability depends on website and app signing configuration."
+            },
+            {
+              "id": "93c5313",
+              "scope": "client",
+              "text": "Give the connection screen a clearer VPN status and quick actions."
+            },
+            {
+              "id": "820ab4a",
+              "scope": "client",
+              "text": "Redesign navigation and controls with an adaptive Liquid Glass layout for phones, tablets, and desktops."
+            },
+            {
+              "id": "ac866ec",
+              "scope": "client",
+              "text": "Add in-app support, hide failed routes, and retry unavailable plan quotes."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "f38159e",
+              "scope": "core",
+              "text": "Select owned HTTPS endpoints after verified TLS"
+            },
+            {
+              "id": "7b80c6b",
+              "scope": "client",
+              "text": "Keep home actions reachable on short displays"
+            },
+            {
+              "id": "fd2f6ac",
+              "scope": "client",
+              "text": "Restore reachable servers to the routes list"
+            },
+            {
+              "id": "945a0fd",
+              "text": "Discover nested plugin tests"
+            },
+            {
+              "id": "0a18978",
+              "text": "Defer page polling until after activation frame"
+            },
+            {
+              "id": "61b86db",
+              "scope": "client",
+              "text": "Stop support handoff when the app session is rejected"
+            },
+            {
+              "id": "8ba8e17",
+              "scope": "client",
+              "text": "Restore quick VPN controls and keep selected routes working across nested routing groups."
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "67edc6b",
+              "scope": "core",
+              "text": "Reuse secure connections for DNS lookups to the ZolNit service."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.1.26",
       "tag": "v1.1.26",
       "date": "2026-11-29",
