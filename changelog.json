@@ -2,6 +2,29 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.0.1",
+      "tag": "v2.0.1",
+      "date": "2026-12-04",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "59f522b",
+              "scope": "ui",
+              "text": "Improve the readability of selected regions in light mode and keep the connection page stationary when it fits."
+            },
+            {
+              "id": "70d83a4",
+              "scope": "ui",
+              "text": "Restore Liquid Glass and background lighting after upgrading. Refine the connection, routes, plans, and account screens and correct the connection tab icon."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.0.0",
       "tag": "v2.0.0",
       "date": "2026-12-03",

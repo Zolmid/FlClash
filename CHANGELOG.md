@@ -1,5 +1,12 @@
 # Changelog
 
+## v2.0.1 (2026-12-04)
+
+**Bug Fixes**
+
+- **ui** Improve the readability of selected regions in light mode and keep the connection page stationary when it fits. (59f522b)
+- **ui** Restore Liquid Glass and background lighting after upgrading. Refine the connection, routes, plans, and account screens and correct the connection tab icon. (70d83a4)
+
 ## v2.0.0 (2026-12-03)
 
 **Features**
