@@ -11,6 +11,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import 'brand.dart';
 import 'data.dart';
+import 'glass.dart';
 import 'kit.dart';
 import 'motion.dart';
 import 'skin.dart';
@@ -419,6 +420,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
     final text = context.appLocalizations;
     final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
+    final glass = LiquidGlassScope.of(context);
     final session = widget.session;
     final plans = session.planList;
     final usage = session.usage;
@@ -459,7 +461,9 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
                 child: Padding(
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Material(
-                    color: colors.solid,
+                    color: glass
+                        ? colors.solid.withValues(alpha: .38)
+                        : colors.solid,
                     shape: AppShape.lg,
                     child: InkWell(
                       key: ValueKey('zolnit-plan-option-${plan.id}'),
@@ -585,23 +589,31 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
             ),
             const SizedBox(height: 12),
             if (periods.length > 1)
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final key in periods)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(_periodLabel(context, key)),
-                          selected: period == key,
-                          onSelected: (_) => setState(() {
-                            _chosen = key;
-                            _syncQuotes();
-                          }),
-                        ),
-                      ),
-                  ],
+              ZolnitGlassSurface(
+                key: const ValueKey('zolnit-plan-periods'),
+                corner: skin.panelCorner,
+                floating: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 2, 0, 2),
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final key in periods)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(_periodLabel(context, key)),
+                              selected: period == key,
+                              onSelected: (_) => setState(() {
+                                _chosen = key;
+                                _syncQuotes();
+                              }),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             const SizedBox(height: 12),
@@ -672,7 +684,8 @@ class _CurrentBanner extends StatelessWidget {
       ZolnitSkin.android => (colors.sage, BorderSide.none, 28.0),
     };
     final phone = !skin.desktop;
-    return Container(
+    final glass = LiquidGlassScope.of(context);
+    final banner = Container(
       padding: EdgeInsets.symmetric(
         horizontal: skin == ZolnitSkin.android
             ? 22
@@ -681,13 +694,15 @@ class _CurrentBanner extends StatelessWidget {
             : 23,
         vertical: 12,
       ),
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: AppRadius.all(corner),
-          side: side,
-        ),
-      ),
+      decoration: glass
+          ? null
+          : ShapeDecoration(
+              color: fill,
+              shape: RoundedSuperellipseBorder(
+                borderRadius: AppRadius.all(corner),
+                side: side,
+              ),
+            ),
       child: Row(
         children: [
           Expanded(
@@ -744,6 +759,14 @@ class _CurrentBanner extends StatelessWidget {
         ],
       ),
     );
+    return glass
+        ? ZolnitGlassSurface(
+            key: const ValueKey('zolnit-current-plan-glass'),
+            corner: corner,
+            floating: false,
+            child: banner,
+          )
+        : banner;
   }
 }
 
@@ -854,7 +877,9 @@ class _PlanCard extends StatelessWidget {
         ? Color.alphaBlend(colors.accent.withValues(alpha: 0.06), colors.solid)
         : colors.solid;
     final card = ZolnitCard(
-      color: cardColor,
+      color: LiquidGlassScope.of(context)
+          ? cardColor.withValues(alpha: .58)
+          : cardColor,
       side: current
           ? (skin == ZolnitSkin.android
                 ? BorderSide.none

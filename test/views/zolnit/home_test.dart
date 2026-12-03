@@ -11,6 +11,7 @@ import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/zolnit/brand.dart';
 import 'package:fl_clash/views/zolnit/account.dart';
@@ -299,6 +300,11 @@ void main() {
       final loader = FontLoader('ZolNitCJK')
         ..addFont(File(cjk).readAsBytes().then(ByteData.sublistView));
       await loader.load();
+    }
+    if (Platform.environment.containsKey('ZOLNIT_CAPTURE_DIR')) {
+      final emoji = FontLoader('Twemoji')
+        ..addFont(rootBundle.load('assets/fonts/Twemoji.Mozilla.ttf'));
+      await emoji.load();
     }
   });
 
@@ -696,6 +702,52 @@ void main() {
     await capture(tester, 'login-desktop-dark');
   });
 
+  testWidgets('ambient lighting drifts and respects reduced motion', (
+    tester,
+  ) async {
+    Future<void> showLights({required bool reducedMotion}) async {
+      await tester.pumpWidget(
+        TestApp(
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reducedMotion),
+              child: const LiquidGlassScope(
+                enabled: true,
+                child: ZolnitBackdrop(child: SizedBox.expand()),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Future<Uint8List> pixels() async {
+      final layer = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('zolnit-backdrop-lights')),
+      );
+      return (await tester.runAsync(() async {
+        final image = await layer.toImage(pixelRatio: .1);
+        try {
+          return (await image.toByteData())!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    await showLights(reducedMotion: false);
+    final moving = await pixels();
+    await tester.pump(const Duration(seconds: 4));
+    expect(listEquals(moving, await pixels()), isFalse);
+
+    await showLights(reducedMotion: true);
+    final still = await pixels();
+    await tester.pump(const Duration(seconds: 4));
+    expect(listEquals(still, await pixels()), isTrue);
+  });
+
   testWidgets('mode controls wait for a successfully applied bundle', (
     tester,
   ) async {
@@ -997,6 +1049,7 @@ void main() {
       WidgetTester tester, {
       bool phone = false,
       bool dark = false,
+      bool glass = false,
       Locale locale = const Locale('zh', 'CN'),
     }) async {
       tester.view.devicePixelRatio = 1;
@@ -1013,17 +1066,86 @@ void main() {
             locale: locale,
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
+              fontFamily: glass ? 'Roboto' : null,
               fontFamilyFallback: const ['ZolNitCJK'],
             ).withAppShapes.withAppTypography.withAppSurfaces,
-            child: const RepaintBoundary(
-              key: ValueKey('zolnit-capture'),
-              child: ZolnitHomePage(),
+            child: RepaintBoundary(
+              key: const ValueKey('zolnit-capture'),
+              child: glass
+                  ? const LiquidGlassScope(
+                      enabled: true,
+                      quality: LiquidGlassQuality.standard,
+                      child: LiquidGlassHost(
+                        enabled: true,
+                        child: ZolnitHomePage(skin: ZolnitSkin.android),
+                      ),
+                    )
+                  : const ZolnitHomePage(),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
     }
+
+    testWidgets(
+      'Android upgrade look fits the home and reaches all four tabs',
+      (tester) async {
+        await signInPopulated();
+        populatedContainer.updateOverrides([
+          zolnitSessionProvider.overrideWithValue(populatedSession),
+          zolnitSyncProfileProvider.overrideWithValue(() async => null),
+          safeModeProvider.overrideWithValue(false),
+        ]);
+        await mountPopulated(tester, phone: true, dark: true, glass: true);
+
+        final dock = find.byType(NavigationDock);
+        final dockGlyphs = tester.widgetList<GlyphIcon>(
+          find.descendant(of: dock, matching: find.byType(GlyphIcon)),
+        );
+        expect(dockGlyphs.first.glyph, same(AppGlyphs.power));
+        expect(
+          AppGlyphs.power.shapes.every((shape) => shape.role == GlyphRole.line),
+          isTrue,
+        );
+
+        final viewport = find.byKey(const ValueKey('zolnit-connect-viewport'));
+        final scrollable = tester.state<ScrollableState>(
+          find
+              .descendant(of: viewport, matching: find.byType(Scrollable))
+              .first,
+        );
+        expect(scrollable.position.maxScrollExtent, 0);
+        await tester.drag(viewport, const Offset(0, -100));
+        await tester.pumpAndSettle();
+        expect(scrollable.position.pixels, 0);
+        expect(
+          find.byKey(const ValueKey('home-invitation-card')).hitTestable(),
+          findsOneWidget,
+        );
+        await capture(tester, 'android-2-home-dark');
+
+        for (final (label, surface, captureName) in [
+          ('全部线路', 'zolnit-nodes-controls', 'android-2-routes-dark'),
+          ('套餐', 'zolnit-current-plan-glass', 'android-2-plans-dark'),
+          ('账号', 'zolnit-account-tabs', 'android-2-account-dark'),
+        ]) {
+          await tester.tap(
+            find.descendant(of: dock, matching: find.text(label)),
+          );
+          await tester.pumpAndSettle();
+          expect(
+            find.descendant(
+              of: find.byKey(ValueKey(surface)),
+              matching: find.byType(LiquidGlass),
+            ),
+            findsWidgets,
+          );
+          await capture(tester, captureName);
+          expect(tester.takeException(), isNull);
+        }
+      },
+    );
 
     testWidgets('populated dashboard shows plan name and traffic in zh-CN', (
       tester,

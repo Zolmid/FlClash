@@ -1446,6 +1446,9 @@ class _HomeInvitationCard extends StatelessWidget {
     final text = context.appLocalizations;
     return ZolnitCard(
       corner: skin.tileCorner,
+      color: LiquidGlassScope.of(context)
+          ? colors.solid.withValues(alpha: .38)
+          : null,
       padding: EdgeInsets.zero,
       child: Semantics(
         button: true,

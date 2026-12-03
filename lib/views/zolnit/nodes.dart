@@ -15,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
+import 'glass.dart';
 import 'kit.dart';
 import 'data.dart';
 import 'node_groups.dart';
@@ -621,67 +622,82 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(bundleMessage),
           ),
-        _Toolbar(
-          skin: skin,
-          colors: colors,
-          regions: regions,
-          selectedRegion: _region,
-          onRegionChanged: (region) => setState(() => _region = region),
-          searchController: _searchController,
-          searchFocus: _searchFocus,
-          onQueryChanged: (value) => setState(() => _query = value),
-          allLabel: l10n.zolnitAllRegions,
-          searchHint: l10n.zolnitSearchNodes,
-        ),
-        SizedBox(height: skin.desktop ? 8 : 10),
-        Wrap(
-          spacing: 16,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (!privateTransport || bundle != null) ...[
-              Text(
-                l10n.zolnitNodesCount(filtered.length),
-                style: zolnitText(context, 11, color: colors.muted),
-              ),
-              if (filtered.length > 1)
-                Text(
-                  l10n.zolnitNodesSortedByLatency,
-                  style: zolnitText(context, 11, color: colors.muted),
+        ZolnitGlassSurface(
+          key: const ValueKey('zolnit-nodes-controls'),
+          corner: skin.panelCorner,
+          floating: false,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _Toolbar(
+                  skin: skin,
+                  colors: colors,
+                  regions: regions,
+                  selectedRegion: _region,
+                  onRegionChanged: (region) => setState(() => _region = region),
+                  searchController: _searchController,
+                  searchFocus: _searchFocus,
+                  onQueryChanged: (value) => setState(() => _query = value),
+                  allLabel: l10n.zolnitAllRegions,
+                  searchHint: l10n.zolnitSearchNodes,
                 ),
-            ],
-            if (failed.isNotEmpty || _showFailed)
-              FilterChip(
-                label: Text(l10n.zolnitShowFailedNodes),
-                selected: _showFailed,
-                onSelected: (value) => setState(() => _showFailed = value),
-              ),
-            if (canTest)
-              _DelayTestButton(
-                groupName: 'zolnit-nodes-${widget.session.api.generation}',
-                onPressed: () => _measureNodes(manual: true),
-              ),
-          ],
-        ),
-        if (selectorReady) ...[
-          SizedBox(height: skin.desktop ? 6 : 8),
-          Text(switch (mode) {
-            Mode.global => l10n.zolnitNodesScopeGlobal,
-            Mode.direct => l10n.zolnitNodesScopeDirect,
-            Mode.rule => l10n.zolnitNodesScopeRule,
-          }, style: zolnitText(context, 11, color: colors.muted)),
-        ],
-        if (selectorReady) ...[
-          const SizedBox(height: 6),
-          Text(
-            automatic
-                ? l10n.zolnitNodesAutomaticPolicy
-                : liveChoice
-                ? l10n.zolnitNodesCurrentChoice
-                : l10n.zolnitNodesSavedChoice,
-            style: zolnitText(context, 11, color: colors.muted),
+                SizedBox(height: skin.desktop ? 8 : 10),
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 8,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (!privateTransport || bundle != null) ...[
+                      Text(
+                        l10n.zolnitNodesCount(filtered.length),
+                        style: zolnitText(context, 11, color: colors.muted),
+                      ),
+                      if (filtered.length > 1)
+                        Text(
+                          l10n.zolnitNodesSortedByLatency,
+                          style: zolnitText(context, 11, color: colors.muted),
+                        ),
+                    ],
+                    if (failed.isNotEmpty || _showFailed)
+                      FilterChip(
+                        label: Text(l10n.zolnitShowFailedNodes),
+                        selected: _showFailed,
+                        onSelected: (value) =>
+                            setState(() => _showFailed = value),
+                      ),
+                    if (canTest)
+                      _DelayTestButton(
+                        groupName:
+                            'zolnit-nodes-${widget.session.api.generation}',
+                        onPressed: () => _measureNodes(manual: true),
+                      ),
+                  ],
+                ),
+                if (selectorReady) ...[
+                  SizedBox(height: skin.desktop ? 6 : 8),
+                  Text(switch (mode) {
+                    Mode.global => l10n.zolnitNodesScopeGlobal,
+                    Mode.direct => l10n.zolnitNodesScopeDirect,
+                    Mode.rule => l10n.zolnitNodesScopeRule,
+                  }, style: zolnitText(context, 11, color: colors.muted)),
+                ],
+                if (selectorReady) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    automatic
+                        ? l10n.zolnitNodesAutomaticPolicy
+                        : liveChoice
+                        ? l10n.zolnitNodesCurrentChoice
+                        : l10n.zolnitNodesSavedChoice,
+                    style: zolnitText(context, 11, color: colors.muted),
+                  ),
+                ],
+              ],
+            ),
           ),
-        ],
+        ),
         SizedBox(height: skin.desktop ? 12 : 14),
         if (hosts == null)
           _EmptyState(message: l10n.loading, colors: colors)
@@ -695,27 +711,36 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             colors: colors,
           )
         else
-          Column(
-            children: [
-              for (final entry in filtered)
-                _RouteTile(
-                  key: ValueKey('zolnit-route-${entry.key}'),
-                  entry: entry,
-                  shown: shown[entry.key]!,
-                  delay: delayOf(shown[entry.key]!),
-                  selected: entry.contains(active),
-                  skin: skin,
-                  onSelect:
-                      canTest &&
-                          selector.manual &&
-                          entry.members.any(
-                            (node) => selector.members.contains(node.proxyName),
+          ZolnitCard(
+            key: const ValueKey('zolnit-route-list'),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            color: LiquidGlassScope.of(context)
+                ? colors.solid.withValues(alpha: .35)
+                : null,
+            child: Column(
+              children: [
+                for (final entry in filtered)
+                  _RouteTile(
+                    key: ValueKey('zolnit-route-${entry.key}'),
+                    entry: entry,
+                    shown: shown[entry.key]!,
+                    delay: delayOf(shown[entry.key]!),
+                    selected: entry.contains(active),
+                    skin: skin,
+                    onSelect:
+                        canTest &&
+                            selector.manual &&
+                            entry.members.any(
+                              (node) =>
+                                  selector.members.contains(node.proxyName),
+                            )
+                        ? () => unawaited(
+                            _selectEntry(selector.groupName!, entry),
                           )
-                      ? () =>
-                            unawaited(_selectEntry(selector.groupName!, entry))
-                      : null,
-                ),
-            ],
+                        : null,
+                  ),
+              ],
+            ),
           ),
         const SizedBox(height: 12),
         if (privateTransport &&
@@ -855,9 +880,9 @@ class _Toolbar extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            filters,
-            SizedBox(height: skin.desktop ? 14 : 12),
             search,
+            SizedBox(height: skin.desktop ? 14 : 10),
+            filters,
           ],
         );
       },
@@ -883,15 +908,22 @@ class _RegionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = LiquidGlassScope.of(context);
     final corner = skin.controlCorner;
     final shape = RoundedSuperellipseBorder(
       borderRadius: AppRadius.all(corner),
-      side: active ? BorderSide.none : BorderSide(color: colors.line()),
+      side: active || glass
+          ? BorderSide.none
+          : BorderSide(color: colors.line()),
     );
     return Semantics(
       selected: active,
       child: Material(
-        color: active ? colors.accent : Colors.transparent,
+        color: !active
+            ? Colors.transparent
+            : glass
+            ? colors.accent.withValues(alpha: .16)
+            : colors.accent,
         shape: shape,
         child: InkWell(
           customBorder: shape,
@@ -910,7 +942,9 @@ class _RegionChip extends StatelessWidget {
                   context,
                   skin.desktop ? 12 : 13,
                   weight: active ? FontWeight.w600 : FontWeight.w400,
-                  color: active
+                  color: active && glass
+                      ? colors.accent
+                      : active
                       ? (Theme.of(context).brightness == Brightness.dark
                             ? colors.paper
                             : Colors.white)
@@ -1094,25 +1128,32 @@ class _RouteTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Text(
-                          regionLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: zolnitText(
-                            context,
-                            skin.desktop ? 10 : 11,
-                            color: colors.muted,
-                          ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Text(
+                              regionLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: zolnitText(
+                                context,
+                                skin.desktop ? 10 : 11,
+                                color: colors.muted,
+                              ),
+                            ),
+                            if (shown.rateKnown && shown.rate != 1)
+                              ZolnitPill(
+                                label: l10n.zolnitNodeMultiplier(
+                                  shown.rateText,
+                                ),
+                              ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  if (shown.rateKnown && shown.rate != 1) ...[
-                    ZolnitPill(
-                      label: l10n.zolnitNodeMultiplier(shown.rateText),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
                   SizedBox(
                     width: 56,
                     child: Text(

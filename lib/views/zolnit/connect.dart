@@ -83,9 +83,9 @@ class ZolnitConnectPage extends ConsumerWidget {
       skin,
       compact: layout == ZolnitLayout.compact,
     );
-    final minimumHeight =
-        stacked && layout == ZolnitLayout.compact && viewportHeight.isFinite
-        ? (viewportHeight - padding.vertical - 280).clamp(0.0, 310.0)
+    final shortViewport = stacked && viewportHeight < 590;
+    final minimumHeight = stacked && viewportHeight.isFinite
+        ? (viewportHeight * .37).clamp(0.0, 275.0)
         : 220.0;
     final connection = _ConnectPanel(
       session: session,
@@ -95,12 +95,13 @@ class ZolnitConnectPage extends ConsumerWidget {
       connect: connect,
       openNodes: openNodes,
       minimumHeight: minimumHeight,
-      shortViewport: viewportHeight < 560,
+      shortViewport: shortViewport,
     );
     final options = _ConnectionOptions(
       session: session,
       syncing: syncing,
       stacked: true,
+      dense: shortViewport,
       openNodes: openNodes,
     );
     final plan = _PlanStrip(usage: usage, onPlans: openPlans);
@@ -148,19 +149,39 @@ class ZolnitConnectPage extends ConsumerWidget {
         ],
       );
     }
-    return ListView(
-      padding: padding,
-      children: [
-        connection,
-        const SizedBox(height: 12),
-        options,
-        const SizedBox(height: 12),
-        plan,
-        if (footer case final content?) ...[
-          const SizedBox(height: 12),
-          content,
-        ],
-      ],
+    final gap = shortViewport ? 6.0 : 10.0;
+    return SingleChildScrollView(
+      key: const ValueKey('zolnit-connect-viewport'),
+      primary: false,
+      physics: const ClampingScrollPhysics(),
+      padding: padding.copyWith(top: gap, bottom: gap),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: viewportHeight.isFinite && viewportHeight > gap * 2
+              ? viewportHeight - gap * 2
+              : 0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            connection,
+            Padding(
+              padding: EdgeInsets.only(top: gap),
+              child: options,
+            ),
+            Padding(
+              padding: EdgeInsets.only(top: gap),
+              child: plan,
+            ),
+            if (footer case final content?)
+              Padding(
+                padding: EdgeInsets.only(top: gap),
+                child: content,
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -466,7 +487,11 @@ class _ConnectPanel extends ConsumerWidget {
             : session.failure == null
             ? null
             : zolnitFailureText(context, session.failure, null));
-    final headline = stacked ? 28.0 : 32.0;
+    final headline = shortViewport
+        ? 24.0
+        : stacked
+        ? 28.0
+        : 32.0;
     final statusLine = safe && nodes.isNotEmpty
         ? text.zolnitSafeModeConnect
         : syncing && !running
@@ -535,7 +560,9 @@ class _ConnectPanel extends ConsumerWidget {
               ZolnitReplayRegion.action,
               LayoutBuilder(
                 builder: (context, constraints) {
-                  final baseDiameter = !stacked
+                  final baseDiameter = shortViewport
+                      ? 76.0
+                      : !stacked
                       ? 84.0
                       : constraints.maxWidth < 320
                       ? 76.0
@@ -635,12 +662,14 @@ class _ConnectionOptions extends ConsumerWidget {
     required this.session,
     required this.syncing,
     required this.stacked,
+    required this.dense,
     required this.openNodes,
   });
 
   final ZolnitSessionController session;
   final bool syncing;
   final bool stacked;
+  final bool dense;
   final VoidCallback openNodes;
 
   @override
@@ -667,11 +696,18 @@ class _ConnectionOptions extends ConsumerWidget {
       corner: ZolnitSkin.of(context).tileCorner,
       floating: false,
       child: Padding(
-        padding: const EdgeInsets.all(18),
+        padding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: dense ? 10 : 14,
+        ),
         child: stacked
             ? Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
-                children: [location, const SizedBox(height: 14), mode],
+                children: [
+                  location,
+                  SizedBox(height: dense ? 7 : 12),
+                  mode,
+                ],
               )
             : Row(
                 children: [
@@ -1002,9 +1038,12 @@ class _PlanStrip extends StatelessWidget {
         onTap: onPlans,
         child: ZolnitCard(
           corner: skin.tileCorner,
+          color: LiquidGlassScope.of(context)
+              ? colors.solid.withValues(alpha: .38)
+              : null,
           padding: EdgeInsets.symmetric(
             horizontal: skin.desktop ? 20 : 18,
-            vertical: skin.desktop ? 14 : 16,
+            vertical: skin.desktop ? 14 : 12,
           ),
           child: Row(
             children: [

@@ -11,6 +11,7 @@ import 'brand.dart';
 import 'catalogue.dart';
 import 'connect.dart' show zolnitDisplayName;
 import 'data.dart';
+import 'glass.dart';
 import 'invite.dart';
 import 'kit.dart';
 import 'motion.dart';
@@ -63,6 +64,13 @@ class _ZolnitAccountPageState extends State<ZolnitAccountPage> {
       (ZolnitAccountTab.orders, text.zolnitTabOrders),
       (ZolnitAccountTab.invite, text.zolnitTabInvite),
     ];
+    final glass = LiquidGlassScope.of(context);
+    final segments = ZolnitSegmented<ZolnitAccountTab>(
+      options: tabs,
+      value: widget.tab,
+      onChanged: widget.onTabChanged,
+      underlined: !glass && skin != ZolnitSkin.macos && skin != ZolnitSkin.ios,
+    );
     return Column(
       children: [
         Padding(
@@ -72,12 +80,17 @@ class _ZolnitAccountPageState extends State<ZolnitAccountPage> {
           ),
           child: Align(
             alignment: AlignmentDirectional.centerStart,
-            child: ZolnitSegmented<ZolnitAccountTab>(
-              options: tabs,
-              value: widget.tab,
-              onChanged: widget.onTabChanged,
-              underlined: skin != ZolnitSkin.macos && skin != ZolnitSkin.ios,
-            ),
+            child: glass
+                ? ZolnitGlassSurface(
+                    key: const ValueKey('zolnit-account-tabs'),
+                    corner: AppCorner.lg,
+                    floating: false,
+                    child: Padding(
+                      padding: const EdgeInsets.all(4),
+                      child: segments,
+                    ),
+                  )
+                : segments,
           ),
         ),
         Expanded(
@@ -352,76 +365,79 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
     final source = entitlement is Json ? entitlement['source'] : null;
     final expires = usage?.expiresAt;
     final contracts = ZolnitRenewal.fromOverview(overview);
-    final profile = ZolnitCard(
-      padding: const EdgeInsets.all(16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              DecoratedBox(
-                decoration: ShapeDecoration(
-                  color: colors.blue,
-                  shape: AppShape.all(skin.badgeCorner),
-                ),
-                child: SizedBox.square(
-                  dimension: 40,
-                  child: Center(
-                    child: Text(
-                      name.characters.first,
-                      style: zolnitText(context, 20, weight: FontWeight.w600),
-                    ),
+    final profileContent = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            DecoratedBox(
+              decoration: ShapeDecoration(
+                color: colors.blue,
+                shape: AppShape.all(skin.badgeCorner),
+              ),
+              child: SizedBox.square(
+                dimension: 40,
+                child: Center(
+                  child: Text(
+                    name.characters.first,
+                    style: zolnitText(context, 20, weight: FontWeight.w600),
                   ),
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Text(
-                  name,
-                  style: zolnitText(context, 20, weight: FontWeight.w600),
-                ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                name,
+                style: zolnitText(context, 20, weight: FontWeight.w600),
               ),
-              if (usage?.planName case final plan?)
-                Flexible(child: ZolnitPill(label: plan)),
-            ],
-          ),
-          const SizedBox(height: 20),
-          _AccountRow(
-            label: text.zolnitEmail,
-            value: account?.email ?? usage?.email ?? '—',
-          ),
-          _AccountRow(
-            label: text.zolnitAccountPassword,
-            child: TextButton(
-              onPressed: session.busy ? null : _password,
-              child: Text(text.zolnitChangePassword),
             ),
-          ),
-          _AccountRow(
-            label: text.zolnitPlanValidity,
-            value: expires != null
-                ? zolnitDotDate(expires)
-                : entitlement is Json
-                ? zolnitDate(entitlement['expires_at'])
-                : '—',
-          ),
-          _AccountRow(
-            label: text.zolnitBalance,
-            value: zolnitMoney(session.account?['balance']),
-          ),
-          if (source == 'gift' || source == 'paid') ...[
-            const SizedBox(height: 12),
-            Text(
-              source == 'gift' ? text.zolnitGift : text.zolnitPaid,
-              style: zolnitText(context, 12, color: colors.muted),
-            ),
+            if (usage?.planName case final plan?)
+              Flexible(child: ZolnitPill(label: plan)),
           ],
-          if (_passwordChanged) ...[
-            const SizedBox(height: 12),
-            Text(text.zolnitPasswordUpdated),
-          ],
+        ),
+        const SizedBox(height: 20),
+        _AccountRow(
+          label: text.zolnitEmail,
+          value: account?.email ?? usage?.email ?? '—',
+        ),
+        _AccountRow(
+          label: text.zolnitAccountPassword,
+          child: TextButton(
+            onPressed: session.busy ? null : _password,
+            child: Text(text.zolnitChangePassword),
+          ),
+        ),
+        _AccountRow(
+          label: text.zolnitPlanValidity,
+          value: expires != null
+              ? zolnitDotDate(expires)
+              : entitlement is Json
+              ? zolnitDate(entitlement['expires_at'])
+              : '—',
+        ),
+        _AccountRow(
+          label: text.zolnitBalance,
+          value: zolnitMoney(session.account?['balance']),
+        ),
+        if (source == 'gift' || source == 'paid') ...[
+          const SizedBox(height: 12),
+          Text(
+            source == 'gift' ? text.zolnitGift : text.zolnitPaid,
+            style: zolnitText(context, 12, color: colors.muted),
+          ),
         ],
-      ),
+        if (_passwordChanged) ...[
+          const SizedBox(height: 12),
+          Text(text.zolnitPasswordUpdated),
+        ],
+      ],
+    );
+    final profile = ZolnitGlassSurface(
+      key: const ValueKey('zolnit-account-profile'),
+      corner: skin.panelCorner,
+      floating: false,
+      child: Padding(padding: const EdgeInsets.all(16), child: profileContent),
     );
     final devices = ZolnitCard(
       child: Column(

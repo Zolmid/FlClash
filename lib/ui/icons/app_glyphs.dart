@@ -1928,7 +1928,14 @@ abstract final class AppGlyphs {
   ]);
 
   static const power = Glyph([
-    GlyphArc(12, 12.6, 7.6, -math.pi / 3, math.pi * 5 / 3),
+    GlyphArc(
+      12,
+      12.6,
+      7.6,
+      -math.pi / 3,
+      math.pi * 5 / 3,
+      role: GlyphRole.line,
+    ),
     GlyphPolyline([
       GlyphVertex(12, 3.4),
       GlyphVertex(12, 11.6),
