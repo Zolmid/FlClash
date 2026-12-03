@@ -20,6 +20,11 @@ void main() {
       ) async {
         await harness.mount(tester, skin, size: size, dark: dark);
         final card = find.byKey(const ValueKey('home-invitation-card'));
+        final homeScroll = find.descendant(
+          of: find.byKey(const ValueKey('zolnit-connect')),
+          matching: find.byType(Scrollable),
+        );
+        await tester.scrollUntilVisible(card, 90, scrollable: homeScroll);
         expect(card, findsOneWidget);
         expect(find.text('返现比例 · 10%'), findsOneWidget);
         expect(tester.takeException(), isNull);

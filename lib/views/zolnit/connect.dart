@@ -95,6 +95,7 @@ class ZolnitConnectPage extends ConsumerWidget {
       connect: connect,
       openNodes: openNodes,
       minimumHeight: minimumHeight,
+      shortViewport: viewportHeight < 560,
     );
     final options = _ConnectionOptions(
       session: session,
@@ -400,6 +401,7 @@ class _ConnectPanel extends ConsumerWidget {
     required this.connect,
     required this.openNodes,
     required this.minimumHeight,
+    required this.shortViewport,
   });
 
   final ZolnitSessionController session;
@@ -409,6 +411,7 @@ class _ConnectPanel extends ConsumerWidget {
   final Future<void> Function() connect;
   final VoidCallback openNodes;
   final double minimumHeight;
+  final bool shortViewport;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -488,7 +491,13 @@ class _ConnectPanel extends ConsumerWidget {
     return ConstrainedBox(
       constraints: BoxConstraints(minHeight: minimumHeight),
       child: Padding(
-        padding: EdgeInsets.symmetric(vertical: skin.desktop ? 24 : 28),
+        padding: EdgeInsets.symmetric(
+          vertical: shortViewport
+              ? 12
+              : skin.desktop
+              ? 24
+              : 28,
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -520,7 +529,7 @@ class _ConnectPanel extends ConsumerWidget {
                 elapsedText,
                 style: zolnitText(context, 13, color: colors.muted),
               ),
-            const SizedBox(height: 20),
+            SizedBox(height: shortViewport ? 12 : 20),
             ZolnitReplayCanvas.reveal(
               context,
               ZolnitReplayRegion.action,
@@ -608,7 +617,7 @@ class _ConnectPanel extends ConsumerWidget {
                 },
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: shortViewport ? 8 : 12),
             Text(
               statusLine,
               textAlign: TextAlign.center,
