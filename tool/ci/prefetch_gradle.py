@@ -63,6 +63,7 @@ def ensureMirrorFirst = {{ RepositoryHandler repos ->
             includeModule("{KOTLIN_COMPILER_GROUP}", "{KOTLIN_COMPILER_MODULE}")
             includeModule("org.jetbrains", "annotations")
             includeModule("org.jetbrains.kotlinx", "kotlinx-coroutines-core-jvm")
+            includeModule("org.jetbrains.kotlinx", "kotlinx-coroutines-bom")
             includeModule("com.google.code.gson", "gson")
             includeModule("com.google.code.gson", "gson-parent")
             includeModule("com.google.errorprone", "error_prone_annotations")

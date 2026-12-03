@@ -104,6 +104,7 @@ class PrefetchGradleTest(unittest.TestCase):
             ('org.jetbrains.kotlin', 'kotlin-compiler-embeddable'),
             ('org.jetbrains', 'annotations'),
             ('org.jetbrains.kotlinx', 'kotlinx-coroutines-core-jvm'),
+            ('org.jetbrains.kotlinx', 'kotlinx-coroutines-bom'),
             ('com.google.code.gson', 'gson'),
             ('com.google.code.gson', 'gson-parent'),
             ('com.google.errorprone', 'error_prone_annotations'),
