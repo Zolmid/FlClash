@@ -377,12 +377,14 @@ class ZolnitTopBar extends StatelessWidget {
     required this.onAccount,
     this.onBack,
     this.unread = 0,
+    this.showHelpOnPhone = false,
   });
 
   final bool compact;
   final int unread;
   final String title;
   final bool showBrand;
+  final bool showHelpOnPhone;
   final String initial;
   final VoidCallback onNotices;
   final VoidCallback onHelp;
@@ -503,7 +505,7 @@ class ZolnitTopBar extends StatelessWidget {
                 ),
         ),
 
-        if (!phone)
+        if (!phone || showHelpOnPhone)
           _BarButton(
             tooltip: text.zolnitHelpSupport,
             glyph: AppGlyphs.help,

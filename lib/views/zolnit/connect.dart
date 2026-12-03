@@ -84,9 +84,6 @@ class ZolnitConnectPage extends ConsumerWidget {
       compact: layout == ZolnitLayout.compact,
     );
     final shortViewport = stacked && viewportHeight < 590;
-    final minimumHeight = stacked && viewportHeight.isFinite
-        ? (viewportHeight * .37).clamp(0.0, 275.0)
-        : 220.0;
     final connection = _ConnectPanel(
       session: session,
       stacked: stacked,
@@ -94,7 +91,6 @@ class ZolnitConnectPage extends ConsumerWidget {
       syncFailed: syncFailed,
       connect: connect,
       openNodes: openNodes,
-      minimumHeight: minimumHeight,
       shortViewport: shortViewport,
     );
     final options = _ConnectionOptions(
@@ -420,7 +416,6 @@ class _ConnectPanel extends ConsumerWidget {
     required this.syncFailed,
     required this.connect,
     required this.openNodes,
-    required this.minimumHeight,
     required this.shortViewport,
   });
 
@@ -430,13 +425,13 @@ class _ConnectPanel extends ConsumerWidget {
   final bool syncFailed;
   final Future<void> Function() connect;
   final VoidCallback openNodes;
-  final double minimumHeight;
   final bool shortViewport;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = context.appLocalizations;
     final skin = ZolnitSkin.of(context);
+    final compactHero = stacked && !skin.desktop;
     final phase = ref.watch(zolnitConnectionPhaseProvider);
     final safe = ref.watch(safeModeProvider);
     final privateTransport = ref.watch(zolnitClientBundleTransportProvider);
@@ -513,10 +508,10 @@ class _ConnectPanel extends ConsumerWidget {
         ? colors.onAccent
         : const Color(0xff20343e);
     return ConstrainedBox(
-      constraints: BoxConstraints(minHeight: minimumHeight),
+      constraints: BoxConstraints(minHeight: compactHero ? 0 : 220),
       child: Padding(
         padding: EdgeInsets.symmetric(
-          vertical: shortViewport
+          vertical: shortViewport || compactHero
               ? 12
               : skin.desktop
               ? 24
@@ -553,7 +548,7 @@ class _ConnectPanel extends ConsumerWidget {
                 elapsedText,
                 style: zolnitText(context, 13, color: colors.muted),
               ),
-            SizedBox(height: shortViewport ? 12 : 20),
+            SizedBox(height: shortViewport ? 12 : (compactHero ? 16 : 20)),
             ZolnitReplayCanvas.reveal(
               context,
               ZolnitReplayRegion.action,
@@ -643,7 +638,7 @@ class _ConnectPanel extends ConsumerWidget {
                 },
               ),
             ),
-            SizedBox(height: shortViewport ? 8 : 12),
+            SizedBox(height: shortViewport || compactHero ? 8 : 12),
             Text(
               statusLine,
               textAlign: TextAlign.center,

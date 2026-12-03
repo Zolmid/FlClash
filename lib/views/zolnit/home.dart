@@ -1149,25 +1149,13 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                   connect: _connect,
                   openNodes: () => _select(1),
                   openPlans: () => _select(2),
-                  footer: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      _HomeInvitationCard(
-                        onTap: _showInvitations,
-                        freePlan: session.usage?.freePlan != null,
-                        commissionRate:
-                            _inviteRateGeneration == _session.api.generation
-                            ? _inviteRate
-                            : null,
-                      ),
-                      if (_posthog.helpShortcuts)
-                        TextButton(
-                          onPressed: () => _openHelp(context),
-                          child: Text(
-                            context.appLocalizations.zolnitHelpSupport,
-                          ),
-                        ),
-                    ],
+                  footer: _HomeInvitationCard(
+                    onTap: _showInvitations,
+                    freePlan: session.usage?.freePlan != null,
+                    commissionRate:
+                        _inviteRateGeneration == _session.api.generation
+                        ? _inviteRate
+                        : null,
                   ),
                 );
                 final frameRoute = _pageTransition;
@@ -1349,6 +1337,9 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                                 title: title,
                                 showBrand:
                                     _selected == 0 && !_showingPreferences,
+                                showHelpOnPhone:
+                                    eventRoute == 'connect' &&
+                                    _posthog.helpShortcuts,
                                 initial: name.characters.first,
                                 unread: _inbox.unread,
                                 onNotices: () => unawaited(_openNotices()),

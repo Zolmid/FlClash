@@ -1,9 +1,24 @@
+import 'dart:convert';
+
+import 'package:fl_clash/common/posthog_sdk.dart';
+import 'package:fl_clash/providers/zolnit.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/views/zolnit/brand.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 
 import 'harness.dart';
+
+class _HelpShortcutPosthog extends ZolnitPosthog {
+  _HelpShortcutPosthog({required super.session})
+    : super(sdk: ZolnitPosthogSdk());
+
+  @override
+  bool get helpShortcuts => true;
+}
 
 void main() {
   final harness = ZolnitHarness.register();
@@ -104,5 +119,65 @@ void main() {
       );
       expect(tester.takeException(), isNull);
     }
+  });
+
+  group('signed Android upgrade viewport', () {
+    final qa = ZolnitHarness.register(
+      overrides: [
+        zolnitPosthogProvider.overrideWith((ref) {
+          final controller = _HelpShortcutPosthog(
+            session: ref.read(zolnitSessionProvider),
+          );
+          ref.onDispose(controller.dispose);
+          return controller;
+        }),
+      ],
+    );
+
+    testWidgets('free plan and support fit above the connection dock', (
+      tester,
+    ) async {
+      await tester.runAsync(() async {
+        final font = FontLoader('ZolNitLatin')
+          ..addFont(rootBundle.load('assets/fonts/JetBrainsMono-Regular.ttf'));
+        await font.load();
+      });
+      qa.panel = (request) {
+        final response = zolnitPanelFixture(request);
+        if (!request.url.path.endsWith('/getSubscribe')) return response;
+        final json = jsonDecode(response.body) as Map<String, dynamic>;
+        (json['data'] as Map<String, dynamic>)['free_plan'] = {'id': 1};
+        return http.Response(jsonEncode(json), 200, headers: response.headers);
+      };
+      await qa.relogin();
+      const insets = FakeViewPadding(top: 24, bottom: 24);
+      tester.view.padding = insets;
+      tester.view.viewPadding = insets;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+      addTearDown(tester.view.resetPadding);
+      addTearDown(tester.view.resetViewPadding);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await qa.mount(
+        tester,
+        ZolnitSkin.android,
+        glass: true,
+        size: const Size(411, 914),
+        locale: const Locale('en'),
+      );
+
+      final home = find.byKey(const ValueKey('zolnit-connect-viewport'));
+      final scroll = tester.state<ScrollableState>(
+        find.descendant(of: home, matching: find.byType(Scrollable)).first,
+      );
+      expect(find.byTooltip('Help & support').hitTestable(), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('home-invitation-card')).hitTestable(),
+        findsOneWidget,
+      );
+      expect(scroll.position.maxScrollExtent, 0);
+      await tester.drag(home, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(scroll.position.pixels, 0);
+    });
   });
 }
