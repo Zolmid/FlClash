@@ -1148,6 +1148,26 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                   connect: _connect,
                   openNodes: () => _select(1),
                   openPlans: () => _select(2),
+                  footer: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _HomeInvitationCard(
+                        onTap: _showInvitations,
+                        freePlan: session.usage?.freePlan != null,
+                        commissionRate:
+                            _inviteRateGeneration == _session.api.generation
+                            ? _inviteRate
+                            : null,
+                      ),
+                      if (_posthog.helpShortcuts)
+                        TextButton(
+                          onPressed: () => _openHelp(context),
+                          child: Text(
+                            context.appLocalizations.zolnitHelpSupport,
+                          ),
+                        ),
+                    ],
+                  ),
                 );
                 final frameRoute = _pageTransition;
                 final frameForeground = _foreground;
@@ -1204,38 +1224,19 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                         onClose: _showOrders,
                       )
                     : switch (_selected) {
-                        0 => Column(
-                          children: [
-                            Expanded(
-                              child: replay == null
-                                  ? connectPage
-                                  : ZolnitReplayCanvas(
-                                      key: ObjectKey(replay),
-                                      access: replay,
-                                      connectVisible: () =>
-                                          mounted &&
-                                          _foreground &&
-                                          _selected == 0 &&
-                                          _homeContentCurrent(_brandContext),
-                                      child: connectPage,
-                                    ),
-                            ),
-                            if (_posthog.helpShortcuts)
-                              TextButton(
-                                onPressed: () => _openHelp(context),
-                                child: Text(text.zolnitHelpSupport),
-                              ),
-                            _HomeInvitationCard(
-                              onTap: _showInvitations,
-                              freePlan: session.usage?.freePlan != null,
-                              commissionRate:
-                                  _inviteRateGeneration ==
-                                      _session.api.generation
-                                  ? _inviteRate
-                                  : null,
-                            ),
-                          ],
-                        ),
+                        0 =>
+                          replay == null
+                              ? connectPage
+                              : ZolnitReplayCanvas(
+                                  key: ObjectKey(replay),
+                                  access: replay,
+                                  connectVisible: () =>
+                                      mounted &&
+                                      _foreground &&
+                                      _selected == 0 &&
+                                      _homeContentCurrent(_brandContext),
+                                  child: connectPage,
+                                ),
                         1 => ZolnitNodesPage(
                           key: const ValueKey('zolnit-nodes'),
                           session: session,
@@ -1295,6 +1296,48 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                           ZolnitSkin.of(context),
                           compact: !layout.useSidebar,
                         );
+                        final dock = layout.useBottomNav
+                            ? NavigationDock(
+                                selectedIndex: _selected,
+                                onSelected: _select,
+                                destinations: [
+                                  for (var i = 0; i < labels.length; i++)
+                                    NavigationDockDestination(
+                                      glyph: glyphs[i],
+                                      label: labels[i],
+                                    ),
+                                ],
+                              )
+                            : null;
+                        final floatDock =
+                            dock != null && LiquidGlassScope.of(context);
+                        final content = Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1200),
+                            child: Column(
+                              children: [
+                                if (!_showingPreferences)
+                                  ZolnitUpdateBanner(
+                                    padding: EdgeInsets.fromLTRB(
+                                      gutter.left,
+                                      14,
+                                      gutter.right,
+                                      0,
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: ZolnitPageSwitcher(
+                                    switchKey: _pageTransition,
+                                    direction: _pageDirection,
+                                    duration: zolnitStandard,
+                                    child: page,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
                         final body = ZolnitLayoutScope(
                           layout: layout,
                           width: width,
@@ -1319,51 +1362,31 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                                     : null,
                               ),
                               Expanded(
-                                child: Align(
-                                  alignment: Alignment.topCenter,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 1200,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        if (!_showingPreferences)
-                                          ZolnitUpdateBanner(
-                                            padding: EdgeInsets.fromLTRB(
-                                              gutter.left,
-                                              14,
-                                              gutter.right,
-                                              0,
+                                child: dock != null && floatDock
+                                    ? Stack(
+                                        fit: StackFit.expand,
+                                        children: [
+                                          Padding(
+                                            padding: EdgeInsets.only(
+                                              bottom:
+                                                  NavigationDock.insetOf(
+                                                    context,
+                                                  ) -
+                                                  16,
                                             ),
+                                            child: content,
                                           ),
-                                        Expanded(
-                                          child: ZolnitPageSwitcher(
-                                            switchKey: _pageTransition,
-                                            direction: _pageDirection,
-                                            duration: zolnitStandard,
-                                            child: page,
+                                          Positioned(
+                                            bottom: 0,
+                                            left: 0,
+                                            right: 0,
+                                            child: dock,
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
+                                        ],
+                                      )
+                                    : content,
                               ),
-                              if (layout.useBottomNav)
-                                SafeArea(
-                                  top: false,
-                                  child: NavigationDock(
-                                    selectedIndex: _selected,
-                                    onSelected: _select,
-                                    destinations: [
-                                      for (var i = 0; i < labels.length; i++)
-                                        NavigationDockDestination(
-                                          glyph: glyphs[i],
-                                          label: labels[i],
-                                        ),
-                                    ],
-                                  ),
-                                ),
+                              if (dock != null && !floatDock) dock,
                             ],
                           ),
                         );
@@ -1420,79 +1443,46 @@ class _HomeInvitationCard extends StatelessWidget {
     final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
     final text = context.appLocalizations;
-    final padding = zolnitPagePadding(
-      skin,
-      compact: !ZolnitLayoutScope.of(context).useSidebar,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => Padding(
-        padding: EdgeInsets.fromLTRB(padding.left, 0, padding.right, 12),
-        child: Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: FractionallySizedBox(
-            widthFactor: constraints.maxWidth >= 740 ? 0.4 : 1,
-            child: Material(
-              color: Colors.transparent,
-              child: Semantics(
-                button: true,
-                child: InkWell(
-                  key: const ValueKey('home-invitation-card'),
-                  customBorder: AppShape.all(skin.tileCorner),
-                  onTap: onTap,
-                  child: ZolnitCard(
-                    corner: skin.tileCorner,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        GlyphIcon(AppGlyphs.gift, color: colors.muted),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                text.zolnitInviteShare,
-                                style: zolnitText(
-                                  context,
-                                  14,
-                                  weight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                commissionRate == null
-                                    ? text.zolnitInviteNoData
-                                    : '${text.zolnitInviteCashbackRate} · $commissionRate%',
-                                style: zolnitText(
-                                  context,
-                                  12,
-                                  color: colors.muted,
-                                ),
-                              ),
-                              if (freePlan)
-                                Text(
-                                  text.zolnitFreeInviteShort,
-                                  style: zolnitText(
-                                    context,
-                                    12,
-                                    color: colors.muted,
-                                  ),
-                                ),
-                            ],
-                          ),
+    return ZolnitCard(
+      corner: skin.tileCorner,
+      padding: EdgeInsets.zero,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: const ValueKey('home-invitation-card'),
+          customBorder: AppShape.all(skin.tileCorner),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+            child: Row(
+              children: [
+                GlyphIcon(AppGlyphs.gift, color: colors.muted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        text.zolnitInviteShare,
+                        style: zolnitText(context, 14, weight: FontWeight.w600),
+                      ),
+                      Text(
+                        commissionRate == null
+                            ? text.zolnitInviteNoData
+                            : '${text.zolnitInviteCashbackRate} · $commissionRate%',
+                        style: zolnitText(context, 12, color: colors.muted),
+                      ),
+                      if (freePlan)
+                        Text(
+                          text.zolnitFreeInviteShort,
+                          style: zolnitText(context, 12, color: colors.muted),
                         ),
-                        const SizedBox(width: 8),
-                        GlyphIcon(
-                          AppGlyphs.chevronForward,
-                          color: colors.muted,
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-              ),
+                const SizedBox(width: 8),
+                GlyphIcon(AppGlyphs.chevronForward, color: colors.muted),
+              ],
             ),
           ),
         ),

@@ -44,7 +44,7 @@ class ZolnitNavRail extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         color: glass
-            ? colors.paper.withValues(alpha: .66)
+            ? colors.solid.withValues(alpha: .47)
             : Color.alphaBlend(colors.ink.withValues(alpha: .03), colors.paper),
         border: Border(right: BorderSide(color: colors.line(0.08))),
       ),
@@ -54,12 +54,7 @@ class ZolnitNavRail extends StatelessWidget {
           width: 72,
           child: ListView(
             padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 12),
-            children: [
-              if (glass)
-                ZolnitGlassSurface(corner: AppCorner.lg, child: destinations)
-              else
-                destinations,
-            ],
+            children: [destinations],
           ),
         ),
       ),
@@ -183,7 +178,7 @@ class ZolnitSidebar extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: glass
-              ? colors.paper.withValues(alpha: .66)
+              ? colors.solid.withValues(alpha: .47)
               : Color.alphaBlend(
                   colors.ink.withValues(alpha: .03),
                   colors.paper,
@@ -203,18 +198,7 @@ class ZolnitSidebar extends StatelessWidget {
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(13, 10, 13, 0),
-                children: [
-                  if (glass)
-                    ZolnitGlassSurface(
-                      corner: AppCorner.lg,
-                      child: Padding(
-                        padding: const EdgeInsets.all(5),
-                        child: destinations,
-                      ),
-                    )
-                  else
-                    destinations,
-                ],
+                children: [destinations],
               ),
             ),
             _SidebarLink(
@@ -514,6 +498,8 @@ class ZolnitTopBar extends StatelessWidget {
     final trailing = glass
         ? ZolnitGlassSurface(
             key: const ValueKey('zolnit-toolbar-glass'),
+            floating: false,
+            tintOpacity: .56,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: buttons,
@@ -522,8 +508,10 @@ class ZolnitTopBar extends StatelessWidget {
         : buttons;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: glass ? colors.paper.withValues(alpha: .60) : background,
-        border: Border(bottom: BorderSide(color: colors.line(0.06 * side))),
+        color: glass ? Colors.transparent : background,
+        border: glass
+            ? null
+            : Border(bottom: BorderSide(color: colors.line(0.06 * side))),
       ),
       child: Padding(
         padding: EdgeInsets.only(top: MediaQuery.paddingOf(context).top),

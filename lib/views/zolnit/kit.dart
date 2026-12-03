@@ -473,11 +473,17 @@ class ZolnitButton extends StatelessWidget {
     final Color foreground;
     final BorderSide side;
     if (onDark) {
-      fill = Colors.white.withValues(alpha: 0.082);
+      fill = enabled && primary
+          ? ZolnitColors.accentOnMembership
+          : Colors.white.withValues(alpha: 0.082);
       foreground = enabled
-          ? ZolnitColors.onMembership
+          ? primary
+                ? ZolnitColors.membership
+                : ZolnitColors.onMembership
           : ZolnitColors.mutedOnMembership;
-      side = BorderSide(color: Colors.white.withValues(alpha: 0.1));
+      side = enabled && primary
+          ? BorderSide.none
+          : BorderSide(color: Colors.white.withValues(alpha: 0.1));
     } else if (!enabled) {
       fill = colors.disabledFill;
       foreground = colors.muted;
@@ -504,9 +510,6 @@ class ZolnitButton extends StatelessWidget {
         child: _EasedFill(
           color: fill,
           shape: shape,
-          glassCorner: primary && enabled && !onDark
-              ? skin.controlCorner
-              : null,
           child: InkWell(
             customBorder: shape,
             onTap: onPressed == null

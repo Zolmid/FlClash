@@ -149,6 +149,7 @@ void main() {
           dark: dark,
           size: size,
           locale: locale,
+          glass: true,
         );
         final t = tester.element(find.byType(ZolnitHomePage)).appLocalizations;
 
