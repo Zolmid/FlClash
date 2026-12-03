@@ -251,8 +251,12 @@ func applyParsedConfigLocked(cfg *config.Config, params *SetupParams, applyError
 		selectMu.Lock()
 		defer selectMu.Unlock()
 		hub.ApplyConfig(cfg)
-		activeOwnedDNS.Store(owned)
-		firstPartyHTTP.resetIdle()
+		if previous := activeOwnedDNS.Swap(owned); previous != nil && previous != owned {
+			previous.revoked.Store(true)
+			previous.invalidateCache()
+		} else {
+			firstPartyHTTP.resetIdle()
+		}
 		if owned != nil {
 			owned.Resolver = resolver.ProxyServerHostResolver
 			resolver.ProxyServerHostResolver = owned

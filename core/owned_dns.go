@@ -62,6 +62,7 @@ type ownedDNSResolver struct {
 	bootstrapCache   map[uint16]ownedDNSBootstrapCache
 	bootstrapQuery   ownedDNSBootstrapQuery
 	query            func(context.Context, string) (ownedDNSAnswer, error)
+	relayClient      *http.Client
 }
 
 func newOwnedDNSResolver(config *OwnedDNSConfig, fallback resolver.Resolver) (*ownedDNSResolver, error) {
@@ -280,7 +281,7 @@ func (r *ownedDNSResolver) load(ctx context.Context, host string, generation uin
 			return r.lookupBootstrap(ctx, generation, family)
 		})
 	} else {
-		answer, err = r.relay(ctx, host)
+		answer, err = r.relay(ctx, host, generation)
 	}
 	if err != nil {
 		if !r.config.Strict && ctx.Err() == nil {
@@ -313,23 +314,43 @@ func (r *ownedDNSResolver) fallback(ctx context.Context, host string) ([]netip.A
 	return resolver.SystemResolver.LookupIP(ctx, host)
 }
 
-func (r *ownedDNSResolver) relay(ctx context.Context, host string) (ownedDNSAnswer, error) {
+func (r *ownedDNSResolver) relayFor(generation uint64) *http.Client {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if generation != r.generation || r.revoked.Load() {
+		return nil
+	}
+	if r.relayClient == nil {
+		transport := &http.Transport{
+			DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+				h, port, err := net.SplitHostPort(address)
+				if err != nil || h != firstPartyECHHost || port != "443" {
+					return nil, errors.New("owned DNS relay origin")
+				}
+				return r.dialOrigin(ctx, network, port)
+			},
+			TLSHandshakeTimeout: 5 * time.Second,
+			IdleConnTimeout:     30 * time.Second,
+			MaxIdleConns:        4,
+			MaxIdleConnsPerHost: 4,
+		}
+		enableFirstPartyECH(transport)
+		r.relayClient = &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	return r.relayClient
+}
+
+func (r *ownedDNSResolver) relay(ctx context.Context, host string, generation uint64) (ownedDNSAnswer, error) {
 	var answer ownedDNSAnswer
 	if !strings.HasPrefix(r.config.Authorization, "Bearer ") {
 		return answer, errors.New("owned DNS unauthenticated")
 	}
+	client := r.relayFor(generation)
+	if client == nil {
+		return answer, context.Canceled
+	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	transport := &http.Transport{Proxy: nil, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-		h, port, err := net.SplitHostPort(address)
-		if err != nil || h != "link.zolmid.com" || port != "443" {
-			return nil, errors.New("owned DNS relay origin")
-		}
-		return r.dialOrigin(ctx, network, port)
-	}, TLSHandshakeTimeout: 5 * time.Second}
-	enableFirstPartyECH(transport)
-	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, _ := http.NewRequestWithContext(ctx, "GET", r.config.Relay+"?host="+url.QueryEscape(host), nil)
 	req.Header.Set("Authorization", r.config.Authorization)
 	req.Header.Set("Accept", "application/json")
@@ -750,7 +771,12 @@ func (r *ownedDNSResolver) invalidateCache() {
 	}
 	r.cache = map[string]ownedDNSCache{}
 	r.bootstrapCache = nil
+	relay := r.relayClient
+	r.relayClient = nil
 	r.mu.Unlock()
+	if relay != nil {
+		relay.CloseIdleConnections()
+	}
 	firstPartyHTTP.resetIdle()
 }
 
