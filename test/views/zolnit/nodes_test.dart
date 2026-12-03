@@ -315,6 +315,48 @@ void main() {
     expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
   });
 
+  testWidgets('only failed servers are rechecked until recovery', (
+    tester,
+  ) async {
+    _RecordingProxies.recordSamples = true;
+    addTearDown(() => _RecordingProxies.recordSamples = false);
+    await preparePrivateBundle(tester, automatic: true);
+    final container = harness.container;
+    final node = container.read(zolnitSessionProvider).nodeList.first;
+    final url = container.read(realTestUrlProvider());
+    final action =
+        container.read(proxiesActionProvider.notifier) as _RecordingProxies;
+    final tile = find.byKey(ValueKey('zolnit-route-${node.id}'));
+    final visibility = container.read(appVisibleProvider.notifier);
+    action.measurementResult = NodeDelayBatchResult.allFailed;
+    container
+        .read(delayDataSourceProvider.notifier)
+        .setDelay(Delay(name: node.proxyName, url: url, value: -1));
+    await tester.pump();
+    expect(tile, findsNothing);
+    final beforeRecovery = action.measurements.length;
+    visibility.value = false;
+    await tester.pump(const Duration(minutes: 2));
+    expect(action.measurements, hasLength(beforeRecovery));
+    visibility.value = true;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(action.measurements.skip(beforeRecovery).map((entry) => entry.$1), [
+      [node.proxyName],
+    ]);
+    expect(tile, findsNothing);
+    action.measurementResult = NodeDelayBatchResult.observed;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(action.measurements.skip(beforeRecovery).map((entry) => entry.$1), [
+      [node.proxyName],
+      [node.proxyName],
+    ]);
+    expect(tile, findsOneWidget);
+    await tester.pump(const Duration(minutes: 2));
+    expect(action.measurements, hasLength(beforeRecovery + 2));
+  });
+
   testWidgets('smart routing selects through the nested manual path', (
     tester,
   ) async {
@@ -463,7 +505,7 @@ void main() {
         harness.container.read(delayDataSourceProvider)[defaultTestUrl]!.values,
         everyElement(recovery ? 39 : -1),
       );
-      await tester.pump(const Duration(minutes: 1));
+      await tester.pump(const Duration(seconds: 40));
       expect(action.measurements, hasLength(2));
     });
   }

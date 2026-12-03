@@ -53,6 +53,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   Object? _measurementKey;
   int _measurementRevision = 0;
   Timer? _measurementRetry;
+  Timer? _failedNodeRecovery;
   late int _generation = widget.session.api.generation;
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
@@ -75,12 +76,16 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
       _measurementKey = null;
       _measurementRetry?.cancel();
       _measurementRetry = null;
+      _failedNodeRecovery?.cancel();
+      _failedNodeRecovery = null;
+      _scheduleFailedNodeRecovery();
     }
   }
 
   @override
   void dispose() {
     _measurementRetry?.cancel();
+    _failedNodeRecovery?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -90,11 +95,25 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   void initState() {
     super.initState();
     ref.listenManual(groupsProvider, (_, _) => _autoMeasure());
+    ref.listenManual(delayDataSourceProvider, (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
+    ref.listenManual(realTestUrlProvider(), (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
+    ref.listenManual(coreStatusProvider, (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
+    ref.listenManual(safeModeProvider, (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
     ref.listenManual(appVisibleProvider, (_, visible) {
       if (visible) _autoMeasure();
+      _scheduleFailedNodeRecovery();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _scheduleFailedNodeRecovery();
       if (ref.read(initProvider) && ref.read(currentProfileProvider) == null) {
         unawaited(
           widget.sync().then((_) => _autoMeasure(), onError: (Object _) {}),
@@ -105,14 +124,46 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     });
   }
 
-  void _autoMeasure() {
-    if (!mounted ||
-        !ref.read(appVisibleProvider) ||
-        ref.read(safeModeProvider) ||
-        ref.read(coreStatusProvider) != CoreStatus.connected) {
+  bool _canMeasure() =>
+      mounted &&
+      ref.read(appVisibleProvider) &&
+      !ref.read(safeModeProvider) &&
+      ref.read(coreStatusProvider) == CoreStatus.connected &&
+      _isCurrentAccount(ref, watch: false);
+
+  List<ZolnitNode> _failedNodes() {
+    final delays = ref.read(
+      delayDataSourceProvider,
+    )[ref.read(realTestUrlProvider())];
+    return [
+      for (final node in widget.session.nodeList)
+        if ((delays?[node.proxyName] ?? 0) < 0) node,
+    ];
+  }
+
+  void _scheduleFailedNodeRecovery() {
+    if (!_canMeasure()) {
+      _failedNodeRecovery?.cancel();
+      _failedNodeRecovery = null;
       return;
     }
-    if (!_isCurrentAccount(ref, watch: false)) return;
+    if (_failedNodeRecovery != null || _failedNodes().isEmpty) return;
+    late final Timer recovery;
+    recovery = Timer(const Duration(minutes: 1), () async {
+      if (_canMeasure()) {
+        final failed = _failedNodes();
+        if (failed.isNotEmpty) await _measureNodes(retryNodes: failed);
+      }
+      if (identical(_failedNodeRecovery, recovery)) {
+        _failedNodeRecovery = null;
+        _scheduleFailedNodeRecovery();
+      }
+    });
+    _failedNodeRecovery = recovery;
+  }
+
+  void _autoMeasure() {
+    if (!_canMeasure()) return;
     final key = (
       widget.session.api.generation,
       widget.session.clientBundle?.bundleId,
@@ -378,14 +429,11 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     }
   }
 
-  Future<NodeDelayBatchResult> _measureNodes({bool manual = false}) async {
-    if (!mounted ||
-        !ref.read(appVisibleProvider) ||
-        ref.read(safeModeProvider) ||
-        ref.read(coreStatusProvider) != CoreStatus.connected ||
-        !_isCurrentAccount(ref, watch: false)) {
-      return NodeDelayBatchResult.unavailable;
-    }
+  Future<NodeDelayBatchResult> _measureNodes({
+    bool manual = false,
+    List<ZolnitNode>? retryNodes,
+  }) async {
+    if (!_canMeasure()) return NodeDelayBatchResult.unavailable;
     final url = ref.read(realTestUrlProvider());
     final uri = Uri.tryParse(url);
     if (uri == null ||
@@ -393,6 +441,17 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         (uri.scheme != 'http' && uri.scheme != 'https')) {
       return NodeDelayBatchResult.unavailable;
     }
+    final nodes = retryNodes ?? _orderedProbeNodes();
+    final proxies = [
+      for (final node in nodes)
+        if (node.proxyName.trim().isNotEmpty)
+          Proxy(name: node.proxyName, type: 'ss'),
+    ];
+    if (proxies.isEmpty) return NodeDelayBatchResult.unavailable;
+    return _runNodeBatch(proxies, url, manual: manual);
+  }
+
+  List<ZolnitNode> _orderedProbeNodes() {
     final selector = _findSelector(ref, watch: false);
     final active = _activeProxy(selector, watch: false);
     final bundle = widget.session.clientBundle;
@@ -409,7 +468,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             ))
               for (final node in entry.members) node.proxyName,
           };
-    final ordered = [
+    return [
       ...widget.session.nodeList.where((node) => node.proxyName == active),
       ...widget.session.nodeList.where(
         (node) => node.proxyName != active && visible.contains(node.proxyName),
@@ -418,12 +477,13 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         (node) => node.proxyName != active && !visible.contains(node.proxyName),
       ),
     ];
-    final proxies = [
-      for (final node in ordered)
-        if (node.proxyName.trim().isNotEmpty)
-          Proxy(name: node.proxyName, type: 'ss'),
-    ];
-    if (proxies.isEmpty) return NodeDelayBatchResult.unavailable;
+  }
+
+  Future<NodeDelayBatchResult> _runNodeBatch(
+    List<Proxy> proxies,
+    String url, {
+    required bool manual,
+  }) async {
     final group = 'zolnit-nodes-${widget.session.api.generation}';
     final testing = ref.read(delayTestingGroupsProvider.notifier);
     if (!testing.start(group)) return NodeDelayBatchResult.unavailable;
