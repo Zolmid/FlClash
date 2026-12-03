@@ -18,9 +18,16 @@ void main() {
       expect(find.textContaining('PRIVATE_DO_NOT_RENDER'), findsNothing);
       await harness.capture(tester, 'connect-${skin.name}');
       if (!skin.desktop) {
-        await tester.drag(find.byType(ListView).first, const Offset(0, -900));
+        final viewport = find.byKey(const ValueKey('zolnit-connect-viewport'));
+        final scroll = tester.state<ScrollableState>(
+          find
+              .descendant(of: viewport, matching: find.byType(Scrollable))
+              .first,
+        );
+        expect(scroll.position.maxScrollExtent, 0);
+        await tester.drag(viewport, const Offset(0, -900));
         await tester.pumpAndSettle();
-        await harness.capture(tester, 'connect-${skin.name}-scrolled');
+        expect(scroll.position.pixels, 0);
       }
     });
   }

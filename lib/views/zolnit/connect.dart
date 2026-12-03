@@ -152,7 +152,6 @@ class ZolnitConnectPage extends ConsumerWidget {
     final gap = shortViewport ? 6.0 : 10.0;
     return SingleChildScrollView(
       key: const ValueKey('zolnit-connect-viewport'),
-      primary: false,
       physics: const ClampingScrollPhysics(),
       padding: padding.copyWith(top: gap, bottom: gap),
       child: ConstrainedBox(

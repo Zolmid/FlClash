@@ -943,7 +943,7 @@ class _RegionChip extends StatelessWidget {
                   skin.desktop ? 12 : 13,
                   weight: active ? FontWeight.w600 : FontWeight.w400,
                   color: active && glass
-                      ? colors.accent
+                      ? colors.accentStrong
                       : active
                       ? (Theme.of(context).brightness == Brightness.dark
                             ? colors.paper
