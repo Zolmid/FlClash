@@ -94,7 +94,15 @@ mixin ActivePollingMixin<T extends StatefulWidget>
       return;
     }
     _isPageActive = isPageActive;
-    _syncPolling();
+    if (!isPageActive) {
+      stopPolling();
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _syncPolling();
+      }
+    });
   }
 
   @override
