@@ -172,6 +172,30 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
+  testWidgets('rejected native support session never opens the WebView', (
+    tester,
+  ) async {
+    var opens = 0;
+    harness.panel = (request) =>
+        request.url.path.endsWith('/telemetry/support/tickets')
+        ? http.Response('{"error":"unauthenticated"}', 401)
+        : zolnitPanelFixture(request);
+    await harness.mount(
+      tester,
+      ZolnitSkin.android,
+      child: ZolnitHelpPage(
+        session: harness.session,
+        openWebSupport: () async {
+          opens++;
+          return false;
+        },
+      ),
+    );
+    await tester.tap(find.text('发起咨询'));
+    await waitFor(tester, find.text('暂时无法打开在线客服，请重试。'));
+    expect(opens, 0);
+  });
+
   testWidgets('support web failure offers the native ticket composer', (
     tester,
   ) async {

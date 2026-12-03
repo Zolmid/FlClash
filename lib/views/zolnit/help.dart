@@ -146,11 +146,13 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
       try {
         tickets = await client.tickets();
       } on ClientFailure catch (error) {
-        if (error.code == 'unauthenticated' || error.code == 'superseded') {
+        if (error.statusCode == 401 ||
+            error.code == 'unauthenticated' ||
+            error.code == 'superseded') {
           return;
         }
       }
-      if (!_current) return;
+      if (!mounted || !_current) return;
       if (tickets != null) {
         opened = true;
         await openZolnitPage<void>(
@@ -456,8 +458,9 @@ class _TicketThreadState extends State<_TicketThread> {
   void _reload() {
     if (_retrying ||
         !widget.session.authenticated ||
-        widget.session.api.generation != _generation)
+        widget.session.api.generation != _generation) {
       return;
+    }
     _retrying = true;
     final next = _load().whenComplete(() => _retrying = false);
     setState(() {
