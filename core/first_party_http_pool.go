@@ -7,8 +7,11 @@ import (
 	"encoding/json"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
+
+	"github.com/metacubex/mihomo/component/dialer"
 )
 
 type firstPartyHTTPPoolKey struct {
@@ -42,6 +45,7 @@ func (s *firstPartyHTTPService) pooledTransport(params FirstPartyHTTPParams) (*h
 		}
 	}
 	var addresses []string
+	var addressIPs []netip.Addr
 	if params.Addresses != nil {
 		ips, err := validateOwnedAddresses(params.Addresses)
 		if err != nil {
@@ -50,6 +54,7 @@ func (s *firstPartyHTTPService) pooledTransport(params FirstPartyHTTPParams) (*h
 		for _, ip := range ips {
 			addresses = append(addresses, ip.String())
 		}
+		addressIPs = ips
 	}
 	policy, _ := json.Marshal(struct {
 		Authorization string
@@ -87,14 +92,26 @@ func (s *firstPartyHTTPService) pooledTransport(params FirstPartyHTTPParams) (*h
 	}
 	transport := s.transport()
 	if params.Addresses != nil {
-		ips, _ := validateOwnedAddresses(params.Addresses)
 		transport = firstPartyHTTPTransport(func(ctx context.Context, network, address string) (net.Conn, error) {
 			_, port, _ := net.SplitHostPort(address)
-			return dialOwnedAddresses(ctx, network, port, ips)
+			return dialOwnedAddresses(ctx, network, port, addressIPs)
 		})
 	}
 	if key.owned != nil || params.Addresses != nil {
-		enableFirstPartyECH(transport)
+		transport.DialTLSContext = func(ctx context.Context, network, address string) (net.Conn, error) {
+			host, port, err := net.SplitHostPort(address)
+			if err != nil || host != firstPartyECHHost || port != "443" {
+				return nil, firstPartyHTTPError("invalid_request")
+			}
+			config := transport.TLSClientConfig.Clone()
+			config.ServerName = host
+			ech := firstPartyECHConfig(ctx)
+			dial := ownedHTTPSDial(config, transport.TLSHandshakeTimeout, ech, dialer.DialContext)
+			if addressIPs != nil {
+				return dial(ctx, network, port, addressIPs)
+			}
+			return key.owned.dialOriginWith(ctx, network, port, dial)
+		}
 	}
 	generation, cancel := context.WithCancel(context.Background())
 	dial := transport.DialContext

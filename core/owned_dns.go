@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -561,6 +562,11 @@ func (r *ownedDNSResolver) lookupBootstrap(ctx context.Context, generation uint6
 }
 
 func (r *ownedDNSResolver) dialOrigin(ctx context.Context, network, port string) (net.Conn, error) {
+	return r.dialOriginWith(ctx, network, port, dialOwnedAddresses)
+}
+
+func (r *ownedDNSResolver) dialOriginWith(ctx context.Context, network, port string,
+	dial func(context.Context, string, string, []netip.Addr) (net.Conn, error)) (net.Conn, error) {
 	ctx, finish := r.track(ctx)
 	defer finish()
 	r.mu.Lock()
@@ -570,17 +576,17 @@ func (r *ownedDNSResolver) dialOrigin(ctx context.Context, network, port string)
 	var conn net.Conn
 	var err error
 	if ok && time.Now().Before(cached.until) {
-		conn, err = dialOwnedAddresses(ctx, network, port, cached.ips)
+		conn, err = dial(ctx, network, port, cached.ips)
 	} else if r.query != nil {
 		var ips []netip.Addr
 		ips, err = r.lookup(ctx, "link.zolmid.com")
 		if err == nil {
-			conn, err = dialOwnedAddresses(ctx, network, port, ips)
+			conn, err = dial(ctx, network, port, ips)
 		}
 	} else {
 		conn, err = dialOwnedBootstrap(ctx, network, port, func(ctx context.Context, family uint16) (ownedDNSAnswer, error) {
 			return r.lookupBootstrap(ctx, generation, family)
-		}, dialOwnedAddresses)
+		}, dial)
 	}
 	r.mu.Lock()
 	current := generation == r.generation && !r.revoked.Load() && ctx.Err() == nil
@@ -592,6 +598,17 @@ func (r *ownedDNSResolver) dialOrigin(ctx context.Context, network, port string)
 		return nil, context.Canceled
 	}
 	return conn, err
+}
+
+func ownedHTTPSDial(config *tls.Config, timeout time.Duration, ech []byte,
+	dial func(context.Context, string, string, ...dialer.Option) (net.Conn, error)) func(context.Context, string, string, []netip.Addr) (net.Conn, error) {
+	return func(ctx context.Context, network, port string, ips []netip.Addr) (net.Conn, error) {
+		return raceOwnedAddresses(ctx, network, port, ips, func(ctx context.Context, network, address string, options ...dialer.Option) (net.Conn, error) {
+			return dialFirstPartyTLS(ctx, config, timeout, ech, func() (net.Conn, error) {
+				return dial(ctx, network, address, options...)
+			})
+		})
+	}
 }
 
 var ownedDNSBootstrapLiterals = []string{"223.5.5.5", "2400:3200::1", "223.6.6.6", "2400:3200:baba::1"}
