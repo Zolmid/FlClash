@@ -184,7 +184,7 @@ class ZolnitBillingClient {
     final value = await plans(paymentId: paymentId, period: period);
     final entries = value['plans'];
     if (entries is! List) throw const ClientFailure('invalid_billing_response');
-    if (entries.isEmpty && value['pricing_unavailable'] == true) {
+    if (value['pricing_unavailable'] == true) {
       throw const ClientFailure('pricing_unavailable');
     }
     final result = <int, RecurringPlanQuote>{};

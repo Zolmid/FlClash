@@ -2321,6 +2321,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "연결 페이지를 표시할 수 없습니다. 다시 시도하세요.",
     ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "메시지 전송을 확인할 수 없습니다. 다시 보내기 전에 대화 기록을 확인하세요.",
+    ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("코드 복사"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("링크 복사"),
     "zolnitCredited": MessageLookupByLibrary.simpleMessage("상계 완료"),
@@ -2362,6 +2365,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "다른 요금제의 월 자동 결제를 시작하려면 계정에서 기존 요금제의 자동 갱신을 먼저 취소하세요.",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "검사에 실패한 서버는 숨겨져 있습니다.",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "요청을 완료하지 못했습니다. 입력 내용이나 연결을 확인한 후 다시 시도하세요.",
     ),
@@ -2728,6 +2734,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZolNit가 시스템 키체인에 로그인 정보를 저장하지 못했습니다. 키체인(Linux에서는 로그인 키링)을 잠금 해제한 후 다시 시도하세요.",
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage("결제 금액"),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "검사에 실패한 서버 표시",
+    ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("로그인"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "이메일 또는 비밀번호가 올바르지 않습니다. 다시 시도하세요.",

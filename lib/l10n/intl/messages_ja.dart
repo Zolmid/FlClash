@@ -2365,6 +2365,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "接続ページを表示できません。もう一度お試しください。",
     ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "メッセージの送信を確認できませんでした。再送信する前に会話を確認してください。",
+    ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("コードをコピー"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("リンクをコピー"),
     "zolnitCredited": MessageLookupByLibrary.simpleMessage("相殺済み"),
@@ -2406,6 +2409,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "別のプランの月額自動更新を開始する前に、アカウント画面で現在のプランの自動更新を停止してください。",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "チェックに失敗したサーバーは非表示です。",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "処理を完了できませんでした。入力内容と接続を確認し、もう一度お試しください。",
     ),
@@ -2772,6 +2778,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZolNit はシステムのキーチェーンにログイン情報を保存できませんでした。キーチェーン（Linux ではログインキーリング）のロックを解除してから、もう一度お試しください。",
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage("決済金額"),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "チェックに失敗したサーバーを表示",
+    ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("ログイン"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "メールアドレスまたはパスワードが正しくありません。もう一度お試しください。",

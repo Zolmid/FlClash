@@ -2947,6 +2947,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "Страница подключения недоступна. Повторите попытку.",
     ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось подтвердить отправку. Проверьте переписку перед повторной отправкой.",
+    ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("Копировать код"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("Копировать ссылку"),
     "zolnitCredited": MessageLookupByLibrary.simpleMessage("Зачтён"),
@@ -2998,6 +3001,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Отмените автопродление текущего тарифа в разделе аккаунта, прежде чем подключать ежемесячную оплату другого тарифа.",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "Серверы, не прошедшие проверку, скрыты.",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "Не удалось завершить запрос. Проверьте данные и соединение и повторите попытку.",
     ),
@@ -3495,6 +3501,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage(
       "Сумма списания",
+    ),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "Показать серверы, не прошедшие проверку",
     ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Войти"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(

@@ -49,6 +49,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   String _routingService = 'ai';
   int _selectionRequest = 0;
   String _query = '';
+  bool _showFailed = false;
   Object? _measurementKey;
   int _measurementRevision = 0;
   Timer? _measurementRetry;
@@ -69,6 +70,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
       _region = '';
       _routingService = 'ai';
       _query = '';
+      _showFailed = false;
       _searchController.clear();
       _measurementKey = null;
       _measurementRetry?.cancel();
@@ -512,10 +514,18 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
               active: active,
               eligible: (node) => selector.members.contains(node.proxyName),
             ) ??
+            zolnitPreferredMember(entry, delayOf) ??
             entry.primary,
     };
+    final matching = _filtered(entries);
+    final failed = {
+      for (final entry in matching)
+        if (entry.members.every((node) => (delayOf(node) ?? 0) < 0)) entry.key,
+    };
     final filtered = sortZolnitRoutesByLatency(
-      _filtered(entries),
+      matching
+          .where((entry) => _showFailed || !failed.contains(entry.key))
+          .toList(),
       (entry) => shown[entry.key]!,
       delayOf,
     );
@@ -580,6 +590,12 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                   style: zolnitText(context, 11, color: colors.muted),
                 ),
             ],
+            if (failed.isNotEmpty || _showFailed)
+              FilterChip(
+                label: Text(l10n.zolnitShowFailedNodes),
+                selected: _showFailed,
+                onSelected: (value) => setState(() => _showFailed = value),
+              ),
             if (canTest)
               _DelayTestButton(
                 groupName: 'zolnit-nodes-${widget.session.api.generation}',
@@ -613,6 +629,8 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
           _EmptyState(
             message: nodes.isEmpty
                 ? bundleMessage ?? l10n.zolnitNoNodes
+                : failed.isNotEmpty && !_showFailed
+                ? l10n.zolnitFailedNodesHidden
                 : l10n.zolnitNoMatchingNodes,
             colors: colors,
           )

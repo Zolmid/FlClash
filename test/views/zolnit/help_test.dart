@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fl_clash/views/zolnit/help.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
@@ -99,6 +100,75 @@ void main() {
       hasLength(1),
     );
     expect(find.text('请帮我检查线路'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+  });
+
+  testWidgets('signed-in PostHog tickets and replies use the native page', (
+    tester,
+  ) async {
+    const ticket = '00000000-0000-4000-8000-000000000001';
+    const message = '00000000-0000-4000-8000-000000000002';
+    var opens = 0;
+    var replies = 0;
+    harness.panel = (request) {
+      final path = request.url.path;
+      if (path.endsWith('/telemetry/support/tickets')) {
+        return zolnitJson({
+          'tickets': [
+            {'id': ticket, 'preview': '客服会话预览'},
+          ],
+          'has_more': false,
+        });
+      }
+      if (path.endsWith('/telemetry/support/tickets/$ticket')) {
+        return zolnitJson({
+          'messages': [
+            {
+              'id': message,
+              'author': 'support',
+              'text': '客服回复',
+              'created_at': '2026-12-03T04:02:00+00:00',
+            },
+          ],
+          'after': null,
+        });
+      }
+      if (path.endsWith('/telemetry/support/message')) {
+        expect(jsonDecode(request.body), {
+          'ticket_id': ticket,
+          'message': '原生回复',
+        });
+        replies++;
+        return zolnitJson({'ticket_id': ticket});
+      }
+      if (path.endsWith('/ticket/fetch')) return zolnitJson([]);
+      return zolnitPanelFixture(request);
+    };
+    await harness.mount(
+      tester,
+      ZolnitSkin.android,
+      child: ZolnitHelpPage(
+        session: harness.session,
+        openWebSupport: () async {
+          opens++;
+          return true;
+        },
+      ),
+    );
+
+    await tester.tap(find.text('发起咨询'));
+    await waitFor(tester, find.text('客服会话预览'));
+    await tester.tap(find.text('客服会话预览'));
+    await waitFor(tester, find.text('客服回复'));
+    await tester.enterText(find.byType(TextField), '原生回复');
+    await tester.tap(find.widgetWithText(FilledButton, '发送'));
+    await tester.pumpAndSettle();
+    expect(replies, 1);
+    expect(opens, 0);
+
+    await harness.session.logout();
+    await tester.pumpAndSettle();
+    expect(find.text('客服回复'), findsNothing);
     expect(find.byType(TextField), findsNothing);
   });
 

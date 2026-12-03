@@ -2107,6 +2107,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "连接页面暂时无法显示，请重试。",
     ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "未能确认消息是否已送达。再次发送前，请先查看会话记录。",
+    ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("复制邀请码"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("复制链接"),
     "zolnitCredited": MessageLookupByLibrary.simpleMessage("已折抵"),
@@ -2146,6 +2149,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "请先在账号页的“自动续费”中取消原套餐续费，再开通新的连续包月。",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "检测失败的线路已隐藏。",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage("操作未完成，请稍后重试。"),
     "zolnitFeatureDevices": m93,
     "zolnitFeatureSpeed": m94,
@@ -2458,6 +2464,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZolNit 无法使用系统钥匙串保存登录信息。请解锁系统钥匙串（Linux 上为登录密钥环）后重试。",
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage("结算金额"),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage("显示检测失败的线路"),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("登录"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "邮箱或密码不正确，请重试。",

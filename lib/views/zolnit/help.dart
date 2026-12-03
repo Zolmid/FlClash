@@ -8,6 +8,7 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
+import 'conversations.dart';
 import 'data.dart';
 import 'kit.dart';
 import 'skin.dart';
@@ -140,7 +141,30 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
     });
     var opened = false;
     try {
-      opened = await open();
+      ZolnitConversationList? tickets;
+      final client = ZolnitConversationsClient(widget.session.api);
+      try {
+        tickets = await client.tickets();
+      } on ClientFailure catch (error) {
+        if (error.code == 'unauthenticated' || error.code == 'superseded') {
+          return;
+        }
+      }
+      if (!_current) return;
+      if (tickets != null) {
+        opened = true;
+        await openZolnitPage<void>(
+          context,
+          ZolnitConversationsPage(
+            session: widget.session,
+            initialTickets: tickets,
+            generation: _generation,
+            openWebSupport: open,
+          ),
+        );
+      } else {
+        opened = await open();
+      }
     } catch (_) {
     } finally {
       if (_current) {

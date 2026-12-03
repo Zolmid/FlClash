@@ -3030,6 +3030,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "La page de connexion est indisponible. Réessayez.",
     ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "L’envoi du message n’a pas pu être confirmé. Consultez vos conversations avant de le renvoyer.",
+    ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("Copier le code"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("Copier le lien"),
     "zolnitCredited": MessageLookupByLibrary.simpleMessage("Compensée"),
@@ -3085,6 +3088,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Annulez le renouvellement automatique du forfait actuel dans Compte avant d\'activer le paiement mensuel d\'un autre forfait.",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "Les serveurs qui ont échoué au test sont masqués.",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "Impossible de terminer la demande. Vérifiez vos informations ou votre connexion, puis réessayez.",
     ),
@@ -3592,6 +3598,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage(
       "Montant débité",
+    ),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "Afficher les serveurs en échec",
     ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Se connecter"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(

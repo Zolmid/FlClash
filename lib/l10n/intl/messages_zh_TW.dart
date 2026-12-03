@@ -2125,6 +2125,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "連線頁面暫時無法顯示，請重試。",
     ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "無法確認訊息是否已送達。再次傳送前，請先查看對話記錄。",
+    ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("複製邀請碼"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("複製連結"),
     "zolnitCredited": MessageLookupByLibrary.simpleMessage("已折抵"),
@@ -2164,6 +2167,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "請先在帳號頁的「自動續費」中取消原方案續費，再開通新的連續月繳。",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "檢測失敗的線路已隱藏。",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage("操作未完成，請稍後重試。"),
     "zolnitFeatureDevices": m93,
     "zolnitFeatureSpeed": m94,
@@ -2480,6 +2486,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZolNit 無法使用系統鑰匙圈保存登入資訊。請解鎖系統鑰匙圈（Linux 上為登入金鑰環）後重試。",
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage("結算金額"),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage("顯示檢測失敗的線路"),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("登入"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "電子郵件或密碼不正確，請重試。",

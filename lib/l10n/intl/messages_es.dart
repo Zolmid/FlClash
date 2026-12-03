@@ -3024,6 +3024,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "La página de conexión no está disponible. Inténtalo de nuevo.",
     ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "No se pudo confirmar la entrega. Revisa tus conversaciones antes de volver a enviar el mensaje.",
+    ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("Copiar código"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("Copiar enlace"),
     "zolnitCredited": MessageLookupByLibrary.simpleMessage("Compensado"),
@@ -3081,6 +3084,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Cancela la renovación automática del plan actual en Cuenta antes de activar el pago mensual de otro plan.",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "Se han ocultado los servidores que no pasaron la comprobación.",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "No se pudo completar la solicitud. Comprueba los datos o la conexión e inténtalo de nuevo.",
     ),
@@ -3586,6 +3592,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage(
       "Importe del cargo",
+    ),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "Mostrar servidores que fallaron",
     ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Iniciar sesión"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(

@@ -12408,6 +12408,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Show failed servers`
+  String get zolnitShowFailedNodes {
+    return Intl.message(
+      'Show failed servers',
+      name: 'zolnitShowFailedNodes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Servers that failed the check are hidden.`
+  String get zolnitFailedNodesHidden {
+    return Intl.message(
+      'Servers that failed the check are hidden.',
+      name: 'zolnitFailedNodesHidden',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `No matching servers.`
   String get zolnitNoMatchingNodes {
     return Intl.message(
@@ -13568,6 +13588,16 @@ class AppLocalizations {
     return Intl.message(
       'New request',
       name: 'zolnitNewTicket',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Message delivery could not be confirmed. Check your conversations before sending again.`
+  String get zolnitConversationSendUnconfirmed {
+    return Intl.message(
+      'Message delivery could not be confirmed. Check your conversations before sending again.',
+      name: 'zolnitConversationSendUnconfirmed',
       desc: '',
       args: [],
     );

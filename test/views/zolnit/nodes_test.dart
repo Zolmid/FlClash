@@ -288,6 +288,33 @@ void main() {
     );
   }
 
+  testWidgets('failed servers are hidden by default and can be retested', (
+    tester,
+  ) async {
+    await preparePrivateBundle(tester);
+    final container = harness.container;
+    final nodes = container.read(zolnitSessionProvider).nodeList;
+    final testUrl = container.read(realTestUrlProvider());
+    final delays = container.read(delayDataSourceProvider.notifier);
+    delays.setDelay(Delay(name: nodes[0].proxyName, url: testUrl, value: -1));
+    delays.setDelay(Delay(name: nodes[1].proxyName, url: testUrl, value: -2));
+    delays.setDelay(Delay(name: nodes[2].proxyName, url: testUrl, value: 0));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsNothing);
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsNothing);
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[2].id}')), findsOneWidget);
+    await tester.tap(find.text('显示检测失败的线路'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsOneWidget);
+    await tester.tap(find.text('显示检测失败的线路'));
+    await tester.pumpAndSettle();
+    delays.setDelay(Delay(name: nodes[0].proxyName, url: testUrl, value: 25));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
+  });
+
   testWidgets('smart routing selects through the nested manual path', (
     tester,
   ) async {

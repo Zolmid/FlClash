@@ -19,6 +19,7 @@ export 'src/signed_subscriptions.dart';
 export 'src/session_vault.dart';
 export 'src/subscriptions.dart';
 export 'src/support.dart';
+export 'src/conversations.dart';
 export 'src/traffic.dart';
 export 'src/routing_regions.dart';
 export 'src/routing_manifest.dart';
