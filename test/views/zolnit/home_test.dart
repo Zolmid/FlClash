@@ -16,6 +16,7 @@ import 'package:fl_clash/views/zolnit/brand.dart';
 import 'package:fl_clash/views/zolnit/account.dart';
 import 'package:fl_clash/views/zolnit/catalogue.dart';
 import 'package:fl_clash/views/zolnit/connect.dart';
+import 'package:fl_clash/views/zolnit/glass.dart';
 import 'package:fl_clash/views/zolnit/home.dart';
 import 'package:fl_clash/views/zolnit/kit.dart';
 import 'package:fl_clash/views/zolnit/native_registration.dart';
@@ -439,6 +440,8 @@ void main() {
     WidgetTester tester, {
     bool phone = false,
     bool dark = false,
+    bool glass = false,
+    bool highContrast = false,
     Locale locale = const Locale('en'),
     ZolnitSkin? skin,
   }) async {
@@ -461,7 +464,22 @@ void main() {
           ).withAppShapes.withAppTypography.withAppSurfaces,
           child: RepaintBoundary(
             key: const ValueKey('zolnit-capture'),
-            child: ZolnitHomePage(skin: skin),
+            child: Builder(
+              builder: (context) {
+                final home = ZolnitHomePage(skin: skin);
+                if (!glass) return home;
+                return MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(highContrast: highContrast),
+                  child: LiquidGlassScope(
+                    enabled: true,
+                    quality: LiquidGlassQuality.standard,
+                    child: LiquidGlassHost(enabled: !highContrast, child: home),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -632,6 +650,45 @@ void main() {
       expect(ZolnitRegistrationFields.fromConfig(origin, blocked), isNull);
     }
   });
+
+  for (final (skin, dark, contrast) in [
+    (ZolnitSkin.ios, false, false),
+    (ZolnitSkin.ios, true, false),
+    (ZolnitSkin.macos, false, false),
+    (ZolnitSkin.ios, false, true),
+  ]) {
+    testWidgets('glass shell for ${skin.name}, dark=$dark contrast=$contrast', (
+      tester,
+    ) async {
+      await session.login('client@example.com', 'password123');
+      await mount(
+        tester,
+        phone: !skin.desktop,
+        skin: skin,
+        dark: dark,
+        glass: true,
+        highContrast: contrast,
+      );
+      final toolbar = find.byKey(const ValueKey('zolnit-toolbar-glass'));
+      expect(toolbar, contrast ? findsNothing : findsOneWidget);
+      if (!contrast) {
+        expect(
+          find.descendant(of: toolbar, matching: find.byType(LiquidGlass)),
+          findsOneWidget,
+        );
+      }
+      expect(find.byType(ZolnitBackdrop), findsOneWidget);
+      expect(find.byType(ZolnitConnectPage), findsOneWidget);
+      await capture(
+        tester,
+        'glass-${skin.name}-${dark ? "dark" : "light"}-contrast-$contrast',
+      );
+      await tester.tap(find.text('All servers').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ZolnitNodesPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('signed-out desktop dark shows brand panel', (tester) async {
     await mount(tester, dark: true);

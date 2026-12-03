@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
 import 'kit.dart';
+import 'glass.dart';
 
 class ZolnitConversationsPage extends StatefulWidget {
   const ZolnitConversationsPage({
@@ -84,7 +85,7 @@ class _ZolnitConversationsPageState extends State<ZolnitConversationsPage> {
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
     return Scaffold(
-      appBar: AppBar(title: Text(text.zolnitSupportTickets)),
+      appBar: ZolnitAppBar(title: Text(text.zolnitSupportTickets)),
       body: ListenableBuilder(
         listenable: widget.session,
         builder: (context, _) {
@@ -222,7 +223,7 @@ class _ConversationPageState extends State<_ConversationPage> {
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
     return Scaffold(
-      appBar: AppBar(
+      appBar: ZolnitAppBar(
         title: Text(
           _ticket == null ? text.zolnitNewTicket : text.zolnitSupportTickets,
         ),

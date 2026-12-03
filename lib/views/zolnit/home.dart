@@ -27,6 +27,7 @@ import 'auth.dart';
 import 'native_registration.dart';
 import 'catalogue.dart';
 import 'connect.dart';
+import 'glass.dart';
 import 'notices.dart';
 import 'notes.dart';
 import 'preferences.dart';
@@ -1107,9 +1108,8 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
       child: Theme(
         data: theme,
         child: Builder(
-          builder: (context) => Material(
+          builder: (context) => ZolnitBackdrop(
             key: _brandKey,
-            color: brand.paper,
             child: ListenableBuilder(
               listenable: session,
               builder: (context, _) {
@@ -1340,6 +1340,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                                           child: ZolnitPageSwitcher(
                                             switchKey: _pageTransition,
                                             direction: _pageDirection,
+                                            duration: zolnitStandard,
                                             child: page,
                                           ),
                                         ),

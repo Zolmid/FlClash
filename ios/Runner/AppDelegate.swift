@@ -5,6 +5,7 @@ import WebKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var replayVisibility: ReplayVisibilityBridge?
+  private let glassAccessibility = GlassAccessibilityStream()
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -17,7 +18,31 @@ import WebKit
     ServiceChannel.register(with: engineBridge.applicationRegistrar.messenger())
     WebSessionBridge.register(engineBridge.applicationRegistrar.messenger())
     replayVisibility = ReplayVisibilityBridge(engineBridge.applicationRegistrar.messenger())
+    FlutterEventChannel(
+      name: "com.zolmid.zolnit/glass_accessibility", binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setStreamHandler(glassAccessibility)
   }
+}
+
+private final class GlassAccessibilityStream: NSObject, FlutterStreamHandler {
+    private var observer: NSObjectProtocol?
+
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        _ = onCancel(withArguments: nil)
+        events(UIAccessibility.isReduceTransparencyEnabled)
+        observer = NotificationCenter.default.addObserver(
+            forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main
+        ) { _ in events(UIAccessibility.isReduceTransparencyEnabled) }
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        return nil
+    }
+
+    deinit { _ = onCancel(withArguments: nil) }
 }
 
 private final class ReplayVisibilityBridge: NSObject {

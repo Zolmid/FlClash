@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
 import 'brand.dart';
+import 'glass.dart';
 
 class ZolnitRegistrationFields {
   const ZolnitRegistrationFields({
@@ -169,7 +170,7 @@ class _ZolnitNativeRegistrationPageState
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
     return Scaffold(
-      appBar: AppBar(title: Text(text.zolnitRegister)),
+      appBar: ZolnitAppBar(title: Text(text.zolnitRegister)),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,

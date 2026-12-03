@@ -4,6 +4,7 @@ import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
+import 'glass.dart';
 import 'skin.dart';
 import 'motion.dart';
 
@@ -68,36 +69,45 @@ class ZolnitPageHeading extends StatelessWidget {
       ZolnitSkin.ios => (FontWeight.w700, 34.0),
       ZolnitSkin.android => (FontWeight.w500, 31.0),
     };
-    return Row(
+    final heading = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: zolnitText(
-                  context,
-                  size,
-                  leading: size * 1.3,
-                  weight: weight,
-                ),
-              ),
-              SizedBox(height: skin.desktop ? 6 : 10),
-              Text(
-                subtitle,
-                style: zolnitText(
-                  context,
-                  skin.desktop ? 12 : 13,
-                  color: colors.muted,
-                ),
-              ),
-            ],
+        Text(
+          title,
+          style: zolnitText(context, size, leading: size * 1.3, weight: weight),
+        ),
+        SizedBox(height: skin.desktop ? 6 : 10),
+        Text(
+          subtitle,
+          style: zolnitText(
+            context,
+            skin.desktop ? 12 : 13,
+            color: colors.muted,
           ),
         ),
-        ?trailing,
       ],
+    );
+    final action = trailing;
+    if (action == null) return heading;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final scaledWidth = MediaQuery.textScalerOf(context).scale(416);
+        if (constraints.maxWidth < scaledWidth) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [heading, action],
+          );
+        }
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 16,
+          children: [
+            Expanded(child: heading),
+            action,
+          ],
+        );
+      },
     );
   }
 }
@@ -132,7 +142,10 @@ class ZolnitCard extends StatelessWidget {
       shape: RoundedSuperellipseBorder(
         borderRadius: radius ?? AppRadius.all(corner ?? skin.panelCorner),
         side:
-            side ?? (bordered ? zolnitHairline(skin, colors) : BorderSide.none),
+            side ??
+            (bordered && !LiquidGlassScope.of(context)
+                ? zolnitHairline(skin, colors)
+                : BorderSide.none),
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -360,6 +373,9 @@ class ZolnitSegmented<T> extends StatelessWidget {
                       ? selectedFill
                       : selectedFill.withValues(alpha: 0),
                   shape: AppShape.all(selectedCorner),
+                  glassCorner: expanded && !underlined && onChanged != null
+                      ? selectedCorner
+                      : null,
                   child: FocusRing(
                     shape: AppShape.all(selectedCorner),
                     child: InkWell(
@@ -488,6 +504,9 @@ class ZolnitButton extends StatelessWidget {
         child: _EasedFill(
           color: fill,
           shape: shape,
+          glassCorner: primary && enabled && !onDark
+              ? skin.controlCorner
+              : null,
           child: InkWell(
             customBorder: shape,
             onTap: onPressed == null
@@ -800,19 +819,48 @@ class _EasedFill extends StatelessWidget {
     required this.color,
     required this.shape,
     required this.child,
+    this.glassCorner,
   });
 
   final Color color;
   final ShapeBorder shape;
   final Widget child;
+  final double? glassCorner;
 
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
     tween: ColorTween(end: color),
     duration: context.motionDuration(zolnitQuick),
     curve: zolnitEase,
-    builder: (context, value, child) =>
-        Material(color: value, shape: shape, child: child),
+    builder: (context, value, child) {
+      final corner = glassCorner;
+      if (corner == null) {
+        return Material(color: value, shape: shape, child: child);
+      }
+      final paint = value ?? color;
+      final hasGlass = LiquidGlassScope.of(context) && paint.a > .02;
+      return Stack(
+        children: [
+          Positioned.fill(
+            child: hasGlass
+                ? IgnorePointer(
+                    child: ZolnitGlassSurface(
+                      corner: corner,
+                      fill: paint,
+                      tintOpacity: .91 * paint.a,
+                      floating: false,
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          Material(
+            color: hasGlass ? Colors.transparent : paint,
+            shape: shape,
+            child: child,
+          ),
+        ],
+      );
+    },
     child: child,
   );
 }

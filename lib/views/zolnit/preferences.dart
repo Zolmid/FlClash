@@ -1,6 +1,7 @@
 import '../../providers/zolnit_posthog.dart';
 
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -89,6 +90,20 @@ class ZolnitPreferencesPage extends ConsumerWidget {
                 onChanged: (ref, value) => ref
                     .read(themeSettingProvider.notifier)
                     .update((s) => s.copyWith(themeMode: value)),
+              ),
+              ConfigOptionsItem<LiquidGlassMode>(
+                selector: themeSettingProvider.select((s) => s.liquidGlass),
+                title: (l) => l.liquidGlass,
+                leading: const GlyphIcon(AppGlyphs.layers),
+                options: LiquidGlassMode.values,
+                textBuilder: (mode) => switch (mode) {
+                  LiquidGlassMode.none => text.none,
+                  LiquidGlassMode.standard => text.standard,
+                  LiquidGlassMode.ultra => text.ultra,
+                },
+                onChanged: (ref, value) => ref
+                    .read(themeSettingProvider.notifier)
+                    .update((s) => s.copyWith(liquidGlass: value)),
               ),
               ListItem<Locale?>.options(
                 leading: const GlyphIcon(AppGlyphs.language),

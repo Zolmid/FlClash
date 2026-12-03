@@ -60,7 +60,8 @@ class LiquidGlassScope extends InheritedWidget {
   final bool enabled;
   final LiquidGlassQuality quality;
 
-  static bool of(BuildContext context) => _of(context)?.enabled ?? false;
+  static bool of(BuildContext context) =>
+      (_of(context)?.enabled ?? false) && !MediaQuery.highContrastOf(context);
 
   static LiquidGlassQuality qualityOf(BuildContext context) =>
       _of(context)?.quality ?? LiquidGlassQuality.ultra;

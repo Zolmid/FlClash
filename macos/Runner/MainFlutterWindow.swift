@@ -6,6 +6,7 @@ import WebKit
 
 class MainFlutterWindow: NSWindow {
     private let webSession = DesktopWebSession()
+    private let glassAccessibility = GlassAccessibilityStream()
     override func awakeFromNib() {
         let flutterViewController = FlutterViewController()
         let windowFrame = self.frame
@@ -30,6 +31,9 @@ class MainFlutterWindow: NSWindow {
         }
         
         webSession.register(flutterViewController.engine.binaryMessenger)
+        FlutterEventChannel(
+            name: "com.zolmid.zolnit/glass_accessibility", binaryMessenger: flutterViewController.engine.binaryMessenger
+        ).setStreamHandler(glassAccessibility)
         RegisterGeneratedPlugins(registry: flutterViewController)
         super.awakeFromNib()
     }
@@ -37,6 +41,27 @@ class MainFlutterWindow: NSWindow {
         super.order(place, relativeTo: otherWin)
         hiddenWindowAtLaunch()
     }
+}
+
+private final class GlassAccessibilityStream: NSObject, FlutterStreamHandler {
+    private var observer: NSObjectProtocol?
+
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        _ = onCancel(withArguments: nil)
+        events(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency)
+        observer = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+        ) { _ in events(NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency) }
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        if let observer { NSWorkspace.shared.notificationCenter.removeObserver(observer) }
+        observer = nil
+        return nil
+    }
+
+    deinit { _ = onCancel(withArguments: nil) }
 }
 
 private final class DesktopWebSession: NSObject, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {

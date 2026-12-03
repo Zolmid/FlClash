@@ -11,6 +11,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 import 'conversations.dart';
 import 'data.dart';
 import 'kit.dart';
+import 'glass.dart';
 import 'skin.dart';
 
 List<Json> _prepareHelpArticles(List<Json> articles) => [
@@ -208,10 +209,7 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
     final text = context.appLocalizations;
     final colors = ZolnitColors.of(context);
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: false,
-        backgroundColor: colors.paper,
-        surfaceTintColor: colors.paper,
+      appBar: ZolnitAppBar(
         leading: IconButton(
           tooltip: text.back,
           onPressed: () => unawaited(Navigator.maybePop(context)),
@@ -470,7 +468,9 @@ class _TicketThreadState extends State<_TicketThread> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.appLocalizations.zolnitSupportTickets)),
+    appBar: ZolnitAppBar(
+      title: Text(context.appLocalizations.zolnitSupportTickets),
+    ),
     body: ListenableBuilder(
       listenable: widget.session,
       builder: (context, _) {

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/posthog_replay.dart';
+import 'package:fl_clash/ui/liquid_glass.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -32,7 +33,11 @@ class ZolnitReplayCanvas extends StatefulWidget {
     final scope = context.dependOnInheritedWidgetOfExactType<_ReplayRegions>();
     return scope == null
         ? child
-        : RepaintBoundary(key: scope.boxes[region], child: child);
+        : RepaintBoundary(
+            key: scope.boxes[region],
+            // A refracting subtree can sample elsewhere in the live surface.
+            child: LiquidGlassScope(enabled: false, child: child),
+          );
   }
 
   static void startForConnect() {

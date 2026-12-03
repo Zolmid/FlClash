@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:fl_clash/common/posthog_replay.dart';
+import 'package:fl_clash/ui/liquid_glass.dart';
 import 'package:fl_clash/views/zolnit/replay_frame.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -130,6 +131,42 @@ void main() {
       expect(late, isNull);
     },
   );
+
+  testWidgets('recorded controls do not sample the live glass backdrop', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: LiquidGlassScope(
+          enabled: true,
+          child: ZolnitReplayCanvas(
+            access: ZolnitReplayAccess(
+              projectToken: 'phc_SyntheticReplay0123456789',
+              subject: 'synthetic_replay_subject',
+              isCurrent: () => true,
+              reserve: () => false,
+            ),
+            connectVisible: () => true,
+            child: Builder(
+              builder: (context) {
+                expect(LiquidGlassScope.of(context), isTrue);
+                return ZolnitReplayCanvas.reveal(
+                  context,
+                  ZolnitReplayRegion.action,
+                  Builder(
+                    builder: (context) =>
+                        Text(LiquidGlassScope.of(context) ? 'glass' : 'solid'),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(find.text('solid'), findsOneWidget);
+  });
 
   testWidgets(
     'idling at Connect does not arm capture and a tap reserves once',

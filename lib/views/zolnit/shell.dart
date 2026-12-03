@@ -4,6 +4,7 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'brand.dart';
+import 'glass.dart';
 import 'kit.dart';
 import 'skin.dart';
 
@@ -25,30 +26,39 @@ class ZolnitNavRail extends StatelessWidget {
   Widget build(BuildContext context) {
     final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
+    final glass = LiquidGlassScope.of(context);
+    final destinations = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          _RailItem(
+            glyph: glyphs[i],
+            label: labels[i],
+            selected: i == selected,
+            skin: skin,
+            colors: colors,
+            onTap: () => onSelected(i),
+          ),
+      ],
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          colors.ink.withValues(alpha: 0.03),
-          colors.paper,
-        ),
+        color: glass
+            ? colors.paper.withValues(alpha: .66)
+            : Color.alphaBlend(colors.ink.withValues(alpha: .03), colors.paper),
         border: Border(right: BorderSide(color: colors.line(0.08))),
       ),
       child: SafeArea(
         right: false,
         child: SizedBox(
           width: 72,
-          child: Column(
+          child: ListView(
+            padding: const EdgeInsetsDirectional.fromSTEB(4, 12, 4, 12),
             children: [
-              const SizedBox(height: 12),
-              for (var i = 0; i < labels.length; i++)
-                _RailItem(
-                  glyph: glyphs[i],
-                  label: labels[i],
-                  selected: i == selected,
-                  skin: skin,
-                  colors: colors,
-                  onTap: () => onSelected(i),
-                ),
+              if (glass)
+                ZolnitGlassSurface(corner: AppCorner.lg, child: destinations)
+              else
+                destinations,
             ],
           ),
         ),
@@ -153,14 +163,31 @@ class ZolnitSidebar extends StatelessWidget {
     final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
     final text = context.appLocalizations;
+    final glass = LiquidGlassScope.of(context);
+    final destinations = Column(
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: _NavItem(
+              glyph: glyphs[i],
+              label: labels[i],
+              selected: i == selected,
+              onTap: () => onSelected(i),
+            ),
+          ),
+      ],
+    );
     return SizedBox(
       width: skin.sidebarWidth,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Color.alphaBlend(
-            colors.ink.withValues(alpha: 0.03),
-            colors.paper,
-          ),
+          color: glass
+              ? colors.paper.withValues(alpha: .66)
+              : Color.alphaBlend(
+                  colors.ink.withValues(alpha: .03),
+                  colors.paper,
+                ),
           border: Border(right: BorderSide(color: colors.line(0.08))),
         ),
         child: Column(
@@ -177,16 +204,16 @@ class ZolnitSidebar extends StatelessWidget {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(13, 10, 13, 0),
                 children: [
-                  for (var i = 0; i < labels.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: _NavItem(
-                        glyph: glyphs[i],
-                        label: labels[i],
-                        selected: i == selected,
-                        onTap: () => onSelected(i),
+                  if (glass)
+                    ZolnitGlassSurface(
+                      corner: AppCorner.lg,
+                      child: Padding(
+                        padding: const EdgeInsets.all(5),
+                        child: destinations,
                       ),
-                    ),
+                    )
+                  else
+                    destinations,
                 ],
               ),
             ),
@@ -384,13 +411,16 @@ class ZolnitTopBar extends StatelessWidget {
     final colors = ZolnitColors.of(context);
     final text = context.appLocalizations;
     final phone = compact;
-    final height = switch (skin) {
+    final glass = LiquidGlassScope.of(context);
+    final baseHeight = switch (skin) {
       ZolnitSkin.macos => 62.0,
       ZolnitSkin.windows => 58.0,
       ZolnitSkin.linux => 64.0,
       ZolnitSkin.ios => 68.0,
       ZolnitSkin.android => 72.0,
     };
+    final titleHeight = MediaQuery.textScalerOf(context).scale(phone ? 20 : 14);
+    final height = (titleHeight + 32).clamp(baseHeight, double.infinity);
     final background = switch (skin) {
       ZolnitSkin.macos => colors.solid.withValues(alpha: 0.65),
       ZolnitSkin.windows => colors.paper.withValues(alpha: 0.88),
@@ -481,28 +511,18 @@ class ZolnitTopBar extends StatelessWidget {
         _Avatar(initial: initial, onTap: onAccount),
       ],
     );
-    final trailing = skin == ZolnitSkin.macos && !phone
-        ? DecoratedBox(
-            decoration: ShapeDecoration(
-              color: colors.solid.withValues(alpha: 0.63),
-              shape: RoundedSuperellipseBorder(
-                borderRadius: AppRadius.all(13),
-                side: BorderSide(
-                  color: colors.isDark
-                      ? colors.line(0.12)
-                      : const Color(0x90ffffff),
-                ),
-              ),
-            ),
+    final trailing = glass
+        ? ZolnitGlassSurface(
+            key: const ValueKey('zolnit-toolbar-glass'),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(8, 4, 5, 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: buttons,
             ),
           )
         : buttons;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: background,
+        color: glass ? colors.paper.withValues(alpha: .60) : background,
         border: Border(bottom: BorderSide(color: colors.line(0.06 * side))),
       ),
       child: Padding(
