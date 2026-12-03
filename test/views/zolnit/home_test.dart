@@ -1159,10 +1159,10 @@ void main() {
       (tester) async {
         await signInPopulated();
         await mountPopulated(tester);
-        final button = tester.widget<ZolnitButton>(
-          find.widgetWithText(ZolnitButton, '连接').first,
+        final button = tester.widget<InkWell>(
+          find.byKey(const ValueKey('zolnit-connect-action')),
         );
-        expect(button.onPressed, isNull);
+        expect(button.onTap, isNull);
       },
     );
 

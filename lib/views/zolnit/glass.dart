@@ -92,9 +92,10 @@ class _GlassShape extends CustomClipper<Path> {
 }
 
 class ZolnitBackdrop extends StatelessWidget {
-  const ZolnitBackdrop({super.key, required this.child});
+  const ZolnitBackdrop({super.key, required this.child, this.muted = false});
 
   final Widget child;
+  final bool muted;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +116,7 @@ class ZolnitBackdrop extends StatelessWidget {
                           Color.lerp(
                             colors.paper,
                             colors.blue,
-                            colors.isDark ? .48 : .64,
+                            (colors.isDark ? .48 : .64) * (muted ? .8 : 1),
                           )!,
                           colors.paper,
                         ],
@@ -128,7 +129,9 @@ class ZolnitBackdrop extends StatelessWidget {
                           radius: .9,
                           colors: [
                             colors.sage.withValues(
-                              alpha: colors.isDark ? .42 : .62,
+                              alpha:
+                                  (colors.isDark ? .42 : .62) *
+                                  (muted ? .8 : 1),
                             ),
                             colors.sage.withValues(alpha: 0),
                           ],

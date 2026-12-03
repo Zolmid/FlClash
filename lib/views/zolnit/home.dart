@@ -1110,6 +1110,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
         child: Builder(
           builder: (context) => ZolnitBackdrop(
             key: _brandKey,
+            muted: _selected == 0 && !_showingPreferences,
             child: ListenableBuilder(
               listenable: session,
               builder: (context, _) {
@@ -1191,7 +1192,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                   text.account,
                 ];
                 final glyphs = [
-                  AppGlyphs.home,
+                  AppGlyphs.power,
                   AppGlyphs.proxies,
                   AppGlyphs.layers,
                   AppGlyphs.account,

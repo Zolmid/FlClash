@@ -479,11 +479,28 @@ class ZolnitTopBar extends StatelessWidget {
         Badge.count(
           count: unread,
           isLabelVisible: unread > 0,
-          child: _BarButton(
-            tooltip: text.zolnitInbox,
-            glyph: AppGlyphs.bell,
-            onPressed: onNotices,
-          ),
+          child:
+              phone &&
+                  showBrand &&
+                  MediaQuery.textScalerOf(context).scale(14) <= 20
+              ? Tooltip(
+                  message: text.zolnitInbox,
+                  excludeFromSemantics: true,
+                  child: TextButton.icon(
+                    onPressed: onNotices,
+                    icon: GlyphIcon(
+                      AppGlyphs.bell,
+                      size: 18,
+                      color: colors.ink,
+                    ),
+                    label: Text(text.zolnitInbox),
+                  ),
+                )
+              : _BarButton(
+                  tooltip: text.zolnitInbox,
+                  glyph: AppGlyphs.bell,
+                  onPressed: onNotices,
+                ),
         ),
 
         if (!phone)

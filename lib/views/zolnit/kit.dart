@@ -286,6 +286,7 @@ class ZolnitSegmented<T> extends StatelessWidget {
     required this.onChanged,
     this.underlined = false,
     this.expanded = false,
+    this.homeTrack = false,
   });
 
   final List<(T, String)> options;
@@ -293,6 +294,7 @@ class ZolnitSegmented<T> extends StatelessWidget {
   final ValueChanged<T>? onChanged;
   final bool underlined;
   final bool expanded;
+  final bool homeTrack;
 
   @override
   Widget build(BuildContext context) {
@@ -353,16 +355,26 @@ class ZolnitSegmented<T> extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.all(underlined ? 0 : inset),
       decoration: ShapeDecoration(
-        color: underlined ? Colors.transparent : track,
+        color: underlined
+            ? Colors.transparent
+            : homeTrack
+            ? colors.soft
+            : track,
         shape: RoundedSuperellipseBorder(
           borderRadius: AppRadius.all(underlined ? AppCorner.none : corner),
-          side: underlined ? BorderSide.none : side,
+          side: underlined
+              ? BorderSide.none
+              : homeTrack
+              ? BorderSide(color: colors.line(.25))
+              : side,
         ),
       ),
       child: Row(
         mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          for (final (option, label) in options)
+          for (final (index, (option, label)) in options.indexed) ...[
+            if (homeTrack && index > 0)
+              Container(width: 1, height: 24, color: colors.line(.25)),
             Flexible(
               fit: expanded ? FlexFit.tight : FlexFit.loose,
               child: Semantics(
@@ -390,9 +402,14 @@ class ZolnitSegmented<T> extends StatelessWidget {
                               onChanged!(option);
                             },
                       child: Container(
-                        height: phone
+                        height: homeTrack
+                            ? null
+                            : phone
                             ? (skin == ZolnitSkin.ios ? 44 : 48)
                             : (underlined ? 38 : 28),
+                        constraints: homeTrack
+                            ? const BoxConstraints(minHeight: 44)
+                            : null,
                         decoration: underlined
                             ? BoxDecoration(
                                 border: Border(
@@ -440,6 +457,7 @@ class ZolnitSegmented<T> extends StatelessWidget {
                 ),
               ),
             ),
+          ],
         ],
       ),
     );
