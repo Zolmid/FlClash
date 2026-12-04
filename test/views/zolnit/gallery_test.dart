@@ -224,6 +224,7 @@ void main() {
         );
 
         Future<void> giftShots() async {
+          await tap(find.byKey(const ValueKey('zolnit-account-details')));
           await tester.ensureVisible(find.text(t.zolnitGiftCard).first);
           await shot('20-gift-entry');
           await tap(find.text(t.zolnitGiftCard).first);
@@ -246,6 +247,7 @@ void main() {
           await shot('23-gift-result');
           await tester.ensureVisible(find.text(t.zolnitGiftHistory));
           await shot('24-gift-history');
+          await tap(find.byTooltip(t.back));
           await tap(find.byTooltip(t.back));
         }
 
@@ -273,7 +275,7 @@ void main() {
         await shot('08-account');
         await scrolled('09-account-scrolled');
         await giftShots();
-        await tap(find.text(t.zolnitTabOrders).first);
+        await tap(find.text(t.zolnitOrdersAndRenewals).first);
         await shot('10-orders');
         await tap(find.text(t.zolnitTabInvite).first);
         await shot('11-invite');
@@ -285,7 +287,7 @@ void main() {
         await close(find.byType(AlertDialog));
         await go(t.zolnitPlans);
         await go(t.account);
-        await tap(find.text(t.zolnitHelpSupport).last);
+        await tap(find.text(t.zolnitHelpAndCustomerSupport).last);
         await shot('14-help');
         await close(find.byType(ZolnitHelpPage));
 

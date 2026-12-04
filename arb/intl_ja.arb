@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "パスワードをお忘れですか？",
   "zolnitRegistrationWebsiteHint": "アプリ内の公式サイトで登録を完了すると、自動的にログインします。",
   "zolnitTabAccount": "アカウント情報",
+  "zolnitOrdersAndRenewals": "注文と更新",
+  "zolnitInviteRewards": "招待特典",
+  "zolnitHelpAndCustomerSupport": "ヘルプとサポート",
   "zolnitTabOrders": "注文履歴",
   "zolnitTabInvite": "友達紹介",
   "zolnitInviteHeadline": "良い体験を、シェアしよう。",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "自動選択できるルートがありません。",
   "zolnitAiService": "AI サービス",
   "zolnitMediaService": "動画配信",
+  "zolnitConnectionModeLabel": "接続モード",
+  "zolnitCurrentRouteHeading": "現在の経路",
+  "zolnitAvailableRoutes": "利用可能な経路",
   "zolnitRouteCurrent": "現在の経路：{node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

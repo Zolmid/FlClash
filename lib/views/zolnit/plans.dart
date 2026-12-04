@@ -677,14 +677,22 @@ class _PlanOption extends StatelessWidget {
     final colors = ZolnitColors.of(context);
     final text = context.appLocalizations;
     final corner = ZolnitSkin.of(context).tileCorner;
+    final allowance =
+        plan.allowance ??
+        (plan.transferGb == null
+            ? null
+            : text.zolnitFeatureTraffic(
+                _trimmed(plan.transferGb!, decimals: 1),
+              ));
     return Semantics(
       key: ValueKey('zolnit-plan-state-${plan.id}'),
       selected: selected,
       child: ZolnitGlassSurface(
+        key: selected ? const ValueKey('zolnit-selected-plan-surface') : null,
         corner: corner,
         floating: false,
         refract: false,
-        tintOpacity: selected ? .29 : .13,
+        tintOpacity: selected ? .22 : .08,
         child: InkWell(
           key: ValueKey('zolnit-plan-option-${plan.id}'),
           customBorder: AppShape.all(corner),
@@ -703,36 +711,39 @@ class _PlanOption extends StatelessWidget {
                 ),
                 Text(
                   zolnitMoney(price),
-                  style: zolnitText(context, 22, weight: FontWeight.w700),
+                  style: zolnitText(context, 25, weight: FontWeight.w700),
                 ),
-                if (plan.allowance case final allowance?)
+                if (allowance != null)
                   Text(
                     allowance,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: zolnitText(context, 11, color: colors.muted),
                   ),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        current
-                            ? text.zolnitCurrentPlanLabel
-                            : text.zolnitSelectColumn,
-                        style: zolnitText(
-                          context,
-                          11,
-                          color: colors.accentStrong,
-                          weight: FontWeight.w600,
-                        ),
+                const SizedBox(height: 8),
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: selected ? colors.accentStrong : colors.solid,
+                    shape: AppShape.all(AppCorner.md),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 10,
+                    ),
+                    child: Text(
+                      current ? text.zolnitRenewPlan : text.zolnitSelectColumn,
+                      textAlign: TextAlign.center,
+                      style: zolnitText(
+                        context,
+                        12,
+                        weight: FontWeight.w600,
+                        color: selected
+                            ? (colors.isDark ? colors.paper : Colors.white)
+                            : colors.ink,
                       ),
                     ),
-                    GlyphIcon(
-                      selected ? AppGlyphs.check : AppGlyphs.chevronForward,
-                      size: 14,
-                      color: colors.accentStrong,
-                    ),
-                  ],
+                  ),
                 ),
               ],
             ),
@@ -757,72 +768,29 @@ class _CurrentBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
-    final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
-    final banner = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (line != null)
-                  Text(
-                    line!,
-                    style: zolnitText(context, 14, weight: FontWeight.w700),
-                  ),
-                if (line != null && hint != null) const SizedBox(height: 6),
-                if (hint != null)
-                  Text(
-                    hint!,
-                    style: zolnitText(
-                      context,
-                      12,
-                      leading: 17,
-                      color: colors.muted,
-                    ),
-                  ),
-              ],
-            ),
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (line case final title?)
+                Text(
+                  title,
+                  style: zolnitText(context, 12, color: colors.muted),
+                ),
+              if (hint case final subtitle?)
+                Text(
+                  subtitle,
+                  style: zolnitText(context, 11, color: colors.muted),
+                ),
+            ],
           ),
-          const SizedBox(width: 12),
-          InkWell(
-            customBorder: AppShape.sm,
-            onTap: onOrders,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    text.zolnitOrders,
-                    style: zolnitText(
-                      context,
-                      12,
-                      weight: FontWeight.w600,
-                      color: colors.ink,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  GlyphIcon(
-                    AppGlyphs.chevronForward,
-                    size: 16,
-                    color: colors.ink,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-    return ZolnitGlassSurface(
-      key: const ValueKey('zolnit-current-plan-glass'),
-      corner: skin.panelCorner,
-      floating: false,
-      refract: false,
-      child: banner,
+        ),
+        TextButton(onPressed: onOrders, child: Text(text.zolnitOrders)),
+      ],
     );
   }
 }

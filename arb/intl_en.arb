@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "Forgot password?",
   "zolnitRegistrationWebsiteHint": "Register on the website in the app. You’ll be signed in automatically when you finish.",
   "zolnitTabAccount": "Account info",
+  "zolnitOrdersAndRenewals": "Orders and renewals",
+  "zolnitInviteRewards": "Invite rewards",
+  "zolnitHelpAndCustomerSupport": "Help and support",
   "zolnitTabOrders": "Orders",
   "zolnitTabInvite": "Invite & earn",
   "zolnitInviteHeadline": "Share the connection, earn a bonus.",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "No routes for automatic selection.",
   "zolnitAiService": "AI services",
   "zolnitMediaService": "Streaming",
+  "zolnitConnectionModeLabel": "Connection mode",
+  "zolnitCurrentRouteHeading": "Current route",
+  "zolnitAvailableRoutes": "Available routes",
   "zolnitRouteCurrent": "Current route: {node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

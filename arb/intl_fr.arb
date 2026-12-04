@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "Mot de passe oublié ?",
   "zolnitRegistrationWebsiteHint": "Inscrivez-vous sur le site depuis l’application. Vous serez ensuite connecté automatiquement.",
   "zolnitTabAccount": "Compte",
+  "zolnitOrdersAndRenewals": "Commandes et renouvellements",
+  "zolnitInviteRewards": "Récompenses de parrainage",
+  "zolnitHelpAndCustomerSupport": "Aide et assistance",
   "zolnitTabOrders": "Commandes",
   "zolnitTabInvite": "Parrainage",
   "zolnitInviteHeadline": "Partagez la connexion, gagnez un bonus.",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "Aucune route pour la sélection automatique.",
   "zolnitAiService": "Services IA",
   "zolnitMediaService": "Streaming",
+  "zolnitConnectionModeLabel": "Mode de connexion",
+  "zolnitCurrentRouteHeading": "Route actuelle",
+  "zolnitAvailableRoutes": "Routes disponibles",
   "zolnitRouteCurrent": "Trajet actuel : {node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

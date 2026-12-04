@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "비밀번호를 잊으셨나요?",
   "zolnitRegistrationWebsiteHint": "앱에서 공식 웹사이트 가입을 마치면 자동으로 로그인됩니다.",
   "zolnitTabAccount": "계정 정보",
+  "zolnitOrdersAndRenewals": "주문 및 갱신",
+  "zolnitInviteRewards": "초대 혜택",
+  "zolnitHelpAndCustomerSupport": "도움말 및 고객 지원",
   "zolnitTabOrders": "주문 내역",
   "zolnitTabInvite": "친구 초대",
   "zolnitInviteHeadline": "좋은 경험을 나누고 보상을 받으세요.",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "자동으로 선택할 경로가 없습니다.",
   "zolnitAiService": "AI 서비스",
   "zolnitMediaService": "스트리밍",
+  "zolnitConnectionModeLabel": "연결 모드",
+  "zolnitCurrentRouteHeading": "현재 경로",
+  "zolnitAvailableRoutes": "사용 가능한 경로",
   "zolnitRouteCurrent": "현재 경로: {node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

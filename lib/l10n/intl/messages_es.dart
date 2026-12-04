@@ -2933,6 +2933,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage(
       "Autorizar el pago mensual",
     ),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage(
+      "Rutas disponibles",
+    ),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("Saldo de la cuenta"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage(
       "Pago mensual, para empezar sin complicaciones",
@@ -3020,6 +3023,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage(
       "Problema de conexión",
     ),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage(
+      "Modo de conexión",
+    ),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "La página de conexión no está disponible. Inténtalo de nuevo.",
     ),
@@ -3035,6 +3041,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Plan actual",
     ),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage(
+      "Ruta actual",
+    ),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage(
       "Seleccionado",
     ),
@@ -3171,6 +3180,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Consulta tu plan y los servidores disponibles.",
     ),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("Cada seis meses"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "Ayuda y atención al cliente",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "No se pudo cargar la ayuda. Comprueba tu conexión e inténtalo de nuevo.",
     ),
@@ -3229,6 +3241,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("pers."),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage(
       "Registrados",
+    ),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage(
+      "Recompensas por invitación",
     ),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage(
       "Reglas de invitación",
@@ -3369,6 +3384,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Número de pedido",
     ),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("Pedidos"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage(
+      "Pedidos y renovaciones",
+    ),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Acceso pagado"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage(

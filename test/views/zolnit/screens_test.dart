@@ -29,7 +29,7 @@ void main() {
       tester,
     ) async {
       await harness.mount(tester, skin);
-      expect(find.text('当前尚未连接'), findsOneWidget);
+      expect(find.text('尚未连接'), findsOneWidget);
       expect(find.text('轻享'), findsWidgets);
       expect(find.textContaining('PRIVATE_DO_NOT_RENDER'), findsNothing);
       await harness.capture(tester, 'connect-${skin.name}');

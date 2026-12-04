@@ -2037,6 +2037,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "此套餐暂不支持 App Store 购买。",
     ),
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage("授权连续包月"),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage("可用线路"),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("账户余额"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage("按月付费，轻松开始"),
     "zolnitBilledOnce": m88,
@@ -2104,6 +2105,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitConnectSub": MessageLookupByLibrary.simpleMessage("连接到套餐包含的线路。"),
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage("连接异常"),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage("连接模式"),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "连接页面暂时无法显示，请重试。",
     ),
@@ -2117,6 +2119,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitCurrentPlanHint": m89,
     "zolnitCurrentPlanLabel": MessageLookupByLibrary.simpleMessage("当前套餐"),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage("当前线路"),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("当前选择"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("半年"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("季"),
@@ -2197,6 +2200,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitGreeting": m96,
     "zolnitGreetingSub": MessageLookupByLibrary.simpleMessage("查看套餐和可用线路。"),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("半年付"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "帮助与客服",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "帮助内容暂时无法加载，请检查网络后重试。",
     ),
@@ -2230,6 +2236,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInviteNoData": MessageLookupByLibrary.simpleMessage("邀请好友，从这里开始。"),
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("人"),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage("已注册"),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage("邀请奖励"),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage("邀请规则"),
     "zolnitInviteShare": MessageLookupByLibrary.simpleMessage("你的专属邀请"),
     "zolnitInviteShareHint": MessageLookupByLibrary.simpleMessage(
@@ -2309,7 +2316,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitNodesSubtitle": MessageLookupByLibrary.simpleMessage(
       "线路会随账号套餐自动更新。",
     ),
-    "zolnitNotConnected": MessageLookupByLibrary.simpleMessage("当前尚未连接"),
+    "zolnitNotConnected": MessageLookupByLibrary.simpleMessage("尚未连接"),
     "zolnitNotNow": MessageLookupByLibrary.simpleMessage("暂不"),
     "zolnitNotices": MessageLookupByLibrary.simpleMessage("公告"),
     "zolnitOldPassword": MessageLookupByLibrary.simpleMessage("当前密码"),
@@ -2319,6 +2326,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("订单详情"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("订单号"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("订单记录"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage("订单与续费"),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("已付权益"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("已付权益截止"),

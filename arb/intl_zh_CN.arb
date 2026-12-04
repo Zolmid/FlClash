@@ -1398,7 +1398,7 @@
   "zolnitNotices": "公告",
   "zolnitGreeting": "你好，{name}。",
   "zolnitGreetingSub": "查看套餐和可用线路。",
-  "zolnitNotConnected": "当前尚未连接",
+  "zolnitNotConnected": "尚未连接",
   "zolnitConnectHeadline": "准备连接",
   "zolnitConnectSub": "连接到套餐包含的线路。",
   "zolnitModeSmart": "智能分流",
@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "忘记密码？",
   "zolnitRegistrationWebsiteHint": "在应用内完成官网注册后，将自动登录 ZolNit。",
   "zolnitTabAccount": "账号信息",
+  "zolnitOrdersAndRenewals": "订单与续费",
+  "zolnitInviteRewards": "邀请奖励",
+  "zolnitHelpAndCustomerSupport": "帮助与客服",
   "zolnitTabOrders": "订单记录",
   "zolnitTabInvite": "邀请有礼",
   "zolnitInviteHeadline": "好体验，值得分享。",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "没有可自动选择的线路。",
   "zolnitAiService": "AI 服务",
   "zolnitMediaService": "海外影音",
+  "zolnitConnectionModeLabel": "连接模式",
+  "zolnitCurrentRouteHeading": "当前线路",
+  "zolnitAvailableRoutes": "可用线路",
   "zolnitRouteCurrent": "当前线路：{node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

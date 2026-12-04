@@ -1398,7 +1398,7 @@
   "zolnitNotices": "公告",
   "zolnitGreeting": "你好，{name}。",
   "zolnitGreetingSub": "查看套餐和可用線路。",
-  "zolnitNotConnected": "目前尚未連線",
+  "zolnitNotConnected": "尚未連線",
   "zolnitConnectHeadline": "準備連線",
   "zolnitConnectSub": "連線到套餐包含的線路。",
   "zolnitModeSmart": "智慧分流",
@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "忘記密碼？",
   "zolnitRegistrationWebsiteHint": "在 App 內完成官網註冊後，將自動登入 ZolNit。",
   "zolnitTabAccount": "帳戶資訊",
+  "zolnitOrdersAndRenewals": "訂單與續訂",
+  "zolnitInviteRewards": "邀請獎勵",
+  "zolnitHelpAndCustomerSupport": "說明與客服",
   "zolnitTabOrders": "訂單記錄",
   "zolnitTabInvite": "邀請有禮",
   "zolnitInviteHeadline": "好體驗，值得分享。",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "沒有可自動選擇的線路。",
   "zolnitAiService": "AI 服務",
   "zolnitMediaService": "海外影音",
+  "zolnitConnectionModeLabel": "連線模式",
+  "zolnitCurrentRouteHeading": "目前線路",
+  "zolnitAvailableRoutes": "可用線路",
   "zolnitRouteCurrent": "目前線路：{node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

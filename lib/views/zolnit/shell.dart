@@ -480,50 +480,57 @@ class ZolnitTopBar extends StatelessWidget {
               Expanded(child: heading),
             ],
           );
+    final namedInbox =
+        phone && showBrand && MediaQuery.textScalerOf(context).scale(14) <= 20;
     final buttons = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Badge.count(
-          count: unread,
-          isLabelVisible: unread > 0,
-          child:
-              phone &&
-                  showBrand &&
-                  MediaQuery.textScalerOf(context).scale(14) <= 20
-              ? Tooltip(
-                  message: text.zolnitInbox,
-                  excludeFromSemantics: true,
-                  child: TextButton.icon(
-                    onPressed: onNotices,
-                    icon: GlyphIcon(
-                      AppGlyphs.bell,
-                      size: 18,
-                      color: colors.ink,
+        if (namedInbox)
+          Tooltip(
+            message: text.zolnitInbox,
+            excludeFromSemantics: true,
+            child: TextButton(
+              onPressed: onNotices,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 5,
+                children: [
+                  GlyphIcon(AppGlyphs.inbox, size: 16, color: colors.ink),
+                  Text(text.zolnitInbox),
+                  if (unread > 0)
+                    Badge.count(
+                      count: unread,
+                      backgroundColor: colors.accentStrong,
+                      textColor: colors.isDark ? colors.paper : Colors.white,
                     ),
-                    label: Text(text.zolnitInbox),
-                  ),
-                )
-              : _BarButton(
-                  tooltip: text.zolnitInbox,
-                  glyph: AppGlyphs.bell,
-                  onPressed: onNotices,
-                ),
-        ),
-
+                ],
+              ),
+            ),
+          )
+        else
+          Badge.count(
+            count: unread,
+            isLabelVisible: unread > 0,
+            child: _BarButton(
+              tooltip: text.zolnitInbox,
+              glyph: AppGlyphs.inbox,
+              onPressed: onNotices,
+            ),
+          ),
         if (!phone || showHelpOnPhone)
           _BarButton(
             tooltip: text.zolnitHelpSupport,
             glyph: AppGlyphs.help,
             onPressed: onHelp,
           ),
-        _Avatar(initial: initial, onTap: onAccount),
+        if (skin.desktop) _Avatar(initial: initial, onTap: onAccount),
       ],
     );
     final trailing = glass
         ? ZolnitGlassSurface(
             key: const ValueKey('zolnit-toolbar-glass'),
             floating: false,
-            tintOpacity: .56,
+            tintOpacity: colors.isDark ? .19 : .12,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: buttons,

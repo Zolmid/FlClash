@@ -176,7 +176,7 @@ void main() {
             .read(zolnitBundleStatusProvider.notifier)
             .set(ZolnitBundleStatus.invalid);
         await mount(tester, skin: skin);
-        expect(find.text('当前尚未连接'), findsOneWidget);
+        expect(find.text('尚未连接'), findsOneWidget);
         expect(find.text('连接异常'), findsNothing);
         expect(find.text('VPN 配置未通过校验，点「连接」会重新获取。'), findsOneWidget);
         final action = find.byKey(const ValueKey('zolnit-connect-action'));

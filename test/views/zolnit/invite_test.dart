@@ -32,9 +32,13 @@ void main() {
     };
     await harness.relogin();
     await harness.mount(tester, ZolnitSkin.macos);
-    expect(find.text('返现比例 · 10%'), findsOneWidget);
+    final invitation = find.byKey(const ValueKey('home-invitation-card'));
+    expect(
+      find.descendant(of: invitation, matching: find.text('10%')),
+      findsOneWidget,
+    );
     expect(find.text('邀请好友补充免费流量'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('home-invitation-card')));
+    await tester.tap(invitation);
     await tester.pumpAndSettle();
     expect(find.text('每月流量: 2.00 GB'), findsOneWidget);
     expect(find.text('速度上限: 15 Mbps'), findsOneWidget);
@@ -51,7 +55,7 @@ void main() {
     await harness.mount(tester, skin, dark: dark);
     await tester.tap(find.text('账号').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('邀请有礼'));
+    await tester.tap(find.text('邀请奖励'));
     await tester.pumpAndSettle();
   }
 
@@ -184,7 +188,7 @@ void main() {
     await harness.mount(tester, ZolnitSkin.macos);
     await tester.tap(find.text('账号').first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('邀请有礼'));
+    await tester.tap(find.text('邀请奖励'));
     await tester.pumpAndSettle();
     expect(find.textContaining('暂时无法获取'), findsOneWidget);
   });

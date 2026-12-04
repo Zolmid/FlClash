@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "¿Olvidaste tu contraseña?",
   "zolnitRegistrationWebsiteHint": "Regístrate en el sitio web desde la aplicación. Al terminar, se iniciará sesión automáticamente.",
   "zolnitTabAccount": "Cuenta",
+  "zolnitOrdersAndRenewals": "Pedidos y renovaciones",
+  "zolnitInviteRewards": "Recompensas por invitación",
+  "zolnitHelpAndCustomerSupport": "Ayuda y atención al cliente",
   "zolnitTabOrders": "Pedidos",
   "zolnitTabInvite": "Invitaciones",
   "zolnitInviteHeadline": "Comparte la conexión, gana un bono.",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "No hay rutas para la selección automática.",
   "zolnitAiService": "Servicios de IA",
   "zolnitMediaService": "Streaming",
+  "zolnitConnectionModeLabel": "Modo de conexión",
+  "zolnitCurrentRouteHeading": "Ruta actual",
+  "zolnitAvailableRoutes": "Rutas disponibles",
   "zolnitRouteCurrent": "Ruta actual: {node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

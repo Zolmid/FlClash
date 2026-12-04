@@ -279,10 +279,10 @@ MockClient _buildMockClient({
 }
 
 void main() {
-  Future<void> expandAccountDetails(WidgetTester tester, String label) async {
+  Future<void> expandAccountDetails(WidgetTester tester) async {
     final details = find.byKey(const ValueKey('zolnit-account-details'));
     await tester.ensureVisible(details);
-    await tester.tap(find.descendant(of: details, matching: find.text(label)));
+    await tester.tap(details);
     await tester.pumpAndSettle();
   }
 
@@ -833,8 +833,14 @@ void main() {
       await capture(tester, 'plans-desktop-light');
       await tester.tap(find.text('Account').first);
       await tester.pumpAndSettle();
-      await expandAccountDetails(tester, 'Account info');
+      await expandAccountDetails(tester);
       expect(find.text('client@example.com'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Orders and renewals'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Automatic renewal'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Existing Plan'),
         250,
@@ -913,6 +919,10 @@ void main() {
       await session.refreshBilling();
       await mount(tester);
       await tester.tap(find.text('Account').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Orders and renewals'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Automatic renewal'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Cancel automatic renewal'),
@@ -1142,7 +1152,7 @@ void main() {
         );
         for (final (label, surface, captureName, refract) in [
           ('全部线路', 'zolnit-nodes-controls', 'android-2-routes-dark', false),
-          ('套餐', 'zolnit-current-plan-glass', 'android-2-plans-dark', false),
+          ('套餐', 'zolnit-selected-plan-surface', 'android-2-plans-dark', false),
           ('账号', 'zolnit-account-profile', 'android-2-account-dark', true),
         ]) {
           await tester.tap(
@@ -1285,9 +1295,9 @@ void main() {
       await mountPopulated(tester);
       await tester.tap(find.text('\u8d26\u53f7').first);
       await tester.pumpAndSettle();
-      await expandAccountDetails(tester, '账号信息');
-      expect(find.text('client@example.com'), findsOneWidget);
       expect(find.text('\u5168\u7403\u7545\u8054'), findsWidgets);
+      await expandAccountDetails(tester);
+      expect(find.text('client@example.com'), findsOneWidget);
       expect(find.textContaining('UUID_DO_NOT_RENDER'), findsNothing);
       await capture(tester, 'account-populated-zh-light');
     });

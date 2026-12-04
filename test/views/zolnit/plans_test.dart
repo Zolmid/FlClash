@@ -328,8 +328,11 @@ void main() {
         locale: const Locale('en'),
         size: const Size(320, 640),
         label: 'Plans',
+        selectedPlan: 1,
       );
       tester.platformDispatcher.textScaleFactorTestValue = 1.4;
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
       await tester.pumpAndSettle();
       expect(
         find.text('Current plan · 轻享', skipOffstage: false),
@@ -704,7 +707,7 @@ void main() {
       message:
           "Cancel your current plan's automatic renewal in Account before starting monthly billing for another plan.",
       action: 'Manage automatic renewal',
-      tab: ZolnitAccountTab.info,
+      tab: ZolnitAccountTab.renewals,
     ),
     (
       name: 'unknown reason stays localized',
@@ -754,7 +757,7 @@ void main() {
           matching: find.text(action),
         );
         expect(button, findsOneWidget);
-        if (value.tab == ZolnitAccountTab.info) {
+        if (value.tab == ZolnitAccountTab.renewals) {
           expect(
             find.descendant(of: details, matching: find.text('Orders')),
             findsNothing,

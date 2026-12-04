@@ -2243,6 +2243,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage(
       "월 자동 결제 승인",
     ),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage("사용 가능한 경로"),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("계정 잔액"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage(
       "월 단위 결제로 부담 없이 시작",
@@ -2318,6 +2319,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage(
       "연결에 문제가 있습니다",
     ),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage("연결 모드"),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "연결 페이지를 표시할 수 없습니다. 다시 시도하세요.",
     ),
@@ -2331,6 +2333,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitCurrentPlanHint": m89,
     "zolnitCurrentPlanLabel": MessageLookupByLibrary.simpleMessage("현재 요금제"),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage("현재 경로"),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("선택됨"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("반기"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("분기"),
@@ -2429,6 +2432,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "요금제와 사용 가능한 서버를 확인하세요.",
     ),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("6개월마다"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "도움말 및 고객 지원",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "도움말을 불러오지 못했습니다. 연결을 확인한 후 다시 시도하세요.",
     ),
@@ -2474,6 +2480,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("명"),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage("가입 완료"),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage("초대 혜택"),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage("초대 규칙"),
     "zolnitInviteShare": MessageLookupByLibrary.simpleMessage("내 초대"),
     "zolnitInviteShareHint": MessageLookupByLibrary.simpleMessage(
@@ -2577,6 +2584,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("주문 상세"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("주문 번호"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("주문 내역"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage("주문 및 갱신"),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("결제된 이용 권한"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("결제된 이용 만료일"),

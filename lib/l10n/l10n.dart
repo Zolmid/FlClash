@@ -12909,6 +12909,36 @@ class AppLocalizations {
     );
   }
 
+  /// `Orders and renewals`
+  String get zolnitOrdersAndRenewals {
+    return Intl.message(
+      'Orders and renewals',
+      name: 'zolnitOrdersAndRenewals',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Invite rewards`
+  String get zolnitInviteRewards {
+    return Intl.message(
+      'Invite rewards',
+      name: 'zolnitInviteRewards',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Help and support`
+  String get zolnitHelpAndCustomerSupport {
+    return Intl.message(
+      'Help and support',
+      name: 'zolnitHelpAndCustomerSupport',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Orders`
   String get zolnitTabOrders {
     return Intl.message('Orders', name: 'zolnitTabOrders', desc: '', args: []);
@@ -13324,6 +13354,36 @@ class AppLocalizations {
     return Intl.message(
       'Streaming',
       name: 'zolnitMediaService',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection mode`
+  String get zolnitConnectionModeLabel {
+    return Intl.message(
+      'Connection mode',
+      name: 'zolnitConnectionModeLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Current route`
+  String get zolnitCurrentRouteHeading {
+    return Intl.message(
+      'Current route',
+      name: 'zolnitCurrentRouteHeading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Available routes`
+  String get zolnitAvailableRoutes {
+    return Intl.message(
+      'Available routes',
+      name: 'zolnitAvailableRoutes',
       desc: '',
       args: [],
     );

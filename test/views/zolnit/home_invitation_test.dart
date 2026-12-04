@@ -26,7 +26,10 @@ void main() {
         );
         await tester.scrollUntilVisible(card, 90, scrollable: homeScroll);
         expect(card, findsOneWidget);
-        expect(find.text('返现比例 · 10%'), findsOneWidget);
+        expect(
+          find.descendant(of: card, matching: find.text('10%')),
+          findsOneWidget,
+        );
         expect(tester.takeException(), isNull);
         final semantics = tester.ensureSemantics();
         final node = tester.getSemantics(card).getSemanticsData();

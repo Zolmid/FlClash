@@ -2856,6 +2856,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage(
       "Разрешить ежемесячную оплату",
     ),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage(
+      "Доступные маршруты",
+    ),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("Баланс аккаунта"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage(
       "Оплата помесячно — удобное начало",
@@ -2943,6 +2946,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage(
       "Проблема с подключением",
     ),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage(
+      "Режим подключения",
+    ),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "Страница подключения недоступна. Повторите попытку.",
     ),
@@ -2958,6 +2964,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Текущий тариф",
     ),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage(
+      "Текущий маршрут",
+    ),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("Выбрано"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("полгода"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("квартал"),
@@ -3088,6 +3097,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Просмотрите тариф и доступные серверы.",
     ),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("Раз в полгода"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "Помощь и поддержка",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось загрузить справку. Проверьте подключение и повторите попытку.",
     ),
@@ -3144,6 +3156,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("чел."),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage(
       "Зарегистрировано",
+    ),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage(
+      "Награды за приглашения",
     ),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage(
       "Правила приглашений",
@@ -3276,6 +3291,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("Детали заказа"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("Номер заказа"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("Заказы"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage(
+      "Заказы и продления",
+    ),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Оплаченный доступ"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("Оплачено до"),

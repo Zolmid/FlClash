@@ -57,7 +57,10 @@ class ZolnitGlassSurface extends StatelessWidget {
 
     final tint =
         (fill ?? (colors.isDark ? const Color(0xff101213) : Colors.white))
-            .withValues(alpha: tintOpacity ?? (floating ? .24 : .13));
+            .withValues(
+              alpha:
+                  tintOpacity ?? (floating ? .16 : (colors.isDark ? .10 : .08)),
+            );
     if (!refract) {
       return DecoratedBox(
         decoration: ShapeDecoration(
@@ -85,12 +88,12 @@ class ZolnitGlassSurface extends StatelessWidget {
 
     final style = LiquidGlassStyle(
       tint: tint,
-      blur: floating ? 5 : 4,
+      blur: floating ? 4 : 2,
       refraction: floating ? 22 : 12,
       bevel: floating ? 11 : 8,
       saturation: .74,
-      rim: colors.isDark ? .28 : .52,
-      hairline: colors.isDark ? .12 : .36,
+      rim: colors.isDark ? .24 : .57,
+      hairline: colors.isDark ? .12 : .40,
     );
     final pill = corner == AppCorner.full;
     return LiquidGlass(
@@ -105,7 +108,20 @@ class ZolnitGlassSurface extends StatelessWidget {
               ),
             ]
           : const [],
-      child: content,
+      child: DecoratedBox(
+        decoration: ShapeDecoration(
+          shape: shape,
+          gradient: RadialGradient(
+            center: const Alignment(-.55, -1),
+            radius: .72,
+            colors: [
+              Colors.white.withValues(alpha: colors.isDark ? .085 : .36),
+              Colors.white.withValues(alpha: 0),
+            ],
+          ),
+        ),
+        child: content,
+      ),
     );
   }
 }
@@ -228,51 +244,60 @@ class _BackdropPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bounds = Offset.zero & size;
     final paint = Paint();
-    final scale = muted ? .9 : 1.0;
-    for (final (color, center, radius, opacity, period, offset) in [
+    final scale = muted ? .98 : 1.0;
+    final width = size.width * 1.13;
+    final height = size.height * .78;
+    for (final (color, center, travel, opacity, period, offset) in [
       (
         const Color(0xff84a791),
-        const Offset(-.84, -.79),
-        .92,
-        dark ? .29 : .60,
+        const Offset(.08, .08),
+        const Offset(.24, .21),
+        dark ? .22 : .50,
         42.0,
         13.0,
       ),
       (
         const Color(0xff8499b5),
-        const Offset(.83, -.20),
-        1.08,
-        dark ? .32 : .60,
+        const Offset(.95, .28),
+        const Offset(-.30, .25),
+        dark ? .24 : .51,
         52.0,
         24.0,
       ),
       (
         const Color(0xffc1937b),
-        const Offset(.22, .86),
-        .91,
-        dark ? .20 : .34,
+        const Offset(.71, .92),
+        const Offset(-.26, -.25),
+        dark ? .16 : .27,
         46.0,
         31.0,
       ),
     ]) {
       final progress = ((phase.value + offset) / period) % 2;
-      final drift = Curves.easeInOutCubic.transform(1 - (1 - progress).abs());
+      final drift = const Cubic(
+        .45,
+        0,
+        .55,
+        1,
+      ).transform(1 - (1 - progress).abs());
       paint.shader = RadialGradient(
-        center: Alignment(
-          center.dx + (center.dx < 0 ? .36 : -.36) * drift,
-          center.dy + (center.dy < 0 ? .28 : -.28) * drift,
-        ),
-        radius: radius,
         colors: [
           color.withValues(alpha: opacity * scale),
-          color.withValues(alpha: opacity * scale * .47),
+          color.withValues(alpha: opacity * scale * .76),
+          color.withValues(alpha: opacity * scale * .23),
           color.withValues(alpha: 0),
         ],
-        stops: const [0, .49, 1],
-      ).createShader(bounds);
-      canvas.drawRect(bounds, paint);
+        stops: const [0, .30, .63, 1],
+      ).createShader(const Rect.fromLTRB(-1, -1, 1, 1));
+      canvas.save();
+      canvas.translate(
+        center.dx * size.width + travel.dx * width * drift,
+        center.dy * size.height + travel.dy * height * drift,
+      );
+      canvas.scale(width / 2, height / 2);
+      canvas.drawCircle(Offset.zero, 1, paint);
+      canvas.restore();
     }
   }
 

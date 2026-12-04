@@ -1498,6 +1498,9 @@
   "zolnitForgotPassword": "Забыли пароль?",
   "zolnitRegistrationWebsiteHint": "Зарегистрируйтесь на сайте внутри приложения. После регистрации вход произойдёт автоматически.",
   "zolnitTabAccount": "Аккаунт",
+  "zolnitOrdersAndRenewals": "Заказы и продления",
+  "zolnitInviteRewards": "Награды за приглашения",
+  "zolnitHelpAndCustomerSupport": "Помощь и поддержка",
   "zolnitTabOrders": "Заказы",
   "zolnitTabInvite": "Приглашения",
   "zolnitInviteHeadline": "Делитесь подключением — получайте бонус.",
@@ -1541,6 +1544,9 @@
   "zolnitBundleNoCandidates": "Нет маршрутов для автоматического выбора.",
   "zolnitAiService": "Сервисы ИИ",
   "zolnitMediaService": "Стриминг",
+  "zolnitConnectionModeLabel": "Режим подключения",
+  "zolnitCurrentRouteHeading": "Текущий маршрут",
+  "zolnitAvailableRoutes": "Доступные маршруты",
   "zolnitRouteCurrent": "Текущий маршрут: {node}",
   "@zolnitRouteCurrent": {
     "placeholders": {

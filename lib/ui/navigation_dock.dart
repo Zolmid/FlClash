@@ -322,8 +322,8 @@ class NavigationDock extends StatelessWidget {
   final bool clearGlass;
   final double? maxWidth;
 
-  static double heightOf(BuildContext context) {
-    return _barHeight +
+  static double heightOf(BuildContext context, {bool compact = false}) {
+    return (compact ? 54 : _barHeight) +
         MediaQuery.textScalerOf(context).scale(_labelSize) -
         _labelSize;
   }
@@ -332,12 +332,12 @@ class NavigationDock extends StatelessWidget {
       math.max(_edgeMargin, MediaQuery.paddingOf(context).bottom);
 
   /// The room content scrolling under the dock leaves at its foot.
-  static double insetOf(BuildContext context) =>
-      heightOf(context) + _bottomMarginOf(context);
+  static double insetOf(BuildContext context, {bool compact = false}) =>
+      heightOf(context, compact: compact) + _bottomMarginOf(context);
 
   @override
   Widget build(BuildContext context) {
-    final height = heightOf(context);
+    final height = heightOf(context, compact: clearGlass);
     final dock = Padding(
       padding: EdgeInsets.fromLTRB(
         _edgeMargin,
@@ -1238,6 +1238,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                                 labelOverflows:
                                     labels[index].width * labelScale > room,
                                 onActivate: () => widget.onSelected(index),
+                                outline: widget.clearGlass,
                               ),
                             ),
                         ],
@@ -1545,6 +1546,7 @@ class _FloatingBarItem extends StatefulWidget {
     required this.labelHeight,
     required this.labelOverflows,
     required this.onActivate,
+    required this.outline,
   });
 
   final NavigationDockDestination destination;
@@ -1563,6 +1565,7 @@ class _FloatingBarItem extends StatefulWidget {
   final double labelHeight;
   final bool labelOverflows;
   final VoidCallback onActivate;
+  final bool outline;
 
   @override
   State<_FloatingBarItem> createState() => _FloatingBarItemState();
@@ -1612,9 +1615,9 @@ class _FloatingBarItemState extends State<_FloatingBarItem> {
           children: [
             GlyphIcon(
               widget.destination.glyph,
-              size: _iconSize,
+              size: widget.outline ? 18 : _iconSize,
               color: color,
-              fill: 1,
+              fill: widget.outline ? 0 : 1,
             ),
             const SizedBox(height: _labelGap),
             SizedBox(

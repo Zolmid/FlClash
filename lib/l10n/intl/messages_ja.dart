@@ -2291,6 +2291,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "このプランは現在 App Store で購入できません。",
     ),
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage("月額自動更新を承認"),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage("利用可能な経路"),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("アカウント残高"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage("月払いで、気軽にスタート"),
     "zolnitBilledOnce": m88,
@@ -2362,6 +2363,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "プランに含まれるサーバーに接続します。",
     ),
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage("接続に問題があります"),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage("接続モード"),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "接続ページを表示できません。もう一度お試しください。",
     ),
@@ -2375,6 +2377,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitCurrentPlanHint": m89,
     "zolnitCurrentPlanLabel": MessageLookupByLibrary.simpleMessage("現在のプラン"),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage("現在の経路"),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("選択中"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("半年"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("四半期"),
@@ -2471,6 +2474,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "プランと利用可能なサーバーを確認できます。",
     ),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("6か月ごと"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "ヘルプとサポート",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "ヘルプを読み込めませんでした。接続を確認して、もう一度お試しください。",
     ),
@@ -2514,6 +2520,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("人"),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage("登録済み"),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage("招待特典"),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage("招待ルール"),
     "zolnitInviteShare": MessageLookupByLibrary.simpleMessage("あなたの招待"),
     "zolnitInviteShareHint": MessageLookupByLibrary.simpleMessage(
@@ -2615,6 +2622,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("注文の詳細"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("注文番号"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("注文履歴"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage("注文と更新"),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("支払済み利用権"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("支払済み利用期限"),

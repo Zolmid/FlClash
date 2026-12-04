@@ -2690,6 +2690,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage(
       "Authorize monthly billing",
     ),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage(
+      "Available routes",
+    ),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("Account balance"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage(
       "Billed monthly, an easy start",
@@ -2775,6 +2778,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage(
       "Connection problem",
     ),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage(
+      "Connection mode",
+    ),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "The connection page is unavailable. Try again.",
     ),
@@ -2790,6 +2796,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Current plan",
     ),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage(
+      "Current route",
+    ),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("Selected"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("half year"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("quarter"),
@@ -2922,6 +2931,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage(
       "Every six months",
     ),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "Help and support",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "Help couldn\'t load. Check your connection and try again.",
     ),
@@ -2974,6 +2986,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("people"),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage(
       "Registered",
+    ),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage(
+      "Invite rewards",
     ),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage("Invite rules"),
     "zolnitInviteShare": MessageLookupByLibrary.simpleMessage(
@@ -3098,6 +3113,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("Order details"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("Order number"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("Orders"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage(
+      "Orders and renewals",
+    ),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Paid access"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("Paid through"),

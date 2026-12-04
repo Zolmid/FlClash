@@ -94,7 +94,7 @@ class ZolnitConnectPage extends ConsumerWidget {
       openNodes: openNodes,
       shortViewport: shortViewport,
       minimumHeight: stacked && !skin.desktop && !shortViewport
-          ? (viewportHeight * .35).clamp(192.0, 252.0)
+          ? (viewportHeight * .32).clamp(192.0, 232.0)
           : 0,
     );
     final options = _ConnectionOptions(
@@ -584,7 +584,7 @@ class _ConnectPanel extends ConsumerWidget {
                     context,
                     headline,
                     leading: headline * 1.2,
-                    weight: FontWeight.w700,
+                    weight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -603,10 +603,10 @@ class _ConnectPanel extends ConsumerWidget {
                   final baseDiameter = !stacked
                       ? 92.0
                       : shortViewport
-                      ? 82.0
+                      ? 80.0
                       : constraints.maxWidth < 320
                       ? 84.0
-                      : 104.0;
+                      : 92.0;
                   final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
                   final diameter =
                       (baseDiameter + 24 * (scale - 1).clamp(0.0, 1.0)).clamp(
@@ -759,6 +759,7 @@ class _ConnectionOptions extends ConsumerWidget {
     return ZolnitGlassSurface(
       corner: ZolnitSkin.of(context).tileCorner,
       floating: false,
+      tintOpacity: .05,
       child: Padding(
         padding: EdgeInsets.symmetric(
           horizontal: 16,
@@ -889,7 +890,7 @@ class _ModeControlState extends ConsumerState<_ModeControl> {
     );
     final colors = ZolnitColors.of(context);
     final modeLabel = Text(
-      text.mode,
+      text.zolnitConnectionModeLabel,
       style: zolnitText(context, 13, weight: FontWeight.w600),
     );
     final options = ZolnitSegmented<Mode>(
