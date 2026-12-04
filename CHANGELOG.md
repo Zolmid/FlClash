@@ -4,6 +4,7 @@
 
 **Bug Fixes**
 
+- **ui** Refine the lighting and glass across the four main screens, and give the account overview separate management and renewal pages. (27500b5)
 - **ui** Rework the Connect, Routes, Plans, and Account screens with clearer glass, animated lighting, and a phone landscape layout. (06a8da6)
 - **ui** Keep the connection page stable on phones and put the Help & support shortcut in the header. (9dc2499)
 - **ui** Improve the readability of selected regions in light mode and keep the connection page stationary when it fits. (59f522b)

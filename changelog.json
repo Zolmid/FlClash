@@ -11,6 +11,11 @@
           "type": "fix",
           "entries": [
             {
+              "id": "27500b5",
+              "scope": "ui",
+              "text": "Refine the lighting and glass across the four main screens, and give the account overview separate management and renewal pages."
+            },
+            {
               "id": "06a8da6",
               "scope": "ui",
               "text": "Rework the Connect, Routes, Plans, and Account screens with clearer glass, animated lighting, and a phone landscape layout."
