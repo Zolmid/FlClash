@@ -67,6 +67,7 @@ def ensureMirrorFirst = {{ RepositoryHandler repos ->
             includeModule("com.google.code.gson", "gson")
             includeModule("com.google.code.gson", "gson-parent")
             includeModule("com.google.errorprone", "error_prone_annotations")
+            includeModule("com.google.errorprone", "error_prone_parent")
         }}
     }}
     if (repos.indexOf(created) != 0) {{

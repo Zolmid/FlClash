@@ -108,6 +108,7 @@ class PrefetchGradleTest(unittest.TestCase):
             ('com.google.code.gson', 'gson'),
             ('com.google.code.gson', 'gson-parent'),
             ('com.google.errorprone', 'error_prone_annotations'),
+            ('com.google.errorprone', 'error_prone_parent'),
         })
         self.assertNotIn('includeGroupByRegex', init_text)
         self.assertNotIn('includeGroupAndSubgroups', init_text)
