@@ -11,6 +11,11 @@
           "type": "fix",
           "entries": [
             {
+              "id": "06a8da6",
+              "scope": "ui",
+              "text": "Rework the Connect, Routes, Plans, and Account screens with clearer glass, animated lighting, and a phone landscape layout."
+            },
+            {
               "id": "9dc2499",
               "scope": "ui",
               "text": "Keep the connection page stable on phones and put the Help & support shortcut in the header."

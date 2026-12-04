@@ -4,6 +4,7 @@
 
 **Bug Fixes**
 
+- **ui** Rework the Connect, Routes, Plans, and Account screens with clearer glass, animated lighting, and a phone landscape layout. (06a8da6)
 - **ui** Keep the connection page stable on phones and put the Help & support shortcut in the header. (9dc2499)
 - **ui** Improve the readability of selected regions in light mode and keep the connection page stationary when it fits. (59f522b)
 - **ui** Restore Liquid Glass and background lighting after upgrading. Refine the connection, routes, plans, and account screens and correct the connection tab icon. (70d83a4)
