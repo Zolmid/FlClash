@@ -301,6 +301,7 @@ class ZolnitSegmented<T> extends StatelessWidget {
     final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
     final phone = !skin.desktop;
+    final clearTrack = homeTrack && LiquidGlassScope.of(context);
     final (
       track,
       side,
@@ -357,6 +358,8 @@ class ZolnitSegmented<T> extends StatelessWidget {
       decoration: ShapeDecoration(
         color: underlined
             ? Colors.transparent
+            : clearTrack
+            ? Colors.white.withValues(alpha: colors.isDark ? .06 : .10)
             : homeTrack
             ? colors.soft
             : track,
@@ -364,6 +367,8 @@ class ZolnitSegmented<T> extends StatelessWidget {
           borderRadius: AppRadius.all(underlined ? AppCorner.none : corner),
           side: underlined
               ? BorderSide.none
+              : clearTrack
+              ? BorderSide(color: colors.line(.14))
               : homeTrack
               ? BorderSide(color: colors.line(.25))
               : side,
@@ -372,9 +377,7 @@ class ZolnitSegmented<T> extends StatelessWidget {
       child: Row(
         mainAxisSize: expanded ? MainAxisSize.max : MainAxisSize.min,
         children: [
-          for (final (index, (option, label)) in options.indexed) ...[
-            if (homeTrack && index > 0)
-              Container(width: 1, height: 24, color: colors.line(.25)),
+          for (final (option, label) in options) ...[
             Flexible(
               fit: expanded ? FlexFit.tight : FlexFit.loose,
               child: Semantics(
@@ -382,10 +385,15 @@ class ZolnitSegmented<T> extends StatelessWidget {
                 selected: option == value,
                 child: _EasedFill(
                   color: !underlined && option == value
-                      ? selectedFill
+                      ? clearTrack
+                            ? Colors.white.withValues(
+                                alpha: colors.isDark ? .15 : .48,
+                              )
+                            : selectedFill
                       : selectedFill.withValues(alpha: 0),
                   shape: AppShape.all(selectedCorner),
-                  glassCorner: expanded && !underlined && onChanged != null
+                  glassCorner:
+                      expanded && !homeTrack && !underlined && onChanged != null
                       ? selectedCorner
                       : null,
                   child: FocusRing(
@@ -576,19 +584,24 @@ class ZolnitButton extends StatelessWidget {
 }
 
 class ZolnitUsageBar extends StatelessWidget {
-  const ZolnitUsageBar({super.key, required this.fraction, this.height = 5});
+  const ZolnitUsageBar({
+    super.key,
+    required this.fraction,
+    this.height = 5,
+    required this.foreground,
+    required this.background,
+  });
 
   final double fraction;
   final double height;
+  final Color foreground;
+  final Color background;
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: height,
     child: DecoratedBox(
-      decoration: ShapeDecoration(
-        color: Colors.white.withValues(alpha: 0.11),
-        shape: AppShape.full,
-      ),
+      decoration: ShapeDecoration(color: background, shape: AppShape.full),
       child: TweenAnimationBuilder<double>(
         tween: Tween(end: fraction.clamp(0.0, 1.0)),
         duration: context.motionDuration(zolnitStandard),
@@ -597,12 +610,12 @@ class ZolnitUsageBar extends StatelessWidget {
           alignment: AlignmentDirectional.centerStart,
           child: FractionallySizedBox(
             widthFactor: value,
-            child: const DecoratedBox(
+            child: DecoratedBox(
               decoration: ShapeDecoration(
-                color: ZolnitColors.accentOnMembership,
+                color: foreground,
                 shape: AppShape.full,
               ),
-              child: SizedBox.expand(),
+              child: const SizedBox.expand(),
             ),
           ),
         ),

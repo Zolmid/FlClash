@@ -2802,6 +2802,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "パスキーでログイン",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("ログアウト"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage("都度購入"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
       "起動時に ZolNit を開始",
     ),

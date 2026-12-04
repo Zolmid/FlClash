@@ -1280,13 +1280,22 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final width = constraints.maxWidth;
-                        final layout = ZolnitLayout.fromWidth(width);
+                        final skin = ZolnitSkin.of(context);
+                        final phoneLandscape =
+                            !skin.desktop &&
+                            constraints.maxHeight < 600 &&
+                            width >= 600;
+                        final layout = phoneLandscape
+                            ? ZolnitLayout.compact
+                            : ZolnitLayout.fromWidth(width);
                         final gutter = zolnitPagePadding(
                           ZolnitSkin.of(context),
                           compact: !layout.useSidebar,
                         );
                         final dock = layout.useBottomNav
                             ? NavigationDock(
+                                clearGlass: true,
+                                maxWidth: phoneLandscape ? 440 : null,
                                 selectedIndex: _selected,
                                 onSelected: _select,
                                 destinations: [
@@ -1334,6 +1343,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                             children: [
                               ZolnitTopBar(
                                 compact: !layout.useSidebar,
+                                short: phoneLandscape,
                                 title: title,
                                 showBrand:
                                     _selected == 0 && !_showingPreferences,
@@ -1363,8 +1373,8 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                                               bottom:
                                                   NavigationDock.insetOf(
                                                     context,
-                                                  ) -
-                                                  16,
+                                                  ) +
+                                                  (phoneLandscape ? 8 : -16),
                                             ),
                                             child: content,
                                           ),
@@ -1432,53 +1442,55 @@ class _HomeInvitationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
     final text = context.appLocalizations;
-    return ZolnitCard(
-      corner: skin.tileCorner,
-      color: LiquidGlassScope.of(context)
-          ? colors.solid.withValues(alpha: .38)
-          : null,
-      padding: EdgeInsets.zero,
-      child: Semantics(
-        button: true,
-        child: InkWell(
-          key: const ValueKey('home-invitation-card'),
-          customBorder: AppShape.all(skin.tileCorner),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-            child: Row(
-              children: [
-                GlyphIcon(AppGlyphs.gift, color: colors.muted),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('home-invitation-card'),
+        customBorder: AppShape.all(AppCorner.md),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+          child: Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      text.zolnitInviteShare,
+                      style: zolnitText(context, 13, weight: FontWeight.w600),
+                    ),
+                    if (freePlan)
                       Text(
-                        text.zolnitInviteShare,
-                        style: zolnitText(context, 14, weight: FontWeight.w600),
-                      ),
-                      Text(
-                        commissionRate == null
-                            ? text.zolnitInviteNoData
-                            : '${text.zolnitInviteCashbackRate} · $commissionRate%',
+                        text.zolnitFreeInviteShort,
                         style: zolnitText(context, 12, color: colors.muted),
                       ),
-                      if (freePlan)
-                        Text(
-                          text.zolnitFreeInviteShort,
-                          style: zolnitText(context, 12, color: colors.muted),
-                        ),
-                    ],
+                  ],
+                ),
+              ),
+              if (commissionRate case final rate?)
+                Semantics(
+                  label: '${text.zolnitInviteCashbackRate} $rate%',
+                  excludeSemantics: true,
+                  child: Text(
+                    '$rate%',
+                    style: zolnitText(
+                      context,
+                      13,
+                      color: colors.accentStrong,
+                      weight: FontWeight.w600,
+                    ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                GlyphIcon(AppGlyphs.chevronForward, color: colors.muted),
-              ],
-            ),
+              GlyphIcon(
+                AppGlyphs.chevronForward,
+                size: 14,
+                color: colors.muted,
+              ),
+            ],
           ),
         ),
       ),

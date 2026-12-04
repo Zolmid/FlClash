@@ -2484,6 +2484,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "使用 Passkey 登录",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("退出登录"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage("单次购买"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage("开机时启动 ZolNit"),
     "zolnitStartOnBootHint": MessageLookupByLibrary.simpleMessage(
       "打开设备后，让 ZolNit 提前准备好。",

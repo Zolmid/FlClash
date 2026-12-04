@@ -279,6 +279,13 @@ MockClient _buildMockClient({
 }
 
 void main() {
+  Future<void> expandAccountDetails(WidgetTester tester, String label) async {
+    final details = find.byKey(const ValueKey('zolnit-account-details'));
+    await tester.ensureVisible(details);
+    await tester.tap(find.descendant(of: details, matching: find.text(label)));
+    await tester.pumpAndSettle();
+  }
+
   late ZolnitSessionController session;
   late ProviderContainer container;
   late List<http.Request> requests;
@@ -826,6 +833,7 @@ void main() {
       await capture(tester, 'plans-desktop-light');
       await tester.tap(find.text('Account').first);
       await tester.pumpAndSettle();
+      await expandAccountDetails(tester, 'Account info');
       expect(find.text('client@example.com'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.text('Existing Plan'),
@@ -878,6 +886,9 @@ void main() {
       await mount(tester, phone: true, locale: const Locale('zh', 'CN'));
       await tester.tap(find.text('套餐').first);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('zolnit-plan-option-1')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('选择套餐').first);
       await tester.tap(find.text('选择套餐').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('创建订单').last);
@@ -1125,25 +1136,29 @@ void main() {
         );
         await capture(tester, 'android-2-home-dark');
 
-        for (final (label, surface, captureName) in [
-          ('全部线路', 'zolnit-nodes-controls', 'android-2-routes-dark'),
-          ('套餐', 'zolnit-current-plan-glass', 'android-2-plans-dark'),
-          ('账号', 'zolnit-account-tabs', 'android-2-account-dark'),
+        expect(
+          find.descendant(of: dock, matching: find.byType(LiquidGlass)),
+          findsWidgets,
+        );
+        for (final (label, surface, captureName, refract) in [
+          ('全部线路', 'zolnit-nodes-controls', 'android-2-routes-dark', false),
+          ('套餐', 'zolnit-current-plan-glass', 'android-2-plans-dark', false),
+          ('账号', 'zolnit-account-profile', 'android-2-account-dark', true),
         ]) {
           await tester.tap(
             find.descendant(of: dock, matching: find.text(label)),
           );
           await tester.pumpAndSettle();
-          expect(
-            find.descendant(
-              of: find.byKey(ValueKey(surface)),
-              matching: find.byType(LiquidGlass),
-            ),
-            findsWidgets,
-          );
+          final panel = find.byKey(ValueKey(surface));
+          expect(LiquidGlassScope.of(tester.element(panel)), isTrue);
+          expect(tester.widget<ZolnitGlassSurface>(panel).refract, refract);
           await capture(tester, captureName);
           expect(tester.takeException(), isNull);
         }
+        await mountPopulated(tester, phone: true, glass: true);
+        await tester.tap(find.descendant(of: dock, matching: find.text('连接')));
+        await tester.pumpAndSettle();
+        await capture(tester, 'android-2-home-light');
       },
     );
 
@@ -1270,6 +1285,7 @@ void main() {
       await mountPopulated(tester);
       await tester.tap(find.text('\u8d26\u53f7').first);
       await tester.pumpAndSettle();
+      await expandAccountDetails(tester, '账号信息');
       expect(find.text('client@example.com'), findsOneWidget);
       expect(find.text('\u5168\u7403\u7545\u8054'), findsWidgets);
       expect(find.textContaining('UUID_DO_NOT_RENDER'), findsNothing);

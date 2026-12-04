@@ -64,40 +64,32 @@ class _ZolnitAccountPageState extends State<ZolnitAccountPage> {
       (ZolnitAccountTab.orders, text.zolnitTabOrders),
       (ZolnitAccountTab.invite, text.zolnitTabInvite),
     ];
-    final glass = LiquidGlassScope.of(context);
     final segments = ZolnitSegmented<ZolnitAccountTab>(
       options: tabs,
       value: widget.tab,
       onChanged: widget.onTabChanged,
-      underlined: !glass && skin != ZolnitSkin.macos && skin != ZolnitSkin.ios,
+      underlined: true,
     );
     return Column(
       children: [
-        Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: skin.gutter,
-            vertical: skin.desktop ? 8 : 12,
+        if (widget.tab != ZolnitAccountTab.info)
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: skin.gutter,
+              vertical: skin.desktop ? 8 : 12,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: segments,
+            ),
           ),
-          child: Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: glass
-                ? ZolnitGlassSurface(
-                    key: const ValueKey('zolnit-account-tabs'),
-                    corner: AppCorner.lg,
-                    floating: false,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: segments,
-                    ),
-                  )
-                : segments,
-          ),
-        ),
         Expanded(
           child: switch (widget.tab) {
             ZolnitAccountTab.info => _AccountInfoTab(
               session: widget.session,
               showPlans: widget.showPlans,
+              showOrders: () => widget.onTabChanged(ZolnitAccountTab.orders),
+              showInvite: () => widget.onTabChanged(ZolnitAccountTab.invite),
               showPreferences: widget.showPreferences,
               openHelp: widget.openHelp,
               logout: widget.logout,
@@ -125,6 +117,8 @@ class _AccountInfoTab extends StatefulWidget {
   const _AccountInfoTab({
     required this.session,
     required this.showPlans,
+    required this.showOrders,
+    required this.showInvite,
     required this.showPreferences,
     required this.openHelp,
     required this.logout,
@@ -136,6 +130,8 @@ class _AccountInfoTab extends StatefulWidget {
 
   final ZolnitSessionController session;
   final VoidCallback showPlans;
+  final VoidCallback showOrders;
+  final VoidCallback showInvite;
   final VoidCallback showPreferences;
   final VoidCallback openHelp;
   final VoidCallback logout;
@@ -364,7 +360,11 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
     final entitlement = overview?['entitlement'];
     final source = entitlement is Json ? entitlement['source'] : null;
     final expires = usage?.expiresAt;
+    final days = usage?.daysLeftAt(DateTime.now());
     final contracts = ZolnitRenewal.fromOverview(overview);
+    final showRenewals = contracts.isNotEmpty || session.billingFailure != null;
+    final remaining = usage?.remainingBytes;
+    final usedFraction = usage?.fraction;
     final profileContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -372,7 +372,7 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
           children: [
             DecoratedBox(
               decoration: ShapeDecoration(
-                color: colors.blue,
+                color: colors.soft,
                 shape: AppShape.all(skin.badgeCorner),
               ),
               child: SizedBox.square(
@@ -380,23 +380,74 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
                 child: Center(
                   child: Text(
                     name.characters.first,
-                    style: zolnitText(context, 20, weight: FontWeight.w600),
+                    style: zolnitText(
+                      context,
+                      20,
+                      weight: FontWeight.w600,
+                      color: colors.accent,
+                    ),
                   ),
                 ),
               ),
             ),
             const SizedBox(width: 16),
             Expanded(
-              child: Text(
-                name,
-                style: zolnitText(context, 20, weight: FontWeight.w600),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    name,
+                    style: zolnitText(context, 20, weight: FontWeight.w600),
+                  ),
+                  if (usage?.planName case final plan?)
+                    Text(
+                      plan,
+                      style: zolnitText(context, 12, color: colors.muted),
+                    ),
+                ],
               ),
             ),
-            if (usage?.planName case final plan?)
-              Flexible(child: ZolnitPill(label: plan)),
           ],
         ),
-        const SizedBox(height: 20),
+        if (remaining != null &&
+            usedFraction != null &&
+            (usage?.totalBytes ?? 0) > 0) ...[
+          const SizedBox(height: 13),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(text: '${formatBytes(remaining)}'),
+                TextSpan(
+                  text: '  ${text.zolnitTrafficLeftShort}',
+                  style: zolnitText(context, 11, color: colors.muted),
+                ),
+              ],
+            ),
+            style: zolnitText(context, 22, weight: FontWeight.w700),
+          ),
+          const SizedBox(height: 7),
+          ZolnitUsageBar(
+            fraction: 1 - usedFraction,
+            height: 3,
+            foreground: colors.accentStrong,
+            background: colors.line(.18),
+          ),
+          Divider(height: 19, color: colors.line(.14)),
+        ] else
+          const SizedBox(height: 20),
+        if (days != null)
+          Text(
+            text.zolnitDaysLeftLabel(days),
+            style: zolnitText(context, 11, color: colors.muted),
+          ),
+      ],
+    );
+    final accountDetails = ExpansionTile(
+      key: const ValueKey('zolnit-account-details'),
+      title: Text(text.zolnitTabAccount),
+      trailing: const GlyphIcon(AppGlyphs.chevronDown, size: 16),
+      childrenPadding: const EdgeInsets.symmetric(horizontal: 16),
+      children: [
         _AccountRow(
           label: text.zolnitEmail,
           value: account?.email ?? usage?.email ?? '—',
@@ -420,17 +471,12 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
           label: text.zolnitBalance,
           value: zolnitMoney(session.account?['balance']),
         ),
-        if (source == 'gift' || source == 'paid') ...[
-          const SizedBox(height: 12),
+        if (source == 'gift' || source == 'paid')
           Text(
             source == 'gift' ? text.zolnitGift : text.zolnitPaid,
             style: zolnitText(context, 12, color: colors.muted),
           ),
-        ],
-        if (_passwordChanged) ...[
-          const SizedBox(height: 12),
-          Text(text.zolnitPasswordUpdated),
-        ],
+        if (_passwordChanged) Text(text.zolnitPasswordUpdated),
       ],
     );
     final profile = ZolnitGlassSurface(
@@ -509,50 +555,38 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
       ),
     );
     final entries = [
+      (AppGlyphs.logs, text.zolnitTabOrders, widget.showOrders),
+      (AppGlyphs.gift, text.zolnitTabInvite, widget.showInvite),
+      (AppGlyphs.help, text.zolnitHelpSupport, widget.openHelp),
+      (AppGlyphs.settings, text.zolnitPreferences, widget.showPreferences),
       if (_giftCardsAvailable)
-        (
-          AppGlyphs.layers,
-          text.zolnitGiftCard,
-          text.zolnitGiftPrompt,
-          widget.showRewards,
-        ),
-      (
-        AppGlyphs.layers,
-        text.zolnitPlans,
-        usage?.planName ?? text.zolnitNoPlan,
-        widget.showPlans,
-      ),
-      (
-        AppGlyphs.help,
-        text.zolnitHelpSupport,
-        text.zolnitAccountHelpHint,
-        widget.openHelp,
-      ),
-      (
-        AppGlyphs.settings,
-        text.zolnitPreferences,
-        text.zolnitAccountPreferencesHint,
-        widget.showPreferences,
-      ),
+        (AppGlyphs.layers, text.zolnitGiftCard, widget.showRewards),
+      (AppGlyphs.layers, text.zolnitPlans, widget.showPlans),
     ];
-    final actions = ZolnitCard(
-      padding: EdgeInsets.zero,
+    final actions = ZolnitGlassSurface(
+      corner: skin.panelCorner,
+      floating: false,
+      refract: false,
       child: Column(
         children: [
-          for (final (glyph, title, hint, action) in entries)
+          for (final (index, (glyph, title, action)) in entries.indexed) ...[
+            if (index > 0)
+              Divider(
+                height: 1,
+                indent: 16,
+                endIndent: 16,
+                color: colors.line(.12),
+              ),
             ListTile(
               leading: GlyphIcon(glyph, size: 22, color: colors.muted),
               title: Text(
                 title,
                 style: zolnitText(context, 13, weight: FontWeight.w600),
               ),
-              subtitle: Text(
-                hint,
-                style: zolnitText(context, 11, color: colors.muted),
-              ),
               trailing: const GlyphIcon(AppGlyphs.chevronForward, size: 16),
               onTap: action,
             ),
+          ],
           if (widget.openSurvey case final open?)
             ListTile(
               leading: GlyphIcon(AppGlyphs.help, size: 22, color: colors.muted),
@@ -681,7 +715,13 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
                   flex: wide ? 3 : 0,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [profile, const SizedBox(height: 12), renewals],
+                    children: [
+                      profile,
+                      if (wide && showRenewals) ...[
+                        const SizedBox(height: 12),
+                        renewals,
+                      ],
+                    ],
                   ),
                 ),
                 SizedBox(width: wide ? 16 : 0, height: wide ? 0 : 12),
@@ -691,7 +731,12 @@ class _AccountInfoTabState extends State<_AccountInfoTab>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       actions,
+                      if (!wide && showRenewals) ...[
+                        const SizedBox(height: 12),
+                        renewals,
+                      ],
                       const SizedBox(height: 12),
+                      accountDetails,
                       ExpansionTile(
                         trailing: const GlyphIcon(
                           AppGlyphs.chevronDown,

@@ -218,6 +218,11 @@ void main() {
     return group;
   }
 
+  Finder routeListText(String label) => find.descendant(
+    of: find.byKey(const ValueKey('zolnit-route-list')),
+    matching: find.text(label),
+  );
+
   for (final skin in [ZolnitSkin.macos, ZolnitSkin.ios]) {
     testWidgets(
       'merged physical server on ${skin.name} chooses a real protocol internally',
@@ -242,7 +247,7 @@ void main() {
             g.name == group ? g.copyWith(now: 'zn.node.vless.7') : g,
         ];
         await tester.pump();
-        expect(find.text('286 ms'), findsOneWidget);
+        expect(routeListText('286 ms'), findsOneWidget);
         expect(
           tester
               .widgetList<Semantics>(find.byType(Semantics))
@@ -253,7 +258,7 @@ void main() {
               ),
           hasLength(1),
         );
-        await tester.tap(find.text('HK · Lite A'));
+        await tester.tap(routeListText('HK · Lite A'));
         expect(action.selections, hasLength(1));
         expect(tester.takeException(), isNull);
         await harness.capture(tester, 'nodes-grouped-${skin.name}');
@@ -271,8 +276,8 @@ void main() {
             harness.container.read(proxiesActionProvider.notifier)
                 as _RecordingProxies;
         expect(
-          tester.getTopLeft(find.text('45 ms')).dy,
-          lessThan(tester.getTopLeft(find.text('286 ms')).dy),
+          tester.getTopLeft(routeListText('45 ms')).dy,
+          lessThan(tester.getTopLeft(routeListText('286 ms')).dy),
         );
         await tester.tap(
           find.text(mode == Mode.global ? 'US · 原名' : 'HK').last,

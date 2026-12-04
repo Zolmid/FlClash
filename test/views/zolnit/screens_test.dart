@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:fl_clash/common/posthog_sdk.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_posthog.dart';
+import 'package:fl_clash/ui/navigation_dock.dart';
 import 'package:fl_clash/views/zolnit/brand.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
 import 'package:flutter/services.dart' show FontLoader, rootBundle;
@@ -118,6 +119,34 @@ void main() {
         size: const Size(320, 640),
       );
       expect(tester.takeException(), isNull);
+    }
+  });
+
+  testWidgets('landscape phone puts the route beside the connection action', (
+    tester,
+  ) async {
+    for (final skin in [ZolnitSkin.ios, ZolnitSkin.android]) {
+      await harness.mount(
+        tester,
+        skin,
+        glass: true,
+        size: const Size(844, 390),
+      );
+      final action = find.byKey(const ValueKey('zolnit-connect-action'));
+      final invite = find.byKey(const ValueKey('home-invitation-card'));
+      final dock = find.byType(NavigationDock);
+      expect(action.hitTestable(), findsOneWidget);
+      expect(invite.hitTestable(), findsOneWidget);
+      expect(
+        tester.getRect(action).right,
+        lessThan(tester.getRect(invite).left),
+      );
+      expect(
+        tester.getRect(invite).bottom,
+        lessThan(tester.getRect(dock).top + 16),
+      );
+      expect(tester.takeException(), isNull);
+      await harness.capture(tester, 'connect-${skin.name}-landscape');
     }
   });
 

@@ -1567,6 +1567,7 @@
   "zolnitTrafficLeftShort": "剩余",
   "zolnitConnectionIssue": "连接异常",
   "zolnitOnlinePayment": "在线支付",
+  "zolnitSinglePurchase": "单次购买",
   "zolnitManualPayment": "本次付款，不自动续费。",
   "zolnitPlanDetails": "套餐详情",
   "zolnitRenewalOff": "自动续费已关闭",

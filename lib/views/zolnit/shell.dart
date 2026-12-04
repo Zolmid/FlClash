@@ -378,6 +378,7 @@ class ZolnitTopBar extends StatelessWidget {
     this.onBack,
     this.unread = 0,
     this.showHelpOnPhone = false,
+    this.short = false,
   });
 
   final bool compact;
@@ -385,6 +386,7 @@ class ZolnitTopBar extends StatelessWidget {
   final String title;
   final bool showBrand;
   final bool showHelpOnPhone;
+  final bool short;
   final String initial;
   final VoidCallback onNotices;
   final VoidCallback onHelp;
@@ -406,7 +408,10 @@ class ZolnitTopBar extends StatelessWidget {
       ZolnitSkin.android => 72.0,
     };
     final titleHeight = MediaQuery.textScalerOf(context).scale(phone ? 20 : 14);
-    final height = (titleHeight + 32).clamp(baseHeight, double.infinity);
+    final height = (titleHeight + (short ? 20 : 32)).clamp(
+      short ? 52.0 : baseHeight,
+      double.infinity,
+    );
     final background = switch (skin) {
       ZolnitSkin.macos => colors.solid.withValues(alpha: 0.65),
       ZolnitSkin.windows => colors.paper.withValues(alpha: 0.88),

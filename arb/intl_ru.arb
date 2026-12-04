@@ -1567,6 +1567,7 @@
   "zolnitTrafficLeftShort": "осталось",
   "zolnitConnectionIssue": "Проблема с подключением",
   "zolnitOnlinePayment": "Онлайн-оплата",
+  "zolnitSinglePurchase": "Разовая покупка",
   "zolnitManualPayment": "Разовый платёж без автопродления.",
   "zolnitPlanDetails": "Подробнее о тарифе",
   "zolnitRenewalOff": "Автопродление отключено",

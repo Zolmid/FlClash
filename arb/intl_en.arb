@@ -1567,6 +1567,7 @@
   "zolnitTrafficLeftShort": "remaining",
   "zolnitConnectionIssue": "Connection problem",
   "zolnitOnlinePayment": "Online payment",
+  "zolnitSinglePurchase": "One-time purchase",
   "zolnitManualPayment": "One payment. No automatic renewal.",
   "zolnitPlanDetails": "Plan details",
   "zolnitRenewalOff": "Automatic renewal off",

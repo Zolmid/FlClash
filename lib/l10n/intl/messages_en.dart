@@ -1309,9 +1309,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "inputRuleContent": MessageLookupByLibrary.simpleMessage(
       "Enter the rule content",
     ),
-    "installedAppsPermissionDeniedMessage": MessageLookupByLibrary.simpleMessage(
-      "The app list permission was denied, so installed apps cannot be listed. Please grant it manually in system settings.",
-    ),
+    "installedAppsPermissionDeniedMessage":
+        MessageLookupByLibrary.simpleMessage(
+          "The app list permission was denied, so installed apps cannot be listed. Please grant it manually in system settings.",
+        ),
     "installedAppsPermissionDesc": MessageLookupByLibrary.simpleMessage(
       "This system hides the installed app list until the permission is granted. Authorize it to configure the per-app proxy.",
     ),
@@ -3329,6 +3330,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Sign in with a passkey",
     ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("Sign out"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage(
+      "One-time purchase",
+    ),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
       "Launch ZolNit at startup",
     ),

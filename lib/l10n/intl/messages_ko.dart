@@ -2756,6 +2756,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage("패스키로 로그인"),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("로그아웃"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage("일회성 구매"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage("시작 시 ZolNit 실행"),
     "zolnitStartOnBootHint": MessageLookupByLibrary.simpleMessage(
       "기기를 켜면 ZolNit이 미리 준비됩니다.",

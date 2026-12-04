@@ -1567,6 +1567,7 @@
   "zolnitTrafficLeftShort": "残り",
   "zolnitConnectionIssue": "接続に問題があります",
   "zolnitOnlinePayment": "オンライン決済",
+  "zolnitSinglePurchase": "都度購入",
   "zolnitManualPayment": "今回限りの支払い。自動更新なし。",
   "zolnitPlanDetails": "プランの詳細",
   "zolnitRenewalOff": "自動更新はオフ",

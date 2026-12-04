@@ -99,6 +99,13 @@ void main() {
     }
   }
 
+  Future<void> showAccountDetails(WidgetTester tester) async {
+    final details = find.byKey(const ValueKey('zolnit-account-details'));
+    await tester.ensureVisible(details);
+    await tester.tap(find.descendant(of: details, matching: find.text('账号信息')));
+    await tester.pumpAndSettle();
+  }
+
   Future<void> password(WidgetTester tester, String old, String fresh) async {
     for (final (key, value) in [
       ('zolnit-old-password', old),
@@ -122,6 +129,8 @@ void main() {
       expect(find.text('我的账户'), findsNothing);
       expect(find.text('账号信息'), findsOneWidget);
       expect(find.text('订单记录'), findsOneWidget);
+      expect(find.text('lin@example.com'), findsNothing);
+      await showAccountDetails(tester);
       expect(find.text('邀请有礼'), findsOneWidget);
       expect(find.text('lin@example.com'), findsOneWidget);
       expect(find.text('¥0.00'), findsOneWidget);
@@ -182,6 +191,7 @@ void main() {
           ? http.Response('{"message":"Server Error"}', 503)
           : zolnitPanelFixture(request);
       await openAccount(tester, ZolnitSkin.macos);
+      await showAccountDetails(tester);
       expect(find.text('lin@example.com'), findsOneWidget);
       expect(find.text('暂时无法获取登录会话，请重试。'), findsOneWidget);
       fail = false;
@@ -228,6 +238,7 @@ void main() {
         ? zolnitJson(true)
         : zolnitPanelFixture(request);
     await openAccount(tester, ZolnitSkin.macos);
+    await showAccountDetails(tester);
     await tester.tap(find.text('修改密码'));
     await tester.pumpAndSettle();
     final semantics = tester.ensureSemantics();
@@ -332,6 +343,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(harness.session.authenticated, isTrue);
+    await showAccountDetails(tester);
     expect(find.text('lin@example.com'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

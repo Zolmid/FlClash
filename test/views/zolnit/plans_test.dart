@@ -156,6 +156,24 @@ void main() {
     },
   );
 
+  testWidgets('renewal switch restores the selected purchase cycle', (
+    tester,
+  ) async {
+    await openPlans(tester, ZolnitSkin.macos, selectedPlan: 1);
+    await tester.tap(find.text('年付'));
+    await tester.pumpAndSettle();
+    expect(find.text('268.8'), findsOneWidget);
+    await tester.tap(find.text('自动续费'));
+    await tester.pumpAndSettle();
+    expect(find.text('年付'), findsNothing);
+    expect(find.text('28'), findsOneWidget);
+    expect(find.text('续费当前套餐'), findsNothing);
+    await tester.tap(find.text('单次购买'));
+    await tester.pumpAndSettle();
+    expect(find.text('268.8'), findsOneWidget);
+    expect(saved(), 0);
+  });
+
   testWidgets('site plan markup preserves total quotas and purchase notes', (
     tester,
   ) async {
@@ -185,7 +203,7 @@ void main() {
         : zolnitPanelFixture(request);
     await harness.relogin();
     for (final skin in [ZolnitSkin.macos, ZolnitSkin.ios]) {
-      await openPlans(tester, skin);
+      await openPlans(tester, skin, selectedPlan: 7);
       await tester.ensureVisible(find.text('套餐详情'));
       await tester.tap(find.text('套餐详情'));
       await tester.pumpAndSettle();
@@ -343,7 +361,7 @@ void main() {
               ])
             : zolnitPanelFixture(request);
         await harness.relogin();
-        await openPlans(tester, skin);
+        await openPlans(tester, skin, selectedPlan: 10);
         expect(find.text('CycleOnly'), findsWidgets);
         expect(find.text('OnceOnly'), findsNothing);
         expect(find.text('QuarterOnly'), findsNothing);

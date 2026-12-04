@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,6 +31,7 @@ class ZolnitGlassSurface extends StatelessWidget {
     this.fill,
     this.floating = true,
     this.tintOpacity,
+    this.refract = true,
     this.child,
   });
 
@@ -39,6 +39,7 @@ class ZolnitGlassSurface extends StatelessWidget {
   final Color? fill;
   final bool floating;
   final double? tintOpacity;
+  final bool refract;
   final Widget? child;
 
   @override
@@ -54,15 +55,42 @@ class ZolnitGlassSurface extends StatelessWidget {
     );
     if (!glass) return content;
 
+    final tint =
+        (fill ?? (colors.isDark ? const Color(0xff101213) : Colors.white))
+            .withValues(alpha: tintOpacity ?? (floating ? .24 : .13));
+    if (!refract) {
+      return DecoratedBox(
+        decoration: ShapeDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color.alphaBlend(
+                Colors.white.withValues(alpha: colors.isDark ? .055 : .18),
+                tint,
+              ),
+              tint,
+            ],
+            stops: const [0, .55],
+          ),
+          shape: shape.copyWith(
+            side: BorderSide(
+              color: Colors.white.withValues(alpha: colors.isDark ? .14 : .56),
+            ),
+          ),
+        ),
+        child: content,
+      );
+    }
+
     final style = LiquidGlassStyle(
-      tint: color.withValues(alpha: tintOpacity ?? (floating ? 0.68 : 0.62)),
-      blur: floating ? 9 : 12,
-      refraction: floating ? 28 : 12,
-      bevel: floating ? 13 : 8,
-      saturation: 1.32,
-      contrast: colors.isDark ? -.25 : .20,
-      rim: colors.isDark ? .25 : .33,
-      hairline: colors.isDark ? .10 : .23,
+      tint: tint,
+      blur: floating ? 5 : 4,
+      refraction: floating ? 22 : 12,
+      bevel: floating ? 11 : 8,
+      saturation: .74,
+      rim: colors.isDark ? .28 : .52,
+      hairline: colors.isDark ? .12 : .36,
     );
     final pill = corner == AppCorner.full;
     return LiquidGlass(
@@ -203,34 +231,38 @@ class _BackdropPainter extends CustomPainter {
     final bounds = Offset.zero & size;
     final paint = Paint();
     final scale = muted ? .9 : 1.0;
-    for (final (color, center, radius, opacity, period) in [
+    for (final (color, center, radius, opacity, period, offset) in [
       (
         const Color(0xff84a791),
         const Offset(-.84, -.79),
         .92,
-        dark ? .28 : .51,
+        dark ? .29 : .60,
         42.0,
+        13.0,
       ),
       (
         const Color(0xff8499b5),
         const Offset(.83, -.20),
         1.08,
-        dark ? .29 : .50,
+        dark ? .32 : .60,
         52.0,
+        24.0,
       ),
       (
         const Color(0xffc1937b),
-        const Offset(-.12, .92),
+        const Offset(.22, .86),
         .91,
-        dark ? .16 : .30,
+        dark ? .20 : .34,
         46.0,
+        31.0,
       ),
     ]) {
-      final angle = phase.value * 2 * math.pi / period;
+      final progress = ((phase.value + offset) / period) % 2;
+      final drift = Curves.easeInOutCubic.transform(1 - (1 - progress).abs());
       paint.shader = RadialGradient(
         center: Alignment(
-          center.dx + .22 * math.sin(angle),
-          center.dy + .15 * math.sin(angle * 2),
+          center.dx + (center.dx < 0 ? .36 : -.36) * drift,
+          center.dy + (center.dy < 0 ? .28 : -.28) * drift,
         ),
         radius: radius,
         colors: [

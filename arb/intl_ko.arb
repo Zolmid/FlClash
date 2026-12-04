@@ -1567,6 +1567,7 @@
   "zolnitTrafficLeftShort": "남음",
   "zolnitConnectionIssue": "연결에 문제가 있습니다",
   "zolnitOnlinePayment": "온라인 결제",
+  "zolnitSinglePurchase": "일회성 구매",
   "zolnitManualPayment": "일회 결제이며 자동 갱신되지 않습니다.",
   "zolnitPlanDetails": "요금제 상세",
   "zolnitRenewalOff": "자동 갱신 꺼짐",
