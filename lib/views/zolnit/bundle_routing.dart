@@ -10,6 +10,7 @@ import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_routing.dart';
 import 'package:fl_clash/providers/zolnit_return_route.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/shape.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
@@ -103,7 +104,6 @@ class _ZolnitBundleRoutingPanelState
         automaticAllowed &&
         available &&
         bundle!.isFresh(now) &&
-        eligible &&
         !{
           ZolnitBundleStatus.expired,
           ZolnitBundleStatus.forbidden,
@@ -242,16 +242,13 @@ class _ZolnitBundleRoutingPanelState
                     },
                   ),
                   const SizedBox(height: 8),
-                  Text(
-                    l10n.mode,
-                    style: zolnitText(context, 12, color: colors.muted),
-                  ),
                   _ServiceModeControl(
                     key: ValueKey((serviceScope, service.groupName)),
                     service: service,
                     mode: mode,
                     available: available,
                     autoEnabled: autoEnabled,
+                    hasCandidates: eligible,
                     leaseReady: leaseReady,
                     session: session,
                     manualNodes: manualNodes,
@@ -308,6 +305,7 @@ class _ServiceModeControl extends ConsumerStatefulWidget {
     required this.mode,
     required this.available,
     required this.autoEnabled,
+    required this.hasCandidates,
     required this.leaseReady,
     required this.session,
     required this.manualNodes,
@@ -320,6 +318,7 @@ class _ServiceModeControl extends ConsumerStatefulWidget {
   final String? mode;
   final bool available;
   final bool autoEnabled;
+  final bool hasCandidates;
   final bool leaseReady;
   final ZolnitSessionController session;
 
@@ -333,6 +332,37 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
   String? _pending;
   String? _pendingRoute;
   bool _failed = false;
+
+  Future<void> _chooseMode(String value) async {
+    if (!widget.available || value == (_pending ?? widget.mode)) return;
+    if (value == widget.service.route.groupName) {
+      if (!widget.autoEnabled) return;
+      if (!widget.hasCandidates) {
+        final text = context.appLocalizations;
+        final accepted = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: Text(text.auto),
+            content: Text(
+              '${text.zolnitBundleNoCandidates}\n${text.zolnitRouteUnverified}',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: Text(text.cancel),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: Text(text.confirm),
+              ),
+            ],
+          ),
+        );
+        if (accepted != true || !mounted || !widget.autoEnabled) return;
+      }
+    }
+    await _change(value);
+  }
 
   Future<void> _change(String value, {bool manual = false}) async {
     final revision = ++_revision;
@@ -408,40 +438,55 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
     final colors = ZolnitColors.of(context);
+    final selected = _pending ?? widget.mode;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        DropdownButton<String>(
+        SegmentedButton<String>(
           key: const ValueKey('bundle-routing-mode'),
-          value: _pending ?? widget.mode,
-          isExpanded: true,
-          hint: Text(text.unknown),
-          icon: const GlyphIcon(AppGlyphs.chevronDown, size: 16),
-          underline: const SizedBox.shrink(),
-          items: [
-            DropdownMenuItem(
+          selected: {?selected},
+          emptySelectionAllowed: true,
+          showSelectedIcon: false,
+          expandedInsets: EdgeInsets.zero,
+          style: ButtonStyle(
+            shape: WidgetStatePropertyAll(AppShape.all(AppCorner.full)),
+            side: WidgetStatePropertyAll(BorderSide(color: colors.line(.18))),
+            backgroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.selected)
+                  ? colors.accent
+                  : colors.soft,
+            ),
+            foregroundColor: WidgetStateProperty.resolveWith(
+              (states) => states.contains(WidgetState.disabled)
+                  ? colors.muted
+                  : states.contains(WidgetState.selected)
+                  ? colors.onAccent
+                  : colors.ink,
+            ),
+          ),
+          segments: [
+            ButtonSegment(
               value: widget.service.route.groupName,
               enabled: widget.autoEnabled,
-              child: Text(text.auto),
+              label: Text(text.auto, textAlign: TextAlign.center),
             ),
-            DropdownMenuItem(
+            ButtonSegment(
               value: widget.service.manualGroup,
-              child: Text(text.manual),
+              label: Text(text.manual, textAlign: TextAlign.center),
             ),
-            DropdownMenuItem(value: 'DIRECT', child: Text(text.direct)),
+            ButtonSegment(
+              value: 'DIRECT',
+              label: Text(text.direct, textAlign: TextAlign.center),
+            ),
           ],
-          onChanged: !widget.available
+          onSelectionChanged: !widget.available
               ? null
-              : (value) {
-                  if (value != null &&
-                      value != (_pending ?? widget.mode) &&
-                      (value != widget.service.route.groupName ||
-                          widget.autoEnabled)) {
-                    unawaited(_change(value));
-                  }
+              : (values) {
+                  final value = values.firstOrNull;
+                  if (value != null) unawaited(_chooseMode(value));
                 },
         ),
-        if ((_pending ?? widget.mode) == widget.service.manualGroup) ...[
+        if (selected == widget.service.manualGroup) ...[
           DropdownButton<String>(
             key: const ValueKey('bundle-manual-route'),
             value:
