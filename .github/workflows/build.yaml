@@ -497,6 +497,10 @@ jobs:
           cache: ${{ env.BRANCH_CACHE }}
           cache-dependency-path: core/go.sum
 
+      - name: Test independent HTTPDNS and device enrollment
+        working-directory: tool/httpdns_enrollment
+        run: go test -race ./...
+
       - name: Validate Go core wrapper
         working-directory: core
         env:
