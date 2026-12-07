@@ -158,8 +158,12 @@ Future<void> main(List<String> args) async {
   ));
 }
 ''');
+        final executable = Platform.resolvedExecutable;
+        final dart = p.basenameWithoutExtension(executable) == 'dart'
+            ? executable
+            : 'dart';
         final result = await Process.run(
-          Platform.resolvedExecutable,
+          dart,
           [
             '--packages=${p.absolute('.dart_tool', 'package_config.json')}',
             driver.path,
