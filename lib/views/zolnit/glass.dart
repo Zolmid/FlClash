@@ -86,6 +86,7 @@ class ZolnitGlassSurface extends StatelessWidget {
       );
     }
 
+    final pill = corner == AppCorner.full;
     final style = LiquidGlassStyle(
       tint: tint,
       blur: floating ? 4 : 2,
@@ -93,12 +94,11 @@ class ZolnitGlassSurface extends StatelessWidget {
       bevel: floating ? 11 : 8,
       saturation: .74,
       rim: colors.isDark ? .24 : .57,
-      hairline: colors.isDark ? .12 : .40,
+      hairline: pill && !colors.isDark ? .40 : .12,
     );
-    final pill = corner == AppCorner.full;
     return LiquidGlass(
       style: style,
-      clipper: pill ? null : _GlassShape(shape),
+      corner: corner,
       shadows: floating && pill
           ? [
               BoxShadow(
@@ -124,18 +124,6 @@ class ZolnitGlassSurface extends StatelessWidget {
       ),
     );
   }
-}
-
-class _GlassShape extends CustomClipper<Path> {
-  const _GlassShape(this.shape);
-
-  final ShapeBorder shape;
-
-  @override
-  Path getClip(Size size) => shape.getOuterPath(Offset.zero & size);
-
-  @override
-  bool shouldReclip(_GlassShape oldClipper) => shape != oldClipper.shape;
 }
 
 class ZolnitBackdrop extends StatelessWidget {
