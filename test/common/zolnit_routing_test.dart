@@ -38,10 +38,18 @@ void main() {
         prepared.config,
         'zn.group.187b88cd44e46d10201e1d86',
       );
+      final signedSelector = group(
+        loadPlainYaml(bundle.document) as Map,
+        'zn.group.187b88cd44e46d10201e1d86',
+      );
+      final signedMembers = signedSelector['proxies'] as List;
       final automatic = group(prepared.config, 'zn.default.auto');
-      expect((selector['proxies'] as List).first, 'zn.default.auto');
+      expect(selector['proxies'], ['zn.default.auto', ...signedMembers]);
       expect(automatic['type'], 'url-test');
-      expect((automatic['proxies'] as List).length, 24);
+      expect(
+        automatic['proxies'],
+        signedMembers.where((name) => name != 'DIRECT'),
+      );
       for (final service in prepared.manifest!.services) {
         expect(prepared.engine!.candidates(service.route.id), hasLength(4));
         expect(
