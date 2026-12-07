@@ -1,0 +1,22 @@
+[Unit]
+Description=ZolNit mTLS-only origin API
+After=network-online.target caddy.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+StateDirectory=zolnit-origin
+Environment=XDG_DATA_HOME=/var/lib/zolnit-origin XDG_CONFIG_HOME=/var/lib/zolnit-origin/config
+LoadCredential=public.crt:/etc/zolnit-httpdns/public.crt
+LoadCredential=public.key:/etc/zolnit-httpdns/public.key
+LoadCredential=client-ca.crt:/etc/zolnit-httpdns/client-ca.crt
+ExecStart=/usr/bin/caddy run --config /etc/zolnit-origin/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

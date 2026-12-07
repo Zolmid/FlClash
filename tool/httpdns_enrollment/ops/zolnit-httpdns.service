@@ -1,0 +1,22 @@
+[Unit]
+Description=ZolNit independent HTTPDNS and device enrollment
+After=network-online.target caddy.service
+Wants=network-online.target
+
+[Service]
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+LoadCredential=public.crt:/etc/zolnit-httpdns/public.crt
+LoadCredential=public.key:/etc/zolnit-httpdns/public.key
+LoadCredential=client-ca.crt:/etc/zolnit-httpdns/client-ca.crt
+LoadCredential=client-ca.key:/etc/zolnit-httpdns/client-ca.key
+EnvironmentFile=/etc/zolnit-httpdns/addresses.conf
+ExecStart=/usr/local/libexec/zolnit-httpdns serve --listen :18445 --origin ${ORIGIN_IP} --client-ca %d/client-ca.crt --client-ca-key %d/client-ca.key --tls-cert %d/public.crt --tls-key %d/public.key
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

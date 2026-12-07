@@ -1,0 +1,7 @@
+[Unit]
+Description=Update the ZolNit bootstrap and origin TLS certificate
+After=caddy.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/libexec/zolnit-httpdns-sync
