@@ -107,6 +107,7 @@ Future<void> main(List<String> args) async {
         createBuildEnvironment(
           env,
           distribution: Platform.environment['ZOLNIT_DISTRIBUTION'] ?? '',
+          originHttpDnsIp: Platform.environment['ZOLNIT_ORIGIN_HTTPDNS_IP'],
           nativeUi: Platform.environment['ZOLNIT_NATIVE_UI'] == 'true',
           clientBundle: Platform.environment['ZOLNIT_CLIENT_BUNDLE'] == 'true',
           routingObservation:
@@ -257,17 +258,26 @@ Map<String, String> createBuildEnvironment(
   String env, {
   String? arch,
   String distribution = '',
+  String? originHttpDnsIp,
   bool nativeUi = false,
   bool clientBundle = false,
   bool routingObservation = false,
 }) {
   final packageArch = arch == null ? null : parsePackageArchitecture(arch).name;
+  final ownedDns = nativeUi || clientBundle || distribution == 'direct';
+  if (ownedDns &&
+      originHttpDnsIp != null &&
+      originHttpDnsIp.isNotEmpty &&
+      InternetAddress.tryParse(originHttpDnsIp) == null) {
+    throw ArgumentError('ZOLNIT_ORIGIN_HTTPDNS_IP must be an IP address');
+  }
   return {
     'APP_ENV': env,
     'APP_ARCH': ?packageArch,
     if (distribution.isNotEmpty) 'ZOLNIT_DISTRIBUTION': distribution,
-    if (nativeUi || clientBundle || distribution == 'direct')
-      'ZOLNIT_OWNED_DNS': zolnitReleaseOwnedDns,
+    if (ownedDns) 'ZOLNIT_OWNED_DNS': zolnitReleaseOwnedDns,
+    if (ownedDns && originHttpDnsIp != null && originHttpDnsIp.isNotEmpty)
+      'ZOLNIT_ORIGIN_HTTPDNS_IP': originHttpDnsIp,
     if (nativeUi) 'ZOLNIT_NATIVE_UI': 'true',
     if (clientBundle) 'ZOLNIT_CLIENT_BUNDLE': 'true',
     if (routingObservation) 'ZOLNIT_ROUTING_OBSERVATION': 'true',
@@ -433,6 +443,7 @@ Future<int> _package(
         env,
         arch: platform == 'android' ? null : arch,
         distribution: Platform.environment['ZOLNIT_DISTRIBUTION'] ?? '',
+        originHttpDnsIp: Platform.environment['ZOLNIT_ORIGIN_HTTPDNS_IP'],
         nativeUi: Platform.environment['ZOLNIT_NATIVE_UI'] == 'true',
         clientBundle: Platform.environment['ZOLNIT_CLIENT_BUNDLE'] == 'true',
         routingObservation:
