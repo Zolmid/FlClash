@@ -159,6 +159,33 @@ void main() {
     );
   });
 
+  testWidgets('connection button changes color only when the VPN is ready', (
+    tester,
+  ) async {
+    await mount(tester);
+    final action = find.byKey(const ValueKey('zolnit-connect-action'));
+    Color? buttonColor() => tester
+        .widget<Material>(
+          find.ancestor(of: action, matching: find.byType(Material)).first,
+        )
+        .color;
+    final disconnected = buttonColor();
+    container.read(runTimeProvider.notifier).value = 1;
+    phase = ZolnitConnectionPhase.connecting;
+    container.invalidate(zolnitConnectionPhaseProvider);
+    await tester.pumpAndSettle();
+    expect(buttonColor(), disconnected);
+    phase = ZolnitConnectionPhase.connected;
+    container.invalidate(zolnitConnectionPhaseProvider);
+    await tester.pumpAndSettle();
+    expect(buttonColor(), isNot(disconnected));
+    phase = ZolnitConnectionPhase.disconnected;
+    container.read(runTimeProvider.notifier).value = null;
+    container.invalidate(zolnitConnectionPhaseProvider);
+    await tester.pumpAndSettle();
+    expect(buttonColor(), disconnected);
+  });
+
   for (final skin in ZolnitSkin.values) {
     testWidgets(
       'stopped VPN with a rejected bundle shows a separate warning on ${skin.name}',

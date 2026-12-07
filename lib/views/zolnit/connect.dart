@@ -523,13 +523,21 @@ class _ConnectPanel extends ConsumerWidget {
         : failureMessage ?? (nodes.isEmpty ? text.zolnitNoNodes : null);
     final colors = ZolnitColors.of(context);
     final highContrast = MediaQuery.highContrastOf(context);
-    final fill = highContrast
+    final connected = phase == ZolnitConnectionPhase.connected;
+    final connectedFill = colors.isDark
+        ? const Color(0xffa6cdb8)
+        : const Color(0xff32634f);
+    final fill = connected
+        ? connectedFill
+        : highContrast
         ? colors.accent
         : colors.isDark
         ? const Color(0xff9db7c4)
         : const Color(0xff9bb8c6);
     final foreground = blocked
         ? colors.muted
+        : connected
+        ? (colors.isDark ? const Color(0xff163027) : Colors.white)
         : highContrast
         ? colors.onAccent
         : const Color(0xff20343e);
@@ -559,7 +567,7 @@ class _ConnectPanel extends ConsumerWidget {
                     dimension: 5,
                     child: DecoratedBox(
                       decoration: ShapeDecoration(
-                        color: colors.muted,
+                        color: connected ? connectedFill : colors.muted,
                         shape: AppShape.circle,
                       ),
                     ),
