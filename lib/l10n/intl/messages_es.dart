@@ -3075,6 +3075,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage(
       "Desconectando…",
     ),
+    "zolnitDownloadSaved": MessageLookupByLibrary.simpleMessage(
+      "Paquete guardado.",
+    ),
+    "zolnitDownloadSaving": MessageLookupByLibrary.simpleMessage(
+      "Guardando el paquete…",
+    ),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("Correo electrónico"),
     "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage(
       "Código enviado",
@@ -3280,6 +3286,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitManageRenewals": MessageLookupByLibrary.simpleMessage(
       "Gestionar renovación automática",
+    ),
+    "zolnitManualDownload": MessageLookupByLibrary.simpleMessage(
+      "Descargar instaladores",
     ),
     "zolnitManualPayment": MessageLookupByLibrary.simpleMessage(
       "Pago único, sin renovación automática.",
@@ -3602,6 +3611,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
       "El código es inválido, ya se usó o ha caducado. Prueba otro código o vuelve a iniciar sesión.",
     ),
+    "zolnitSecurityVerification": MessageLookupByLibrary.simpleMessage(
+      "Verificación de seguridad",
+    ),
+    "zolnitSecurityVerificationFailed": MessageLookupByLibrary.simpleMessage(
+      "No se pudo completar la verificación. Inténtalo de nuevo.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Seleccionar"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage(
       "Elegir servidor",
@@ -3657,6 +3672,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
       "Compartir comentarios",
+    ),
+    "zolnitSurveyThanks": MessageLookupByLibrary.simpleMessage(
+      "Gracias por tus comentarios.",
     ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage(
       "Sincronizar datos de la cuenta",

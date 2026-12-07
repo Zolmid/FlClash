@@ -1,6 +1,7 @@
 import 'dart:ui' show Brightness, Color;
 
 import 'package:fl_clash/common/provider_reader.dart';
+import 'package:fl_clash/common/app_update.dart';
 import 'package:fl_clash/common/ios_device_update.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:flutter/widgets.dart' show BuildContext, TextSpan, Widget;
@@ -52,7 +53,11 @@ typedef IosUpdateDevicePicker =
       List<IosUpdateDevice> devices,
     );
 
+typedef ReleaseDownloadPicker =
+    Future<void> Function(BuildContext context, {ReleaseManifest? release});
+
 IosUpdateDevicePicker? iosUpdateDevicePicker;
+ReleaseDownloadPicker? releaseDownloadPicker;
 ReleaseNotesPort? releaseNotesPort;
 WindowPort? windowPort;
 TrayPort? trayPort;

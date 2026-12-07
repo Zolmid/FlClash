@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:fl_clash/views/zolnit/auth.dart';
 import 'package:fl_clash/views/zolnit/brand.dart';
@@ -156,6 +157,81 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('phone login anchors the brand above its glass form', (
+    tester,
+  ) async {
+    await harness.session.logout();
+    await harness.mount(tester, ZolnitSkin.android, glass: true);
+    final brand = find.byKey(const ValueKey('zolnit-login-brand'));
+    final title = find.byKey(const ValueKey('zolnit-login-title'));
+    final fields = find.byKey(const ValueKey('zolnit-login-fields'));
+    expect(tester.getTopLeft(brand).dy, lessThan(90));
+    expect(
+      tester.getBottomLeft(brand).dy,
+      lessThan(tester.getTopLeft(title).dy),
+    );
+    expect(
+      tester.getBottomLeft(title).dy,
+      lessThan(tester.getTopLeft(fields).dy),
+    );
+    await harness.capture(tester, 'android-login-glass-light');
+  });
+
+  testWidgets(
+    'the login page resets a password with native email code fields',
+    (tester) async {
+      await mountLogin(tester, ZolnitSkin.ios, host: true);
+      var codes = 0;
+      var resets = 0;
+      harness.panel = (request) {
+        if (request.url.path.endsWith('/guest/comm/config')) {
+          return zolnitJson({'is_captcha': 0, 'is_recaptcha': 0});
+        }
+        if (request.url.path.endsWith('/passport/comm/sendEmailVerify')) {
+          expect(jsonDecode(request.body), {'email': 'lin@example.com'});
+          codes++;
+          return zolnitJson(true);
+        }
+        if (request.url.path.endsWith('/passport/auth/forget')) {
+          expect(jsonDecode(request.body), {
+            'email': 'lin@example.com',
+            'email_code': '123456',
+            'password': 'replacement-password',
+          });
+          resets++;
+          return zolnitJson(true);
+        }
+        return zolnitPanelFixture(request);
+      };
+
+      await tester.tap(find.text('忘记密码？'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('zolnit-account-form-email')),
+        'lin@example.com',
+      );
+      await tester.tap(find.text('发送验证码'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byKey(const ValueKey('zolnit-account-form-code')),
+        '123456',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('zolnit-account-form-password')),
+        'replacement-password',
+      );
+      final confirm = find.widgetWithText(FilledButton, '确定');
+      await tester.ensureVisible(confirm);
+      await tester.tap(confirm);
+      await tester.pumpAndSettle();
+
+      expect(codes, 1);
+      expect(resets, 1);
+      expect(find.byKey(const ValueKey('zolnit-email')), findsOneWidget);
+      expect(harness.session.authenticated, isFalse);
+    },
+  );
 
   testWidgets(
     'a 1024 dp desktop keeps the brand panel whole and says it once',

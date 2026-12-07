@@ -2355,6 +2355,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("연결 해제"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("연결 해제 중…"),
+    "zolnitDownloadSaved": MessageLookupByLibrary.simpleMessage("패키지를 저장했습니다."),
+    "zolnitDownloadSaving": MessageLookupByLibrary.simpleMessage("패키지 저장 중…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("이메일"),
     "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("코드를 보냈습니다"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
@@ -2509,6 +2511,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitLoginWebsite": MessageLookupByLibrary.simpleMessage("가입 또는 비밀번호 찾기"),
     "zolnitManageRenewals": MessageLookupByLibrary.simpleMessage("자동 갱신 관리"),
+    "zolnitManualDownload": MessageLookupByLibrary.simpleMessage("설치 파일 다운로드"),
     "zolnitManualPayment": MessageLookupByLibrary.simpleMessage(
       "일회 결제이며 자동 갱신되지 않습니다.",
     ),
@@ -2742,6 +2745,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
       "코드가 올바르지 않거나 이미 사용되었거나 만료되었습니다. 다른 코드를 사용하거나 다시 로그인하세요.",
     ),
+    "zolnitSecurityVerification": MessageLookupByLibrary.simpleMessage("보안 확인"),
+    "zolnitSecurityVerificationFailed": MessageLookupByLibrary.simpleMessage(
+      "확인을 완료할 수 없습니다. 다시 시도해 주세요.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("선택"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("서버 선택"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("코드 보내기"),
@@ -2776,6 +2783,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("요금제 선택"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("지원 요청"),
     "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("의견 보내기"),
+    "zolnitSurveyThanks": MessageLookupByLibrary.simpleMessage(
+      "의견을 보내 주셔서 감사합니다.",
+    ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("계정 데이터 동기화"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("계정 데이터가 동기화되었습니다"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("계정 데이터 동기화 중…"),

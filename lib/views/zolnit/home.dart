@@ -10,7 +10,6 @@ import 'package:fl_clash/plugins/service.dart' show TunnelState;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
-import 'package:fl_clash/providers/zolnit_registration.dart';
 import 'package:fl_clash/providers/zolnit_web_session.dart';
 import 'package:fl_clash/providers/zolnit_realtime.dart';
 import 'package:fl_clash/providers/zolnit_posthog.dart';
@@ -25,6 +24,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 import 'account.dart';
 import 'auth.dart';
 import 'native_registration.dart';
+import 'survey.dart';
 import 'catalogue.dart';
 import 'connect.dart';
 import 'glass.dart';
@@ -40,11 +40,17 @@ import 'help.dart';
 import 'kit.dart';
 import 'motion.dart';
 import 'update.dart';
+import 'turnstile.dart';
 
 class ZolnitHomePage extends ConsumerStatefulWidget {
-  const ZolnitHomePage({super.key, this.skin});
+  const ZolnitHomePage({
+    super.key,
+    this.skin,
+    this.verifyHuman = showZolnitTurnstile,
+  });
 
   final ZolnitSkin? skin;
+  final ZolnitVerifyHuman verifyHuman;
 
   @override
   ConsumerState<ZolnitHomePage> createState() => _ZolnitHomePageState();
@@ -58,7 +64,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   ZolnitPageDirection _pageDirection = ZolnitPageDirection.forward;
   ZolnitAccountTab _accountTab = ZolnitAccountTab.info;
   bool _showingPreferences = false;
-  bool _openingRegistration = false;
+  bool _openingAccountForm = false;
   bool _showingRewards = false;
   int _preferencesOrigin = 3;
   String? _cashierTradeNo;
@@ -77,7 +83,6 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   bool _foreground = true;
   late final ZolnitSessionController _session;
   late final ZolnitPosthog _posthog;
-  late final ZolnitRegistrationCoordinator _registration;
   ZolnitWebSessionCoordinator? _webSession;
   late final ZolnitInboxCoordinator _inbox;
   ZolnitRealtimeChannel? _realtime;
@@ -107,7 +112,6 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     _session = ref.read(zolnitSessionProvider)..addListener(_sessionChanged);
     _posthog = ref.read(zolnitPosthogProvider)..addListener(_telemetryChanged);
     _posthog.setForeground(_foreground);
-    _registration = ref.read(zolnitRegistrationProvider);
     _inbox = ZolnitInboxCoordinator(
       api: () => _session.api,
       current: _currentRealtime,
@@ -147,7 +151,6 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
       if (_posthog.replayAccess == null) {
         ZolnitReplayCanvas.revokeForTransition();
       }
-      if (_openingSurvey && !_posthog.surveyAvailable) _webSession?.cancel();
       _connectionChanged();
       setState(() {});
     }
@@ -417,7 +420,6 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     _clearPopups();
     _popupContent.dispose();
     _inbox.dispose();
-    _registration.cancel();
     _webSession?.cancel();
     _session.removeListener(_sessionChanged);
     _posthog.removeListener(_telemetryChanged);
@@ -656,8 +658,8 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   Future<void> _register() async {
-    if (_openingRegistration) return;
-    _openingRegistration = true;
+    if (_openingAccountForm) return;
+    _openingAccountForm = true;
     final generation = _session.accountGeneration;
     try {
       ZolnitRegistrationFields? fields;
@@ -676,46 +678,85 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
         return;
       }
       if (fields == null) {
-        await _registration.start();
+        _accountFormUnavailable();
         return;
       }
       final signedIn = await openZolnitPage<bool>(
         _brandContext,
-        ZolnitNativeRegistrationPage(session: _session, fields: fields),
+        ZolnitNativeAccountForm.registration(
+          session: _session,
+          fields: fields,
+          verifyHuman: widget.verifyHuman,
+        ),
       );
       if (signedIn == true && mounted && _session.authenticated) {
         await _signedIn();
       }
     } finally {
-      _openingRegistration = false;
+      _openingAccountForm = false;
     }
   }
 
-  Future<bool> _openWebSupport() {
-    final browser =
-        _webSession ??
-        ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
-    _webSession = browser;
-    return browser.open(Uri.parse('$zolnitWebOrigin$zolnitWebSupport'));
+  Future<void> _recoverPassword() async {
+    if (_openingAccountForm) return;
+    _openingAccountForm = true;
+    final generation = _session.accountGeneration;
+    try {
+      ZolnitAccountVerification? verification;
+      try {
+        final config = await _session.api.registrationSettings().timeout(
+          const Duration(seconds: 5),
+        );
+        verification = ZolnitAccountVerification.fromConfig(config);
+      } catch (_) {}
+      if (!mounted ||
+          _session.authenticated ||
+          generation != _session.accountGeneration) {
+        return;
+      }
+      if (verification == null) {
+        _accountFormUnavailable();
+        return;
+      }
+      final reset = await openZolnitPage<bool>(
+        _brandContext,
+        ZolnitNativeAccountForm.recovery(
+          session: _session,
+          recoveryVerification: verification,
+          verifyHuman: widget.verifyHuman,
+        ),
+      );
+      if (reset == true &&
+          mounted &&
+          generation == _session.accountGeneration) {
+        context.showNotifier(context.appLocalizations.done);
+      }
+    } finally {
+      _openingAccountForm = false;
+    }
   }
+
+  void _accountFormUnavailable() => context.showNotifier(
+    context.appLocalizations.zolnitFailure,
+    level: MessageLevel.error,
+  );
 
   Future<void> _openSurvey() async {
     if (_openingSurvey || !_posthog.surveyAvailable) return;
     _openingSurvey = true;
     try {
-      final browser =
-          _webSession ??
-          ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
-      _webSession = browser;
-      final open = await browser.open(
-        Uri.parse('$zolnitWebOrigin$zolnitWebFeedback'),
-      );
-      if (!open && mounted && _posthog.surveyAvailable) {
-        context.showNotifier(
-          context.appLocalizations.zolnitFailure,
-          level: MessageLevel.error,
-        );
+      final offer = await _posthog.claimSurvey();
+      if (!mounted) return;
+      if (offer == null) {
+        if (_posthog.surveyAvailable) _accountFormUnavailable();
+        unawaited(_posthog.refreshSurveyEligibility());
+        return;
       }
+      await showZolnitDialog<void>(
+        _brandContext,
+        (_) => ZolnitSurveyDialog(analytics: _posthog, offer: offer),
+      );
+      if (mounted) unawaited(_posthog.refreshSurveyEligibility());
     } finally {
       _openingSurvey = false;
     }
@@ -728,9 +769,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
         from,
         ZolnitHelpPage(
           session: ref.read(zolnitSessionProvider),
-          openWebSupport: _session.api.distribution == 'direct'
-              ? _openWebSupport
-              : null,
+          preferConversations: _session.api.distribution == 'direct',
         ),
       ),
     );
@@ -1140,7 +1179,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                     onSignedIn: _signedIn,
                     openWebsite: () => unawaited(_website()),
                     openRegistration: () => unawaited(_register()),
-                    openRecovery: () => unawaited(_website('/forgetpassword')),
+                    openRecovery: () => unawaited(_recoverPassword()),
                   );
                 }
                 final safePage = _homeContentCurrent(context);

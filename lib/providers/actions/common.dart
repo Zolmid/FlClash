@@ -260,9 +260,8 @@ class CommonAction extends _$CommonAction {
     if (useWebsite == true &&
         ref.mounted &&
         session.api.generation == generation) {
-      await ref
-          .read(zolnitWebSessionProvider)
-          .open(Uri.parse(websiteDownloadsPageUrl));
+      if (context.mounted)
+        await releaseDownloadPicker?.call(context, release: release);
     }
   }
 
@@ -532,11 +531,9 @@ class CommonAction extends _$CommonAction {
         if (directIos) {
           await installIosDeviceUpdate(release);
         } else if (plan == null || !updatesInApp) {
-          final target = browserDownloadUri(plan, release: release);
-          if (target.toString() == websiteDownloadsPageUrl) {
-            unawaited(ref.read(zolnitWebSessionProvider).open(target));
-          } else {
-            unawaited(launchUrl(target));
+          final context = globalState.navigatorKey.currentContext;
+          if (context != null && context.mounted) {
+            await releaseDownloadPicker?.call(context, release: release);
           }
         } else {
           await globalState.safeRun(

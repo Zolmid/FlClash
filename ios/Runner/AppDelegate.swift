@@ -6,6 +6,7 @@ import WebKit
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   private var replayVisibility: ReplayVisibilityBridge?
+  private var releaseExport: ReleaseExportBridge?
   private var passkeyBridge: AnyObject?
   private let glassAccessibility = GlassAccessibilityStream()
   override func application(
@@ -19,6 +20,7 @@ import WebKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     ServiceChannel.register(with: engineBridge.applicationRegistrar.messenger())
     WebSessionBridge.register(engineBridge.applicationRegistrar.messenger())
+    releaseExport = ReleaseExportBridge(engineBridge.applicationRegistrar.messenger())
     replayVisibility = ReplayVisibilityBridge(engineBridge.applicationRegistrar.messenger())
     if #available(iOS 16.0, *) {
       passkeyBridge = ZolnitPasskeyBridge(engineBridge.applicationRegistrar.messenger())
@@ -26,6 +28,60 @@ import WebKit
     FlutterEventChannel(
       name: "com.zolmid.zolnit/glass_accessibility", binaryMessenger: engineBridge.applicationRegistrar.messenger()
     ).setStreamHandler(glassAccessibility)
+  }
+}
+
+private final class ReleaseExportBridge: NSObject, UIDocumentPickerDelegate {
+  private let channel: FlutterMethodChannel
+  private var pending: FlutterResult?
+
+  init(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(
+      name: "com.zolmid.zolnit/release_export", binaryMessenger: messenger
+    )
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard call.method == "save" else { result(FlutterMethodNotImplemented); return }
+      guard let self, self.pending == nil, let path = call.arguments as? String else {
+        result(FlutterError(code: "export_unavailable", message: nil, details: nil))
+        return
+      }
+      let file = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+      let directory = file.deletingLastPathComponent()
+      let cache = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+        .first?.resolvingSymlinksInPath()
+      let temporary = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+      let parent = directory.deletingLastPathComponent().path
+      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+      var current = scenes.first { $0.activationState == .foregroundActive }?
+        .windows.first { $0.isKeyWindow }?.rootViewController
+      while let presented = current?.presentedViewController { current = presented }
+      guard directory.lastPathComponent.hasPrefix("zolnit-manual-"),
+        parent == temporary.path || parent == cache?.path,
+        (try? file.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true,
+        let presenter = current, !presenter.isBeingDismissed else {
+        result(FlutterError(code: "export_unavailable", message: nil, details: nil))
+        return
+      }
+      self.pending = result
+      let picker = UIDocumentPickerViewController(forExporting: [file], asCopy: true)
+      picker.delegate = self
+      presenter.present(picker, animated: true)
+    }
+  }
+
+  func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+    finish(!urls.isEmpty)
+  }
+
+  func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+    finish(false)
+  }
+
+  private func finish(_ saved: Bool) {
+    let result = pending
+    pending = nil
+    result?(saved)
   }
 }
 

@@ -2399,6 +2399,10 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("切断"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("切断中…"),
+    "zolnitDownloadSaved": MessageLookupByLibrary.simpleMessage(
+      "パッケージを保存しました。",
+    ),
+    "zolnitDownloadSaving": MessageLookupByLibrary.simpleMessage("パッケージを保存中…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("メールアドレス"),
     "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("コードを送信しました"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
@@ -2549,6 +2553,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitLoginWebsite": MessageLookupByLibrary.simpleMessage("新規登録・パスワード再設定"),
     "zolnitManageRenewals": MessageLookupByLibrary.simpleMessage("自動更新を管理"),
+    "zolnitManualDownload": MessageLookupByLibrary.simpleMessage(
+      "インストーラーをダウンロード",
+    ),
     "zolnitManualPayment": MessageLookupByLibrary.simpleMessage(
       "今回限りの支払い。自動更新なし。",
     ),
@@ -2786,6 +2793,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
       "コードが無効、使用済み、または期限切れです。別のコードを試すか、再度ログインしてください。",
     ),
+    "zolnitSecurityVerification": MessageLookupByLibrary.simpleMessage(
+      "セキュリティ認証",
+    ),
+    "zolnitSecurityVerificationFailed": MessageLookupByLibrary.simpleMessage(
+      "認証できませんでした。もう一度お試しください。",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("選択"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("サーバーを選択"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("コードを送信"),
@@ -2824,6 +2837,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("プランを選ぶ"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("サポート依頼"),
     "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("フィードバックを送る"),
+    "zolnitSurveyThanks": MessageLookupByLibrary.simpleMessage(
+      "ご意見をお寄せいただき、ありがとうございます。",
+    ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("アカウントデータを同期"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("アカウントデータを同期しました"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("アカウントデータを同期中…"),

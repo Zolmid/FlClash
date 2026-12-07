@@ -1649,5 +1649,11 @@
   "zolnitDiagnosticsConsentDescription": "Отправлять результаты и время подключения в PostHog в США.",
   "zolnitSurveyFeedback": "Поделиться отзывом",
   "zolnitUseNativeTicket": "Открыть форму обращения в приложении",
-  "zolnitWebSupportUnavailable": "Не удалось открыть онлайн-поддержку. Попробуйте ещё раз."
+  "zolnitWebSupportUnavailable": "Не удалось открыть онлайн-поддержку. Попробуйте ещё раз.",
+  "zolnitSecurityVerification": "Проверка безопасности",
+  "zolnitSecurityVerificationFailed": "Не удалось пройти проверку. Попробуйте ещё раз.",
+  "zolnitSurveyThanks": "Спасибо за ваш отзыв.",
+  "zolnitDownloadSaving": "Сохранение пакета…",
+  "zolnitDownloadSaved": "Пакет сохранён.",
+  "zolnitManualDownload": "Скачать установщики"
 }

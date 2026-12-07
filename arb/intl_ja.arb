@@ -1649,5 +1649,11 @@
   "zolnitDiagnosticsConsentDescription": "接続結果と所要時間を米国の PostHog に共有します。",
   "zolnitSurveyFeedback": "フィードバックを送る",
   "zolnitUseNativeTicket": "アプリ内の問い合わせフォームを使う",
-  "zolnitWebSupportUnavailable": "オンラインサポートを開けませんでした。もう一度お試しください。"
+  "zolnitWebSupportUnavailable": "オンラインサポートを開けませんでした。もう一度お試しください。",
+  "zolnitSecurityVerification": "セキュリティ認証",
+  "zolnitSecurityVerificationFailed": "認証できませんでした。もう一度お試しください。",
+  "zolnitSurveyThanks": "ご意見をお寄せいただき、ありがとうございます。",
+  "zolnitDownloadSaving": "パッケージを保存中…",
+  "zolnitDownloadSaved": "パッケージを保存しました。",
+  "zolnitManualDownload": "インストーラーをダウンロード"
 }

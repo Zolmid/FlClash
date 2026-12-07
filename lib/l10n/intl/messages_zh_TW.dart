@@ -2159,6 +2159,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("中斷連線"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("正在中斷連線…"),
+    "zolnitDownloadSaved": MessageLookupByLibrary.simpleMessage("安裝套件已儲存。"),
+    "zolnitDownloadSaving": MessageLookupByLibrary.simpleMessage("正在儲存安裝套件…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("電子郵件"),
     "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("驗證碼已傳送"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage("請輸入有效的電子郵件地址。"),
@@ -2281,6 +2283,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitLoginWebsite": MessageLookupByLibrary.simpleMessage("註冊或找回密碼"),
     "zolnitManageRenewals": MessageLookupByLibrary.simpleMessage("管理自動續費"),
+    "zolnitManualDownload": MessageLookupByLibrary.simpleMessage("下載安裝套件"),
     "zolnitManualPayment": MessageLookupByLibrary.simpleMessage("本次付款，不自動續費。"),
     "zolnitMediaService": MessageLookupByLibrary.simpleMessage("海外影音"),
     "zolnitModeChangeFailed": MessageLookupByLibrary.simpleMessage(
@@ -2492,6 +2495,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
       "驗證碼無效、已使用或已過期。請換一個驗證碼，或重新登入。",
     ),
+    "zolnitSecurityVerification": MessageLookupByLibrary.simpleMessage("安全驗證"),
+    "zolnitSecurityVerificationFailed": MessageLookupByLibrary.simpleMessage(
+      "未能完成驗證，請重試。",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("選擇"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("選擇線路"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("傳送驗證碼"),
@@ -2526,6 +2533,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("選擇方案"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("客服諮詢"),
     "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("分享使用意見"),
+    "zolnitSurveyThanks": MessageLookupByLibrary.simpleMessage("感謝你的回饋。"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("同步帳號資料"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("帳號資料已同步"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("正在同步帳號資料…"),

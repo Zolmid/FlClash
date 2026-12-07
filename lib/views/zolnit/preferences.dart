@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../../providers/zolnit_posthog.dart';
 
 import 'package:fl_clash/common/common.dart';
@@ -10,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'kit.dart';
+import 'manual_download.dart';
 import 'skin.dart';
 import 'update.dart';
 
@@ -125,6 +128,12 @@ class ZolnitPreferencesPage extends ConsumerWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
           child: generateSection(
             items: [
+              ListItem(
+                leading: const GlyphIcon(AppGlyphs.arrowDown),
+                title: Text(text.zolnitManualDownload),
+                trailing: const GlyphIcon(AppGlyphs.chevronForward),
+                onTap: () => unawaited(openZolnitDownloads(context)),
+              ),
               ListItem(
                 leading: const GlyphIcon(AppGlyphs.info),
                 title: Text(text.about),

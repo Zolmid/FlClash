@@ -1649,5 +1649,11 @@
   "zolnitDiagnosticsConsentDescription": "Comparte los resultados y tiempos de conexión con PostHog en Estados Unidos.",
   "zolnitSurveyFeedback": "Compartir comentarios",
   "zolnitUseNativeTicket": "Usar el formulario de la aplicación",
-  "zolnitWebSupportUnavailable": "No se pudo abrir el soporte en línea. Inténtalo de nuevo."
+  "zolnitWebSupportUnavailable": "No se pudo abrir el soporte en línea. Inténtalo de nuevo.",
+  "zolnitSecurityVerification": "Verificación de seguridad",
+  "zolnitSecurityVerificationFailed": "No se pudo completar la verificación. Inténtalo de nuevo.",
+  "zolnitSurveyThanks": "Gracias por tus comentarios.",
+  "zolnitDownloadSaving": "Guardando el paquete…",
+  "zolnitDownloadSaved": "Paquete guardado.",
+  "zolnitManualDownload": "Descargar instaladores"
 }

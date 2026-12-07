@@ -8,6 +8,7 @@ import 'package:fl_clash/common/app_installer.dart';
 import 'package:fl_clash/common/app_update.dart';
 import 'package:fl_clash/common/app_update_client.dart';
 import 'package:fl_clash/common/constant.dart' show browserUa;
+import 'package:fl_clash/common/manual_release_download.dart';
 import 'package:fl_clash/common/request.dart';
 import 'package:fl_clash/state.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -86,6 +87,77 @@ AppUpdateClient _client(
 }
 
 void main() {
+  test(
+    'manual release export verifies the bytes first and cleans staging',
+    () async {
+      final cache = await Directory.systemTemp.createTemp('manual-update-test');
+      addTearDown(() => cache.delete(recursive: true));
+      const asset = ReleaseAsset(
+        name: _name,
+        url: _url,
+        size: 3,
+        sha256: _hash,
+      );
+      const wrong = ReleaseAsset(
+        name: _name,
+        url: _url,
+        size: 3,
+        sha256:
+            '0000000000000000000000000000000000000000000000000000000000000000',
+      );
+      final client = _client((request) {
+        expect(request.uri.toString(), _url);
+        expect(request.followRedirects, isFalse);
+        return ResponseBody.fromString(
+          'abc',
+          200,
+          headers: {
+            Headers.contentLengthHeader: ['3'],
+          },
+        );
+      });
+      var exports = 0;
+      Future<bool> save(File file) async {
+        exports++;
+        expect(await file.readAsString(), 'abc');
+        expect(file.path, endsWith(_name));
+        return true;
+      }
+
+      Future<bool> run(ReleaseAsset selected, CancelToken cancel) =>
+          downloadManualRelease(
+            selected,
+            client: client,
+            cancelToken: cancel,
+            tempDirectory: () async => cache,
+            onProgress: (_, _) {},
+            save: save,
+          );
+
+      expect(await run(asset, CancelToken()), isTrue);
+      await expectLater(
+        run(wrong, CancelToken()),
+        throwsA(
+          isA<UpdaterException>().having(
+            (e) => e.reason,
+            'reason',
+            UpdaterFailureReason.checksumMismatch,
+          ),
+        ),
+      );
+      final cancel = CancelToken()..cancel();
+      await expectLater(run(asset, cancel), throwsA(isA<DioException>()));
+      expect(exports, 1);
+      expect(await cache.list().toList(), isEmpty);
+      expect(
+        manualReleaseAssets(
+          const ReleaseManifest(tag: 'v0.9.5', notes: '', assets: [asset]),
+        ),
+        isEmpty,
+      );
+    },
+  );
+
   test(
     'direct iOS discovers a four-platform release without an install plan',
     () async {

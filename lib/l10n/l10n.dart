@@ -14318,6 +14318,66 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Security verification`
+  String get zolnitSecurityVerification {
+    return Intl.message(
+      'Security verification',
+      name: 'zolnitSecurityVerification',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Could not complete verification. Please try again.`
+  String get zolnitSecurityVerificationFailed {
+    return Intl.message(
+      'Could not complete verification. Please try again.',
+      name: 'zolnitSecurityVerificationFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Thank you for your feedback.`
+  String get zolnitSurveyThanks {
+    return Intl.message(
+      'Thank you for your feedback.',
+      name: 'zolnitSurveyThanks',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Saving the package…`
+  String get zolnitDownloadSaving {
+    return Intl.message(
+      'Saving the package…',
+      name: 'zolnitDownloadSaving',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Package saved.`
+  String get zolnitDownloadSaved {
+    return Intl.message(
+      'Package saved.',
+      name: 'zolnitDownloadSaved',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Download installers`
+  String get zolnitManualDownload {
+    return Intl.message(
+      'Download installers',
+      name: 'zolnitManualDownload',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

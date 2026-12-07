@@ -302,8 +302,9 @@ class XboardClient {
         throw const ClientFailure('superseded');
       }
       if (error is ClientFailure) rethrow;
-      if (error is RequestNotSent)
+      if (error is RequestNotSent) {
         throw const ClientFailure('request_not_sent');
+      }
       if (error is TimeoutException) throw const ClientFailure('timeout');
       if (error is FormatException) {
         throw ClientFailure('invalid_response', statusCode: statusCode);
@@ -719,12 +720,13 @@ class XboardClient {
     authenticated: false,
   );
 
-  Future<dynamic> sendEmailCode(String email) => request(
-    '/api/v1/passport/comm/sendEmailVerify',
-    method: 'POST',
-    body: {'email': email},
-    authenticated: false,
-  );
+  Future<dynamic> sendEmailCode(String email, {String? turnstileToken}) =>
+      request(
+        '/api/v1/passport/comm/sendEmailVerify',
+        method: 'POST',
+        body: {'email': email, 'turnstile_token': ?turnstileToken},
+        authenticated: false,
+      );
 
   Future<dynamic> resetPassword(Json fields) => request(
     '/api/v1/passport/auth/forget',

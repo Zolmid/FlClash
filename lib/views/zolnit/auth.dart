@@ -120,12 +120,6 @@ class _ZolnitLoginPageState extends State<ZolnitLoginPage> {
 
   @override
   Widget build(BuildContext context) {
-    final text = context.appLocalizations;
-    final session = widget.session;
-    final skin = ZolnitSkin.of(context);
-    final colors = ZolnitColors.of(context);
-    final busy = _submitting;
-    final verifying = session.secondFactorRequired;
     return LayoutBuilder(
       builder: (context, constraints) {
         final wide = constraints.maxWidth >= 900;
@@ -142,241 +136,48 @@ class _ZolnitLoginPageState extends State<ZolnitLoginPage> {
                   bottom: MediaQuery.viewInsetsOf(context).bottom,
                 ),
                 child: Center(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: skin.desktop ? 28 : 16,
-                      vertical: skin.desktop ? 24 : 16,
-                    ),
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 420),
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          ?widget.banner,
-                          ZolnitAccessPanel(
-                            padding: EdgeInsets.all(skin.desktop ? 30 : 20),
-                            child: AutofillGroup(
-                              key: ValueKey(verifying),
-                              onDisposeAction: AutofillContextAction.cancel,
-                              child: Form(
-                                key: _form,
-                                child: Column(
+                  child: LayoutBuilder(
+                    builder: (context, viewport) {
+                      final gutter = wide ? 32.0 : 24.0;
+                      final inset = wide ? 32.0 : 18.0;
+                      return SingleChildScrollView(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: gutter,
+                          vertical: inset,
+                        ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: 440,
+                            minHeight: wide
+                                ? 0
+                                : (viewport.maxHeight - inset * 2)
+                                      .clamp(0.0, double.infinity)
+                                      .toDouble(),
+                          ),
+                          child: wide
+                              ? _content(context)
+                              : Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
-                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    if (!wide) ...[
-                                      Align(
-                                        alignment:
-                                            AlignmentDirectional.centerStart,
-                                        child: ZolnitBrand(
-                                          width: skin.desktop ? 227 : 180,
-                                        ),
-                                      ),
-                                      const SizedBox(height: 28),
-                                      Text(
-                                        text.zolnitLoginEyebrow.toUpperCase(),
-                                        style: AppTextStyle.caption2
-                                            .of(context, emphasized: true)
-                                            .copyWith(
-                                              color: colors.accent,
-                                              letterSpacing: 1.4,
-                                            ),
-                                      ),
-                                      const SizedBox(height: 14),
-                                    ],
-                                    Text(
-                                      verifying
-                                          ? text.zolnitTwoStepVerification
-                                          : text.zolnitWelcome,
-                                      style:
-                                          (skin.desktop
-                                                  ? AppTextStyle.title1
-                                                  : AppTextStyle.largeTitle)
-                                              .of(context, emphasized: true),
+                                    const Align(
+                                      key: ValueKey('zolnit-login-brand'),
+                                      alignment:
+                                          AlignmentDirectional.centerStart,
+                                      child: ZolnitBrand(width: 132),
                                     ),
-                                    if (!verifying) ...[
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        text.zolnitLoginSubtitle,
-                                        style: AppTextStyle.footnote
-                                            .of(context)
-                                            .copyWith(color: colors.muted),
-                                      ),
-                                    ],
-                                    const SizedBox(height: 28),
-                                    if (verifying)
-                                      SecretTextFormField(
-                                        key: const ValueKey(
-                                          'zolnit-second-factor',
-                                        ),
-                                        controller: _secondFactor,
-                                        enabled: !busy,
-                                        textInputAction: TextInputAction.done,
-                                        autofillHints: const [
-                                          AutofillHints.oneTimeCode,
-                                        ],
-                                        decoration: InputDecoration(
-                                          labelText:
-                                              text.zolnitSecondFactorCode,
-                                        ),
-                                        validator: (value) {
-                                          final length =
-                                              value?.trim().length ?? 0;
-                                          return length > 0 && length <= 32
-                                              ? null
-                                              : text.zolnitSecondFactorCode;
-                                        },
-                                        onFieldSubmitted: (_) => _verify(),
-                                      )
-                                    else ...[
-                                      TextFormField(
-                                        key: const ValueKey('zolnit-email'),
-                                        controller: _email,
-                                        enabled: !busy,
-                                        autocorrect: false,
-                                        keyboardType:
-                                            TextInputType.emailAddress,
-                                        textInputAction: TextInputAction.next,
-                                        autofillHints: const [
-                                          AutofillHints.username,
-                                        ],
-                                        onFieldSubmitted: (_) =>
-                                            _passwordFocus.requestFocus(),
-                                        decoration: InputDecoration(
-                                          labelText: text.zolnitEmail,
-                                        ),
-                                        validator: (value) =>
-                                            value?.trim().contains('@') == true
-                                            ? null
-                                            : text.zolnitEmailInvalid,
-                                      ),
-                                      const SizedBox(height: 16),
-                                      SecretTextFormField(
-                                        key: const ValueKey('zolnit-password'),
-                                        controller: _password,
-                                        focusNode: _passwordFocus,
-                                        enabled: !busy,
-                                        textInputAction: TextInputAction.done,
-                                        autofillHints: const [
-                                          AutofillHints.password,
-                                        ],
-                                        decoration: InputDecoration(
-                                          labelText: text.password,
-                                        ),
-                                        validator: (value) =>
-                                            (value?.length ?? 0) >= 8
-                                            ? null
-                                            : text.zolnitPasswordTooShort,
-                                        onFieldSubmitted: (_) => _login(),
-                                      ),
-                                      Align(
-                                        alignment:
-                                            AlignmentDirectional.centerEnd,
-                                        child: TextButton(
-                                          onPressed:
-                                              widget.openRecovery ??
-                                              widget.openWebsite,
-                                          child: Text(
-                                            text.zolnitForgotPassword,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                    ZolnitFailureMessage(
-                                      code:
-                                          !verifying &&
-                                              session.failure ==
-                                                  'unauthenticated' &&
-                                              session.restoreState !=
-                                                  ZolnitRestoreState.expired
-                                          ? 'invalid_credentials'
-                                          : session.failure,
-                                      serverMessage: session.failureMessage,
-                                    ),
-                                    if (session.restoreState ==
-                                        ZolnitRestoreState.offline)
-                                      Align(
-                                        alignment:
-                                            AlignmentDirectional.centerEnd,
-                                        child: TextButton(
-                                          onPressed: busy ? null : _restore,
-                                          child: Text(text.retry),
-                                        ),
-                                      ),
-                                    const SizedBox(height: 16),
-                                    FilledButton(
-                                      key: const ValueKey('zolnit-sign-in'),
-                                      onPressed: busy
-                                          ? null
-                                          : verifying
-                                          ? _verify
-                                          : _login,
-                                      child: busy
-                                          ? const SizedBox.square(
-                                              dimension: 20,
-                                              child: CommonCircleLoading(
-                                                size: 20,
-                                              ),
-                                            )
-                                          : Text(
-                                              verifying
-                                                  ? text.confirm
-                                                  : text.zolnitSignIn,
-                                            ),
+                                    Padding(
+                                      padding: const EdgeInsets.only(top: 24),
+                                      child: _content(context),
                                     ),
                                     const SizedBox(height: 16),
-                                    if (!verifying && _passkeyAvailable)
-                                      OutlinedButton(
-                                        key: const ValueKey('zolnit-passkey'),
-                                        onPressed: busy ? null : _passkey,
-                                        child: Text(
-                                          text.zolnitSignInWithPasskey,
-                                        ),
-                                      ),
-                                    if (verifying)
-                                      TextButton(
-                                        onPressed: busy
-                                            ? null
-                                            : () {
-                                                _secondFactor.clear();
-                                                setState(
-                                                  session
-                                                      .cancelLoginSecondFactor,
-                                                );
-                                              },
-                                        child: Text(text.cancel),
-                                      )
-                                    else ...[
-                                      Center(
-                                        child: TextButton(
-                                          onPressed:
-                                              widget.openRegistration ??
-                                              widget.openWebsite,
-                                          child: Text(text.zolnitRegister),
-                                        ),
-                                      ),
-                                      Text(
-                                        text.zolnitRegistrationWebsiteHint,
-                                        textAlign: TextAlign.center,
-                                        style: AppTextStyle.caption1
-                                            .of(context)
-                                            .copyWith(color: colors.muted),
-                                      ),
-                                      TextButton(
-                                        onPressed: widget.openWebsite,
-                                        child: Text(text.zolnitWebsite),
-                                      ),
-                                    ],
                                   ],
                                 ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ),
@@ -384,6 +185,186 @@ class _ZolnitLoginPageState extends State<ZolnitLoginPage> {
           ],
         );
       },
+    );
+  }
+
+  Widget _content(BuildContext context) {
+    final text = context.appLocalizations;
+    final session = widget.session;
+    final colors = ZolnitColors.of(context);
+    final verifying = session.secondFactorRequired;
+    final busy = _submitting;
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ?widget.banner,
+        Text(
+          verifying ? text.zolnitTwoStepVerification : text.zolnitWelcome,
+          key: const ValueKey('zolnit-login-title'),
+          style: AppTextStyle.largeTitle.of(context, emphasized: true),
+        ),
+        if (!verifying) ...[
+          const SizedBox(height: 8),
+          Text(
+            text.zolnitLoginSubtitle,
+            style: AppTextStyle.footnote
+                .of(context)
+                .copyWith(color: colors.muted),
+          ),
+        ],
+        const SizedBox(height: 24),
+        ZolnitGlassSurface(
+          key: const ValueKey('zolnit-login-fields'),
+          corner: AppCorner.xl,
+          floating: false,
+          tintOpacity: .30,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: AutofillGroup(
+              key: ValueKey(verifying),
+              onDisposeAction: AutofillContextAction.cancel,
+              child: Form(
+                key: _form,
+                child: verifying ? _verificationField() : _credentials(),
+              ),
+            ),
+          ),
+        ),
+        if (!verifying)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: busy
+                  ? null
+                  : widget.openRecovery ?? widget.openWebsite,
+              child: Text(text.zolnitForgotPassword),
+            ),
+          ),
+        ZolnitFailureMessage(
+          code:
+              !verifying &&
+                  session.failure == 'unauthenticated' &&
+                  session.restoreState != ZolnitRestoreState.expired
+              ? 'invalid_credentials'
+              : session.failure,
+          serverMessage: session.failureMessage,
+        ),
+        if (session.restoreState == ZolnitRestoreState.offline)
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: TextButton(
+              onPressed: busy ? null : _restore,
+              child: Text(text.retry),
+            ),
+          ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 52,
+          child: FilledButton(
+            key: const ValueKey('zolnit-sign-in'),
+            onPressed: busy
+                ? null
+                : verifying
+                ? _verify
+                : _login,
+            child: busy
+                ? const SizedBox.square(
+                    dimension: 20,
+                    child: CommonCircleLoading(size: 20),
+                  )
+                : Text(verifying ? text.confirm : text.zolnitSignIn),
+          ),
+        ),
+        if (!verifying && _passkeyAvailable) ...[
+          const SizedBox(height: 8),
+          OutlinedButton(
+            key: const ValueKey('zolnit-passkey'),
+            onPressed: busy ? null : _passkey,
+            child: Text(text.zolnitSignInWithPasskey),
+          ),
+        ],
+        const SizedBox(height: 12),
+        if (verifying)
+          TextButton(
+            onPressed: busy
+                ? null
+                : () {
+                    _secondFactor.clear();
+                    setState(session.cancelLoginSecondFactor);
+                  },
+            child: Text(text.cancel),
+          )
+        else
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            children: [
+              TextButton(
+                onPressed: busy
+                    ? null
+                    : widget.openRegistration ?? widget.openWebsite,
+                child: Text(text.zolnitRegister),
+              ),
+              TextButton(
+                onPressed: busy ? null : widget.openWebsite,
+                child: Text(text.zolnitWebsite),
+              ),
+            ],
+          ),
+      ],
+    );
+  }
+
+  Widget _credentials() {
+    final text = context.appLocalizations;
+    return Column(
+      children: [
+        TextFormField(
+          key: const ValueKey('zolnit-email'),
+          controller: _email,
+          enabled: !_submitting,
+          autocorrect: false,
+          keyboardType: TextInputType.emailAddress,
+          textInputAction: TextInputAction.next,
+          autofillHints: const [AutofillHints.username],
+          onFieldSubmitted: (_) => _passwordFocus.requestFocus(),
+          decoration: InputDecoration(labelText: text.zolnitEmail),
+          validator: (value) => value?.trim().contains('@') == true
+              ? null
+              : text.zolnitEmailInvalid,
+        ),
+        const SizedBox(height: 12),
+        SecretTextFormField(
+          key: const ValueKey('zolnit-password'),
+          controller: _password,
+          focusNode: _passwordFocus,
+          enabled: !_submitting,
+          textInputAction: TextInputAction.done,
+          autofillHints: const [AutofillHints.password],
+          decoration: InputDecoration(labelText: text.password),
+          validator: (value) =>
+              (value?.length ?? 0) >= 8 ? null : text.zolnitPasswordTooShort,
+          onFieldSubmitted: (_) => _login(),
+        ),
+      ],
+    );
+  }
+
+  Widget _verificationField() {
+    final text = context.appLocalizations;
+    return SecretTextFormField(
+      key: const ValueKey('zolnit-second-factor'),
+      controller: _secondFactor,
+      enabled: !_submitting,
+      textInputAction: TextInputAction.done,
+      autofillHints: const [AutofillHints.oneTimeCode],
+      decoration: InputDecoration(labelText: text.zolnitSecondFactorCode),
+      validator: (value) {
+        final length = value?.trim().length ?? 0;
+        return length > 0 && length <= 32 ? null : text.zolnitSecondFactorCode;
+      },
+      onFieldSubmitted: (_) => _verify(),
     );
   }
 }

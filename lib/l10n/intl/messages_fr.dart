@@ -3081,6 +3081,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Déconnecter",
     ),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("Déconnexion…"),
+    "zolnitDownloadSaved": MessageLookupByLibrary.simpleMessage(
+      "Paquet enregistré.",
+    ),
+    "zolnitDownloadSaving": MessageLookupByLibrary.simpleMessage(
+      "Enregistrement du paquet…",
+    ),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("Adresse e-mail"),
     "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("Code envoyé"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
@@ -3284,6 +3290,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitManageRenewals": MessageLookupByLibrary.simpleMessage(
       "Gérer le renouvellement automatique",
+    ),
+    "zolnitManualDownload": MessageLookupByLibrary.simpleMessage(
+      "Télécharger les programmes d’installation",
     ),
     "zolnitManualPayment": MessageLookupByLibrary.simpleMessage(
       "Paiement unique, sans renouvellement automatique.",
@@ -3608,6 +3617,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
       "Ce code est invalide, utilisé ou expiré. Essayez un autre code ou reconnectez-vous.",
     ),
+    "zolnitSecurityVerification": MessageLookupByLibrary.simpleMessage(
+      "Vérification de sécurité",
+    ),
+    "zolnitSecurityVerificationFailed": MessageLookupByLibrary.simpleMessage(
+      "Vérification impossible. Veuillez réessayer.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Choisir"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage(
       "Choisir un serveur",
@@ -3663,6 +3678,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
       "Donner mon avis",
+    ),
+    "zolnitSurveyThanks": MessageLookupByLibrary.simpleMessage(
+      "Merci pour votre retour.",
     ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage(
       "Synchroniser les données du compte",

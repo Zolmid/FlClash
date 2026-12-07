@@ -34,9 +34,13 @@ List<Json> _prepareHelpArticles(List<Json> articles) => [
 ];
 
 class ZolnitHelpPage extends StatefulWidget {
-  const ZolnitHelpPage({super.key, required this.session, this.openWebSupport});
+  const ZolnitHelpPage({
+    super.key,
+    required this.session,
+    this.preferConversations = false,
+  });
   final ZolnitSessionController session;
-  final Future<bool> Function()? openWebSupport;
+  final bool preferConversations;
 
   @override
   State<ZolnitHelpPage> createState() => _ZolnitHelpPageState();
@@ -48,8 +52,8 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
   List<Json> _articles = const [];
   List<ZolnitTicket> _tickets = const [];
   bool _loading = false;
-  bool _openingWeb = false;
-  bool _webFailed = false;
+  bool _openingConversations = false;
+  bool _conversationUnavailable = false;
   bool _started = false;
   String? _error;
 
@@ -133,49 +137,41 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
     }
   }
 
-  Future<void> _openWeb() async {
-    final open = widget.openWebSupport;
-    if (open == null || !_current || _openingWeb) return;
+  Future<void> _openConversations() async {
+    if (!_current || _openingConversations) return;
     setState(() {
-      _openingWeb = true;
-      _webFailed = false;
+      _openingConversations = true;
+      _conversationUnavailable = false;
     });
-    var opened = false;
     try {
       ZolnitConversationList? tickets;
-      final client = ZolnitConversationsClient(widget.session.api);
       try {
-        tickets = await client.tickets();
+        tickets = await ZolnitConversationsClient(widget.session.api).tickets();
       } on ClientFailure catch (error) {
         if (error.statusCode == 401 ||
             error.code == 'unauthenticated' ||
             error.code == 'superseded') {
+          if (_current) _conversationUnavailable = true;
           return;
         }
       }
       if (!mounted || !_current) return;
-      if (tickets != null) {
-        opened = true;
-        await openZolnitPage<void>(
-          context,
-          ZolnitConversationsPage(
-            session: widget.session,
-            initialTickets: tickets,
-            generation: _generation,
-            openWebSupport: open,
-          ),
-        );
-      } else {
-        opened = await open();
+      if (tickets == null) {
+        await _compose();
+        return;
       }
+      await openZolnitPage<void>(
+        context,
+        ZolnitConversationsPage(
+          session: widget.session,
+          initialTickets: tickets,
+          generation: _generation,
+        ),
+      );
     } catch (_) {
+      if (_current) _conversationUnavailable = true;
     } finally {
-      if (_current) {
-        setState(() {
-          _openingWeb = false;
-          _webFailed = !opened;
-        });
-      }
+      if (_current) setState(() => _openingConversations = false);
     }
   }
 
@@ -280,25 +276,17 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
                     child: ZolnitSectionHeading(
                       title: text.zolnitSupportTickets,
                       actionLabel: text.zolnitNewTicket,
-                      onAction: _openingWeb
+                      onAction: _openingConversations
                           ? null
                           : () => unawaited(
-                              widget.openWebSupport == null
-                                  ? _compose()
-                                  : _openWeb(),
+                              widget.preferConversations
+                                  ? _openConversations()
+                                  : _compose(),
                             ),
                     ),
                   ),
-                  if (_webFailed)
-                    Row(
-                      children: [
-                        Expanded(child: Text(text.zolnitWebSupportUnavailable)),
-                        TextButton(
-                          onPressed: () => unawaited(_compose()),
-                          child: Text(text.zolnitUseNativeTicket),
-                        ),
-                      ],
-                    ),
+                  if (_conversationUnavailable)
+                    Text(text.zolnitWebSupportUnavailable),
                   for (final ticket in _tickets)
                     ListTile(
                       title: Text(ticket.subject),
