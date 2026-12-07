@@ -21,6 +21,11 @@
           "type": "fix",
           "entries": [
             {
+              "id": "d48fe35",
+              "scope": "ios",
+              "text": "Keep the latest VPN route when restarting from iOS Control Center or a widget."
+            },
+            {
               "id": "6e6eb30",
               "scope": "routing",
               "text": "Restore automatic AI routing after manual selection when the current subscription still qualifies."

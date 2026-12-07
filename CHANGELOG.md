@@ -8,6 +8,7 @@
 
 **Bug Fixes**
 
+- **ios** Keep the latest VPN route when restarting from iOS Control Center or a widget. (d48fe35)
 - **routing** Restore automatic AI routing after manual selection when the current subscription still qualifies. (6e6eb30)
 - **routing** Switch back to automatic after choosing a route manually on the All Routes screen. (3641bac)
 - **ui** Fix broken corners and dark edge artifacts on the Connect and Account cards. (97dab04)
