@@ -500,14 +500,7 @@ Future<int> _package(
     runInShell: Platform.isWindows,
   );
 
-  process.stdout.listen((data) {
-    stdout.write(utf8.decode(data));
-  });
-  process.stderr.listen((data) {
-    stderr.write(utf8.decode(data));
-  });
-  final exitCode = await process.exitCode;
-  return exitCode;
+  return _forwardProcessOutput(process);
 }
 
 String _detectArch() {
@@ -681,13 +674,7 @@ Future<int> _runLinuxDependencyCommand(List<String> command) async {
   ];
   stdout.writeln('exec: sudo ${sudoCommand.join(' ')}');
   final result = await Process.start('sudo', sudoCommand);
-  result.stdout.listen((data) {
-    stdout.write(utf8.decode(data));
-  });
-  result.stderr.listen((data) {
-    stderr.write(utf8.decode(data));
-  });
-  final exitCode = await result.exitCode;
+  final exitCode = await _forwardProcessOutput(result);
   if (exitCode != 0) {
     stderr.writeln('Linux dependency command failed with exit code $exitCode.');
   }
@@ -700,21 +687,14 @@ Future<int> packageIOSNoSign({
   String? iosDevelopmentTeam,
   required bool verbose,
 }) async {
-  final process = await Process.start('flutter', [
+  final buildExit = await _runFlutter([
     if (verbose) '--verbose',
     'build',
     'ios',
     '--release',
     '--no-codesign',
     '--dart-define-from-file=env.json',
-  ], workingDirectory: rootDir);
-  process.stdout.listen((data) {
-    stdout.write(systemEncoding.decode(data));
-  });
-  process.stderr.listen((data) {
-    stderr.write(systemEncoding.decode(data));
-  });
-  final buildExit = await process.exitCode;
+  ], rootDir);
   if (buildExit != 0) return buildExit;
 
   final appDir = Directory(
@@ -933,7 +913,13 @@ Future<int> _runFlutter(List<String> arguments, String rootDir) async {
     arguments,
     workingDirectory: rootDir,
   );
-  process.stdout.listen((data) => stdout.write(systemEncoding.decode(data)));
-  process.stderr.listen((data) => stderr.write(systemEncoding.decode(data)));
+  return _forwardProcessOutput(process);
+}
+
+Future<int> _forwardProcessOutput(Process process) async {
+  await Future.wait([
+    stdout.addStream(process.stdout),
+    stderr.addStream(process.stderr),
+  ]);
   return process.exitCode;
 }

@@ -128,6 +128,55 @@ hooks:
       expect(results.rest, ['ios']);
     });
 
+    test(
+      'forwards split UTF-8 logs and keeps the iOS build exit code',
+      () async {
+        final scratch = await Directory.systemTemp.createTemp('zolnit_setup_');
+        addTearDown(() => scratch.delete(recursive: true));
+        final flutter = File(p.join(scratch.path, 'flutter'));
+        await flutter.writeAsString(r'''#!/bin/sh
+printf '\344'
+printf '\351' >&2
+sleep 0.2
+printf '\270\255\n'
+printf '\224\231\n' >&2
+exit 19
+''');
+        final chmod = await Process.run('chmod', ['+x', flutter.path]);
+        expect(chmod.exitCode, 0, reason: chmod.stderr.toString());
+
+        final driver = File(p.join(scratch.path, 'driver.dart'));
+        await driver.writeAsString('''
+import 'dart:io';
+import '${p.toUri(p.absolute('setup.dart'))}';
+
+Future<void> main(List<String> args) async {
+  exit(await packageIOSNoSign(
+    rootDir: args.single,
+    appBundleId: 'com.example.flclash',
+    verbose: true,
+  ));
+}
+''');
+        final result = await Process.run(
+          Platform.resolvedExecutable,
+          [
+            '--packages=${p.absolute('.dart_tool', 'package_config.json')}',
+            driver.path,
+            scratch.path,
+          ],
+          environment: {
+            'PATH': '${scratch.path}:${Platform.environment['PATH']}',
+          },
+        );
+
+        expect(result.exitCode, 19, reason: result.stderr.toString());
+        expect(result.stdout, '中\n');
+        expect(result.stderr, '错\n');
+      },
+      skip: Platform.isWindows ? 'Uses a POSIX child process fixture' : false,
+    );
+
     test('derives no-sign signing targets from their names', () {
       final targets = setup.createIOSNoSignSigningTargets(
         rootDir: p.join('workspace', 'flclash'),
