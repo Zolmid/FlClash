@@ -4,12 +4,42 @@
     {
       "version": "2.0.1",
       "tag": "v2.0.1",
-      "date": "2026-12-04",
+      "date": "2026-12-07",
       "prerelease": false,
       "groups": [
         {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "c9dbdf4",
+              "scope": "ui",
+              "text": "The Connect button turns green when the VPN is connected and returns to blue after disconnecting."
+            }
+          ]
+        },
+        {
           "type": "fix",
           "entries": [
+            {
+              "id": "6e6eb30",
+              "scope": "routing",
+              "text": "Restore automatic AI routing after manual selection when the current subscription still qualifies."
+            },
+            {
+              "id": "3641bac",
+              "scope": "routing",
+              "text": "Switch back to automatic after choosing a route manually on the All Routes screen."
+            },
+            {
+              "id": "97dab04",
+              "scope": "ui",
+              "text": "Fix broken corners and dark edge artifacts on the Connect and Account cards."
+            },
+            {
+              "id": "efa3509",
+              "scope": "network",
+              "text": "Fall back to another address when a login or subscription server accepts TCP but fails TLS."
+            },
             {
               "id": "27500b5",
               "scope": "ui",

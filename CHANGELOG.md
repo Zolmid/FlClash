@@ -1,9 +1,17 @@
 # Changelog
 
-## v2.0.1 (2026-12-04)
+## v2.0.1 (2026-12-07)
+
+**Features**
+
+- **ui** The Connect button turns green when the VPN is connected and returns to blue after disconnecting. (c9dbdf4)
 
 **Bug Fixes**
 
+- **routing** Restore automatic AI routing after manual selection when the current subscription still qualifies. (6e6eb30)
+- **routing** Switch back to automatic after choosing a route manually on the All Routes screen. (3641bac)
+- **ui** Fix broken corners and dark edge artifacts on the Connect and Account cards. (97dab04)
+- **network** Fall back to another address when a login or subscription server accepts TCP but fails TLS. (efa3509)
 - **ui** Refine the lighting and glass across the four main screens, and give the account overview separate management and renewal pages. (27500b5)
 - **ui** Rework the Connect, Routes, Plans, and Account screens with clearer glass, animated lighting, and a phone landscape layout. (06a8da6)
 - **ui** Keep the connection page stable on phones and put the Help & support shortcut in the header. (9dc2499)
