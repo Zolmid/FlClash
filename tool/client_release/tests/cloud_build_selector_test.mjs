@@ -488,10 +488,17 @@ test('selection, provenance and candidate verification read the profile while si
   for (const line of gates) assert.doesNotMatch(line, /profile/i);
   const secretSteps = workflow.slice(workflow.indexOf('\njobs:\n')).split('\n      - ').filter(step => step.includes('secrets.'));
   for (const step of secretSteps) assert.doesNotMatch(step, /build_profile/i);
+  const bootstrapStep = "name: Configure independent HTTPDNS bootstrap\n        if: needs.select.outputs.native_ui == 'true'";
   assert.deepEqual(secretSteps.map(step => step.split('\n').slice(0, 2).join('\n')), [
+    bootstrapStep,
     "name: Provision Android release signing\n        if: matrix.platform == 'android' && env.ANDROID_RELEASE == 'true'",
     "name: Compile Android release\n        if: matrix.platform == 'android' && env.ANDROID_RELEASE == 'true'",
+    bootstrapStep,
   ]);
+  for (const step of secretSteps.filter(step => step.startsWith(bootstrapStep))) {
+    assert.match(step, /secrets\.ZOLNIT_ORIGIN_HTTPDNS_IP/);
+    assert.doesNotMatch(step, /ANDROID_KEYSTORE|APP_STORE|ZOLNIT_OFFICIAL_RELEASE/);
+  }
   assert.match(workflow, /\n {6}ANDROID_RELEASE: \$\{\{ needs\.select\.outputs\.android_release \}\}\n/);
   const lines = readFileSync(MODULE, 'utf8').split('\n');
   const legacyGates = [
