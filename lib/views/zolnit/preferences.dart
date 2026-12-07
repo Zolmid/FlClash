@@ -6,13 +6,16 @@ import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
+import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/widgets/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'brand.dart';
 import 'kit.dart';
 import 'manual_download.dart';
+import 'motion.dart';
 import 'skin.dart';
 import 'update.dart';
 
@@ -139,7 +142,28 @@ class ZolnitPreferencesPage extends ConsumerWidget {
                 title: Text(text.about),
                 subtitle: const Text('ZolNit'),
                 trailing: const GlyphIcon(AppGlyphs.chevronForward),
-                onTap: openWebsite,
+                onTap: () async {
+                  final visit = await showZolnitDialog<bool>(
+                    context,
+                    (_) => ZolnitAlert(
+                      title: text.about,
+                      content: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const ZolnitBrand(width: 132),
+                          const SizedBox(height: 12),
+                          Text(
+                            '${text.version} ${globalState.packageInfo.version}',
+                          ),
+                        ],
+                      ),
+                      cancelLabel: text.close,
+                      confirmLabel: text.zolnitWebsite,
+                    ),
+                  );
+                  if (context.mounted && visit == true) openWebsite();
+                },
               ),
             ],
           ),

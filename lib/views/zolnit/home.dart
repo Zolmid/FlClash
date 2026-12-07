@@ -10,7 +10,6 @@ import 'package:fl_clash/plugins/service.dart' show TunnelState;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
-import 'package:fl_clash/providers/zolnit_web_session.dart';
 import 'package:fl_clash/providers/zolnit_realtime.dart';
 import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -83,7 +82,6 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   bool _foreground = true;
   late final ZolnitSessionController _session;
   late final ZolnitPosthog _posthog;
-  ZolnitWebSessionCoordinator? _webSession;
   late final ZolnitInboxCoordinator _inbox;
   ZolnitRealtimeChannel? _realtime;
   RawDialogRoute<void>? _popupRoute;
@@ -420,7 +418,6 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     _clearPopups();
     _popupContent.dispose();
     _inbox.dispose();
-    _webSession?.cancel();
     _session.removeListener(_sessionChanged);
     _posthog.removeListener(_telemetryChanged);
     _posthog.clearNetworkObservation();
@@ -639,21 +636,10 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     );
   }
 
-  Future<void> _website([String path = '/']) async {
-    if (path == '/' && _session.authenticated) {
-      final ZolnitWebSessionCoordinator browser =
-          _webSession ??
-          ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
-      _webSession = browser;
-      await browser.open(Uri.parse('https://link.zolmid.com/'));
-      return;
-    }
-    final mode = await supportsLaunchMode(LaunchMode.inAppBrowserView)
-        ? LaunchMode.inAppBrowserView
-        : LaunchMode.externalApplication;
+  Future<void> _website() async {
     await launchUrl(
-      Uri.parse('https://link.zolmid.com').replace(fragment: path),
-      mode: mode,
+      Uri.parse(zolnitWebOrigin),
+      mode: LaunchMode.externalApplication,
     );
   }
 
