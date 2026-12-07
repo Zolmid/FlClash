@@ -10,6 +10,7 @@ import 'package:fl_clash/plugins/service.dart' show TunnelState;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
+import 'package:fl_clash/providers/zolnit_origin_httpdns.dart';
 import 'package:fl_clash/providers/zolnit_realtime.dart';
 import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -392,6 +393,9 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     _armRefresh();
     _realtime?.setForeground(_foreground);
     if (!_foreground) return;
+    if (!wasForeground) {
+      unawaited(ref.read(zolnitOriginHttpDnsProvider)?.refreshIfNeeded());
+    }
     if (!wasForeground) unawaited(_posthog.refreshSurveyEligibility());
     if (_session.api.clientPlatform != 'ios') {
       unawaited(_refreshData(force: true));

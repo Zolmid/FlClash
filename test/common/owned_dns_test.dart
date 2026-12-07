@@ -4,9 +4,43 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/io_client.dart';
+import 'package:zolnit_client/src/origin_httpdns.dart';
 import 'package:zolnit_client/src/owned_dns.dart';
 
 void main() {
+  test(
+    'exhausted edge TLS preserves the enrollment signal before HTTP',
+    () async {
+      final attempted = <String>[];
+      final resolver = OwnedDnsResolver(
+        hosts: const {'link.zolmid.com'},
+        lookup: (_) async =>
+            OwnedDnsAnswer(const ['192.0.2.10', '192.0.2.11'], 0),
+      );
+      final client = IOClient(
+        resolver.createHttpClient(
+          startConnect: (address, _) async {
+            attempted.add(address.address);
+            throw const SocketException('edge unavailable');
+          },
+          originLookup: () async {
+            expect(attempted, containsAll(['192.0.2.10', '192.0.2.11']));
+            throw const OriginEnrollmentRequired();
+          },
+        ),
+      );
+      addTearDown(client.close);
+
+      await expectLater(
+        client.post(
+          Uri.https('link.zolmid.com', '/api/v1/passport/auth/login'),
+        ),
+        throwsA(isA<OriginEnrollmentRequired>()),
+      );
+    },
+  );
+
   test(
     'production socket bootstrap allows late family to beat blackhole',
     () async {

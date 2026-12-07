@@ -15,22 +15,43 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import '../core/first_party_http.dart';
 
+import 'zolnit_origin_httpdns.dart';
 import 'zolnit_signed_subscription.dart';
 import 'zolnit_vault.dart';
 import 'zolnit_bundle.dart';
 
 final zolnitSessionProvider = Provider<ZolnitSessionController>((ref) {
   final policy = ClientPaymentPolicy.fromEnvironment();
+  final origin = Uri.parse('https://link.zolmid.com');
+  final originHttpDns = ref.read(zolnitOriginHttpDnsProvider);
+  bool vpnEnabled() => !ref.read(safeModeProvider) && ref.read(isStartProvider);
   final api = XboardClient(
-    origin: Uri.parse('https://link.zolmid.com'),
+    origin: origin,
     client: system.isAndroid
-        ? null
+        ? originHttpDns == null
+              ? null
+              : createClient(
+                  origin: origin,
+                  originLookup: originHttpDns.lookup,
+                  preferDirect: (request) async =>
+                      !vpnEnabled() &&
+                      (zolnitOriginLoginMode(request.url, request.method) !=
+                              null ||
+                          request.headers['authorization'] != null ||
+                          await originHttpDns.hasIdentity()),
+                )
         : CoreFirstPartyHttpClient(
             invoke: ref.read(coreHandlerProvider).firstPartyHTTP,
             cancel: ref.read(coreHandlerProvider).cancelFirstPartyHTTP,
-            useCore: () =>
-                !ref.read(safeModeProvider) && ref.read(isStartProvider),
+            useCore: vpnEnabled,
+            fallback: originHttpDns == null
+                ? null
+                : DirectGenerationClient(
+                    resolver: ownedDnsBinding?.resolver,
+                    originLookup: originHttpDns.lookup,
+                  ),
           ),
+    originHttpDns: originHttpDns,
     clientPlatform: policy.platformHeader,
     distribution: policy.distributionHeader,
     userAgent: globalState.ua,
@@ -123,10 +144,11 @@ final zolnitProfileDownloaderProvider = Provider<Dio>((ref) {
       headers: {'User-Agent': globalState.ua},
     ),
   );
+  final originHttpDns = ref.read(zolnitOriginHttpDnsProvider);
   if (ownedDnsBinding case final binding?) {
     downloader.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () =>
-          binding.resolver.createHttpClient()
+          binding.resolver.createHttpClient(originLookup: originHttpDns?.lookup)
             ..findProxy = (uri) => binding.resolver.owns(uri.host)
                 ? 'DIRECT'
                 : FlClashHttpOverrides.findProxyForReader(ref.read, uri),

@@ -228,7 +228,7 @@ final class OwnedDnsResolver {
     Future<ConnectionTask<Socket>> Function(InternetAddress, int)? startConnect,
   }) {
     final client = _OwnedHttpOverrides().createHttpClient(context)
-      ..connectionTimeout = Duration(seconds: originLookup == null ? 10 : 20)
+      ..connectionTimeout = Duration(seconds: originLookup == null ? 10 : 23)
       ..findProxy = (_) => 'DIRECT';
     client.connectionFactory = (uri, proxyHost, proxyPort) async {
       if (!owns(uri.host)) {
@@ -322,7 +322,7 @@ final class OwnedDnsResolver {
           rethrow;
         }
       }
-      final route = await lookupOrigin().timeout(const Duration(seconds: 5));
+      final route = await lookupOrigin().timeout(const Duration(seconds: 9));
       if (!current()) throw const SocketException('Owned DNS session changed');
       return use(
         _connect(
