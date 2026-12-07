@@ -34,6 +34,14 @@ void main() {
         automaticAllowed: true,
       ));
       expect(bundle.outbounds, hasLength(24));
+      final selector = group(
+        prepared.config,
+        'zn.group.187b88cd44e46d10201e1d86',
+      );
+      final automatic = group(prepared.config, 'zn.default.auto');
+      expect((selector['proxies'] as List).first, 'zn.default.auto');
+      expect(automatic['type'], 'url-test');
+      expect((automatic['proxies'] as List).length, 24);
       for (final service in prepared.manifest!.services) {
         expect(prepared.engine!.candidates(service.route.id), hasLength(4));
         expect(

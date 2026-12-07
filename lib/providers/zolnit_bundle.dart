@@ -270,6 +270,17 @@ PreparedZolnitRouting prepareClientBundleConfiguration(
       routing['nodes'] = <Json>[];
     }
     config.remove(routingManifestKey);
+    _addDefaultAutomaticGroup(
+      config,
+      names,
+      reserved: {
+        for (final service in checked.services) ...[
+          service.groupName,
+          service.route.groupName,
+          service.manualGroup,
+        ],
+      },
+    );
     return prepareZolnitRouting(
       config,
       routingMetadata: routing,
@@ -279,6 +290,52 @@ PreparedZolnitRouting prepareClientBundleConfiguration(
     if (error is ClientFailure) rethrow;
     throw const ClientFailure('invalid_client_bundle');
   }
+}
+
+void _addDefaultAutomaticGroup(
+  Map<String, dynamic> config,
+  Set<String> nodes, {
+  required Set<String> reserved,
+}) {
+  final rules = config['rules'];
+  if (rules is! List) return;
+  final defaults = {
+    for (final rule in rules.whereType<String>())
+      if (rule.split(',').map((part) => part.trim()).toList()
+          case [final type, final name] when type.toUpperCase() == 'MATCH')
+        name,
+  };
+  if (defaults.length != 1 || reserved.contains(defaults.single)) return;
+  final groups = (config['proxy-groups'] as List).cast<Map>();
+  final byName = {for (final group in groups) group['name']: group};
+  final group = byName[defaults.single];
+  if (group?['type'] != 'select' || group?['proxies'] is! List) return;
+  final members = (group!['proxies'] as List).whereType<String>().toList();
+  if (members.any(
+    (name) => const {'url-test', 'fallback'}.contains(byName[name]?['type']),
+  )) {
+    return;
+  }
+  final candidates = members.where(nodes.contains).toSet();
+  const automatic = 'zn.default.auto';
+  if (candidates.isEmpty ||
+      byName.containsKey(automatic) ||
+      reserved.contains(automatic) ||
+      nodes.contains(automatic)) {
+    return;
+  }
+  group['proxies'] = [automatic, ...members];
+  config['proxy-groups'] = [
+    ...groups,
+    {
+      'name': automatic,
+      'type': 'url-test',
+      'proxies': candidates.toList(),
+      'url': defaultTestUrl,
+      'interval': 300,
+      'lazy': true,
+    },
+  ];
 }
 
 String prepareBundleRenewalOverlay(

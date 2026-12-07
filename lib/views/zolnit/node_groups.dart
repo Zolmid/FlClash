@@ -101,10 +101,10 @@ Group? zolnitNodesGroup(
 
 typedef ZolnitSelectorHop = ({String group, String member});
 
-Map<String, List<ZolnitSelectorHop>> zolnitManualNodePaths(
+Map<String, List<ZolnitSelectorHop>> zolnitSelectorPaths(
   Group root,
   List<Group> groups,
-  Set<String> nodes,
+  Set<String> targets,
 ) {
   final pending = Queue<(Group, List<ZolnitSelectorHop>)>()
     ..add((root, const []));
@@ -116,7 +116,7 @@ Map<String, List<ZolnitSelectorHop>> zolnitManualNodePaths(
     for (final proxy in group.all) {
       final member = proxy.name;
       final hop = (group: group.name, member: member);
-      if (nodes.contains(member)) {
+      if (targets.contains(member)) {
         paths.putIfAbsent(member, () => [...prefix, hop]);
       } else if (groups.getGroup(member) case final child?) {
         if (child.type == GroupType.Selector && !visited.contains(member)) {

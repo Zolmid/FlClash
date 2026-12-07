@@ -81,6 +81,10 @@ class _RecordingProxies extends ProxiesAction {
   }) async {
     if (!isCurrent()) return false;
     selections.add((groupName, proxyName));
+    ref.read(groupsProvider.notifier).value = [
+      for (final group in ref.read(groupsProvider))
+        group.name == groupName ? group.copyWith(now: proxyName) : group,
+    ];
     return true;
   }
 }
@@ -408,6 +412,11 @@ void main() {
       ('route-manual', 'zn.node.hysteria.8'),
       ('route-main', 'route-manual'),
     ]);
+    final auto = find.byKey(const ValueKey('zolnit-nodes-auto'));
+    await tester.tap(auto);
+    await tester.pumpAndSettle();
+    expect(action.selections.last, ('route-main', 'route-auto'));
+    expect(tester.widget<TextButton>(auto).onPressed, isNull);
   });
 
   testWidgets(

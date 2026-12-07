@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"strings"
 	"time"
 
 	"go.yaml.in/yaml/v3"
@@ -116,6 +117,7 @@ func Prepare(body []byte, account, overlay string, now time.Time) (*Prepared, st
 	for _, service := range services {
 		nextGroups = append(nextGroups, managed[service.AutomaticGroup], managed[service.ManualGroup])
 	}
+	nextGroups = addDefaultAutomaticGroup(config["rules"], nextGroups, validated, services)
 	config["proxy-groups"] = nextGroups
 	protected := false
 	if source, ok := config["dns"].(map[string]any); ok {
@@ -182,6 +184,61 @@ func Prepare(body []byte, account, overlay string, now time.Time) (*Prepared, st
 		MetadataDigest: hex.EncodeToString(metadataHash[:]),
 		Services:       services,
 		ReturnRoute:    returnRoute}, ""
+}
+
+func addDefaultAutomaticGroup(rawRules any, groups []any, validated *Validated, services []ServiceSpec) []any {
+	const automatic = "zn.default.auto"
+	rules, _ := rawRules.([]any)
+	defaults := map[string]bool{}
+	for _, raw := range rules {
+		rule, _ := raw.(string)
+		if kind, name, ok := strings.Cut(rule, ","); ok &&
+			strings.EqualFold(strings.TrimSpace(kind), "MATCH") && !strings.Contains(name, ",") {
+			defaults[strings.TrimSpace(name)] = true
+		}
+	}
+	if len(defaults) != 1 || validated.Proxies[automatic] != nil {
+		return groups
+	}
+	for _, service := range services {
+		if defaults[service.GroupName] || defaults[service.AutomaticGroup] || defaults[service.ManualGroup] ||
+			service.GroupName == automatic || service.AutomaticGroup == automatic || service.ManualGroup == automatic {
+			return groups
+		}
+	}
+	byName := map[string]map[string]any{}
+	var primary map[string]any
+	for _, raw := range groups {
+		group := raw.(map[string]any)
+		name := group["name"].(string)
+		byName[name] = group
+		if defaults[name] {
+			primary = group
+		}
+	}
+	if primary["type"] != "select" || byName[automatic] != nil {
+		return groups
+	}
+	members, _ := primary["proxies"].([]any)
+	candidates := []string{}
+	for _, raw := range members {
+		name, _ := raw.(string)
+		switch byName[name]["type"] {
+		case "url-test", "fallback":
+			return groups
+		}
+		if validated.Proxies[name] != nil && !contains(candidates, name) {
+			candidates = append(candidates, name)
+		}
+	}
+	if len(candidates) == 0 {
+		return groups
+	}
+	primary["proxies"] = append([]any{automatic}, members...)
+	return append(groups, map[string]any{
+		"name": automatic, "type": "url-test", "proxies": candidates,
+		"url": "https://www.gstatic.com/generate_204", "interval": 300, "lazy": true,
+	})
 }
 
 func contains(values []string, target string) bool {

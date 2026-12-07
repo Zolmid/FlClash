@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -33,6 +34,17 @@ func TestPreparePreservesManualAndAppPreferencesWithoutInventingQualifications(t
 	}
 	if config["mixed-port"] != 0 || config["rules"].([]any)[0] != "DOMAIN,local.test,DIRECT" {
 		t.Fatal("application preferences or additional rules lost")
+	}
+	groups := map[string]map[string]any{}
+	for _, raw := range config["proxy-groups"].([]any) {
+		group := raw.(map[string]any)
+		groups[group["name"].(string)] = group
+	}
+	primary := groups["zn.group.7d6c0940067f8441016b14eb"]["proxies"].([]any)
+	automatic := groups["zn.default.auto"]
+	if primary[0] != "zn.default.auto" || automatic["type"] != "url-test" ||
+		!slices.Equal(automatic["proxies"].([]any), []any{"zn.node.hysteria.8", "zn.node.vless.7"}) {
+		t.Fatal("default selector lost automatic or signed physical routes")
 	}
 	var ai []string
 	for _, service := range prepared.Services {

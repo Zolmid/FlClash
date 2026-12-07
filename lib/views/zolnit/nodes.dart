@@ -268,9 +268,9 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     }).toList();
   }
 
-  String? _activeProxy(_SelectorMatch match, {bool watch = true}) {
+  List<String> _activePath(_SelectorMatch match, {bool watch = true}) {
     final group = match.groupName;
-    if (group == null) return null;
+    if (group == null) return const [];
     final core = watch
         ? ref.watch(coreStatusProvider)
         : ref.read(coreStatusProvider);
@@ -283,14 +283,20 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         ? ref.watch(selectedMapProvider)
         : ref.read(selectedMapProvider);
     var next = group;
-    final visited = <String>{};
-    while (visited.add(next)) {
+    final visited = <String>{group};
+    final path = <String>[];
+    while (true) {
       final choice = live ? groups.getGroup(next)?.realNow : saved[next];
-      if (choice == null || choice.isEmpty) return null;
-      if (match.members.contains(choice)) return choice;
+      if (choice == null || choice.isEmpty || !visited.add(choice)) return path;
+      path.add(choice);
+      if (match.members.contains(choice)) return path;
       next = choice;
     }
-    return null;
+  }
+
+  String? _activeProxy(_SelectorMatch match, {bool watch = true}) {
+    final leaf = _activePath(match, watch: watch).lastOrNull;
+    return match.members.contains(leaf) ? leaf : null;
   }
 
   _SelectorMatch _findSelector(WidgetRef ref, {bool watch = true}) {
@@ -329,19 +335,53 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
       final allGroups = watch
           ? ref.watch(groupsProvider)
           : ref.read(groupsProvider);
-      final paths = zolnitManualNodePaths(
-        group,
-        allGroups,
-        widget.session.nodeList.map((node) => node.proxyName).toSet(),
-      );
+      final nodes = widget.session.nodeList
+          .map((node) => node.proxyName)
+          .toSet();
+      final computed = {
+        for (final candidate in allGroups)
+          if (candidate.type.isComputedSelected &&
+              candidate.all.any((proxy) => nodes.contains(proxy.name)))
+            candidate.name,
+      };
+      final paths = zolnitSelectorPaths(group, allGroups, {
+        ...nodes,
+        ...computed,
+      });
+      final defaultGroup = metadata.defaultGroup;
+      List<ZolnitSelectorHop>? automaticPath;
+      if (group.name == GroupName.GLOBAL.name) {
+        final defaultPolicy = allGroups.getGroup(defaultGroup ?? '');
+        if (defaultPolicy != null &&
+            group.all.any((proxy) => proxy.name == defaultPolicy.name)) {
+          final nested = computed.contains(defaultPolicy.name)
+              ? const <ZolnitSelectorHop>[]
+              : zolnitSelectorPaths(
+                  defaultPolicy,
+                  allGroups,
+                  computed,
+                ).values.firstOrNull;
+          if (nested != null) {
+            automaticPath = [
+              (group: group.name, member: defaultPolicy.name),
+              ...nested,
+            ];
+          }
+        }
+      } else {
+        automaticPath = paths.values
+            .where((path) => computed.contains(path.last.member))
+            .firstOrNull;
+      }
       return _SelectorMatch(
         group.name,
         group.testUrl,
         group.type == GroupType.Selector
-            ? paths.keys.toSet()
+            ? paths.keys.where(nodes.contains).toSet()
             : group.all.map((proxy) => proxy.name).toSet(),
         group.type == GroupType.Selector,
         paths,
+        automaticPath,
       );
     }
     final names = widget.session.nodeList.map((node) => node.proxyName).toSet();
@@ -389,11 +429,15 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     );
     if (target == null) return;
     final path = match.paths[target.proxyName];
-    final request = ++_selectionRequest;
-    if (path == null || path.length == 1) {
+    if (path == null) {
       if (!entry.contains(active)) _selectNode(groupName, target.proxyName);
       return;
     }
+    await _selectPath(path);
+  }
+
+  Future<void> _selectPath(List<ZolnitSelectorHop> path) async {
+    final request = ++_selectionRequest;
     final session = widget.session;
     final generation = session.api.generation;
     final profile = ref.read(currentProfileProvider);
@@ -428,6 +472,11 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         return;
       }
     }
+  }
+
+  Future<void> _selectAutomatic() async {
+    final path = _findSelector(ref, watch: false).automaticPath;
+    if (path != null) await _selectPath(path);
   }
 
   Future<NodeDelayBatchResult> _measureNodes({
@@ -560,7 +609,9 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     final regions = _regions(entries);
     final selector = _findSelector(ref);
     final selectorReady = selector.groupName != null;
-    final active = _activeProxy(selector);
+    final activePath = _activePath(selector);
+    final leaf = activePath.lastOrNull;
+    final active = selector.members.contains(leaf) ? leaf : null;
     final testUrl = ref.watch(realTestUrlProvider());
     final delays = ref.watch(delayDataSourceProvider);
     final currentAccount = _isCurrentAccount(ref, watch: true);
@@ -593,15 +644,12 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     final mode = ref.watch(patchClashConfigProvider).mode;
     final safe = ref.watch(safeModeProvider);
     final core = ref.watch(coreStatusProvider);
+    final groups = ref.watch(groupsProvider);
     final automatic =
         !selector.manual ||
-        (active != null &&
-            ref
-                    .watch(groupsProvider)
-                    .getGroup(active)
-                    ?.type
-                    .isComputedSelected ==
-                true);
+        activePath.any(
+          (name) => groups.getGroup(name)?.type.isComputedSelected == true,
+        );
     final canTest = currentAccount && !safe && core == CoreStatus.connected;
     if (canTest) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _autoMeasure());
@@ -618,7 +666,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         ? null
         : mode == Mode.direct
         ? scopeMessage
-        : automatic
+        : !selector.manual
         ? l10n.zolnitNodesAutomaticPolicy
         : !canTest
         ? l10n.zolnitNodesSavedChoice
@@ -651,6 +699,17 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (selector.automaticPath != null && mode != Mode.direct)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          key: const ValueKey('zolnit-nodes-auto'),
+                          onPressed: canTest && !automatic
+                              ? _selectAutomatic
+                              : null,
+                          child: Text(l10n.auto),
+                        ),
+                      ),
                     if (currentEntry != null) ...[
                       _CurrentRoute(
                         entry: currentEntry,
@@ -856,6 +915,7 @@ class _SelectorMatch {
     this.members = const {},
     this.manual = true,
     this.paths = const {},
+    this.automaticPath,
   ]);
   final bool manual;
 
@@ -863,6 +923,7 @@ class _SelectorMatch {
   final String? testUrl;
   final Set<String> members;
   final Map<String, List<ZolnitSelectorHop>> paths;
+  final List<ZolnitSelectorHop>? automaticPath;
 }
 
 class _DelayTestButton extends ConsumerWidget {
