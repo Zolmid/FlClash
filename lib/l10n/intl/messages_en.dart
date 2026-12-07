@@ -2640,6 +2640,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "I accept the Terms of Service",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "The email code is incorrect or has expired. Request a new code and try again.",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("Get help"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "View activation and renewal orders",
@@ -3231,6 +3234,9 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage(
           "The registration page could not open. Please try again.",
         ),
+    "zolnitRegistrationEmailAliasUnsupported": MessageLookupByLibrary.simpleMessage(
+      "Gmail aliases are not accepted for registration. Use another email address.",
+    ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "Your account was created, but automatic sign-in could not be confirmed. Please sign in with your new account.",
     ),

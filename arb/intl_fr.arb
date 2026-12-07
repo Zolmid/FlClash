@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "Merci pour votre retour.",
   "zolnitDownloadSaving": "Enregistrement du paquet…",
   "zolnitDownloadSaved": "Paquet enregistré.",
-  "zolnitManualDownload": "Télécharger les programmes d’installation"
+  "zolnitManualDownload": "Télécharger les programmes d’installation",
+  "zolnitRegistrationEmailAliasUnsupported": "Les alias Gmail ne sont pas acceptés à l’inscription. Utilisez une autre adresse e-mail.",
+  "zolnitAccountEmailCodeRejected": "Le code envoyé par e-mail est incorrect ou a expiré. Demandez un nouveau code et réessayez."
 }

@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "感谢你的反馈。",
   "zolnitDownloadSaving": "正在保存安装包…",
   "zolnitDownloadSaved": "安装包已保存。",
-  "zolnitManualDownload": "下载安装包"
+  "zolnitManualDownload": "下载安装包",
+  "zolnitRegistrationEmailAliasUnsupported": "注册不支持 Gmail 别名，请换一个邮箱地址。",
+  "zolnitAccountEmailCodeRejected": "邮箱验证码错误或已失效，请重新获取验证码。"
 }

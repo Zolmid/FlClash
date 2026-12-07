@@ -2247,6 +2247,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "利用規約に同意します",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "メール認証コードが正しくないか、有効期限が切れています。新しいコードを取得してお試しください。",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("ヘルプを表示"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "開通・更新の注文を確認",
@@ -2724,6 +2727,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegister": MessageLookupByLibrary.simpleMessage("新規登録"),
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage("登録ページを開けませんでした。再度お試しください。"),
+    "zolnitRegistrationEmailAliasUnsupported":
+        MessageLookupByLibrary.simpleMessage(
+          "Gmail のエイリアスでは登録できません。別のメールアドレスをお使いください。",
+        ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "アカウントは作成されましたが、自動ログインの結果を確認できません。新しいアカウントでログインしてください。",
     ),

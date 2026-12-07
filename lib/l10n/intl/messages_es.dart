@@ -2877,6 +2877,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "Acepto las condiciones del servicio",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "El código de correo es incorrecto o ha caducado. Solicita uno nuevo e inténtalo de nuevo.",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage(
       "Obtener ayuda",
     ),
@@ -3507,6 +3510,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage(
           "No se pudo abrir la página de registro. Inténtalo de nuevo.",
+        ),
+    "zolnitRegistrationEmailAliasUnsupported":
+        MessageLookupByLibrary.simpleMessage(
+          "El registro no admite alias de Gmail. Usa otra dirección de correo.",
         ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "Tu cuenta se ha creado, pero no se pudo confirmar el acceso automático. Inicia sesión con tu nueva cuenta.",

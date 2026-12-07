@@ -2197,6 +2197,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "서비스 약관에 동의합니다",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "이메일 인증 코드가 올바르지 않거나 만료되었습니다. 새 코드를 받은 뒤 다시 시도해 주세요.",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("도움말 보기"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "개통 및 갱신 주문 보기",
@@ -2682,6 +2685,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegister": MessageLookupByLibrary.simpleMessage("회원가입"),
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage("가입 페이지를 열 수 없습니다. 다시 시도해 주세요."),
+    "zolnitRegistrationEmailAliasUnsupported":
+        MessageLookupByLibrary.simpleMessage(
+          "Gmail 별칭으로 가입할 수 없습니다. 다른 이메일 주소를 사용해 주세요.",
+        ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "계정이 생성되었지만 자동 로그인 결과를 확인할 수 없습니다. 새 계정으로 로그인해 주세요.",
     ),

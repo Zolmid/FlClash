@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "Gracias por tus comentarios.",
   "zolnitDownloadSaving": "Guardando el paquete…",
   "zolnitDownloadSaved": "Paquete guardado.",
-  "zolnitManualDownload": "Descargar instaladores"
+  "zolnitManualDownload": "Descargar instaladores",
+  "zolnitRegistrationEmailAliasUnsupported": "El registro no admite alias de Gmail. Usa otra dirección de correo.",
+  "zolnitAccountEmailCodeRejected": "El código de correo es incorrecto o ha caducado. Solicita uno nuevo e inténtalo de nuevo."
 }

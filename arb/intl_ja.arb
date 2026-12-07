@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "ご意見をお寄せいただき、ありがとうございます。",
   "zolnitDownloadSaving": "パッケージを保存中…",
   "zolnitDownloadSaved": "パッケージを保存しました。",
-  "zolnitManualDownload": "インストーラーをダウンロード"
+  "zolnitManualDownload": "インストーラーをダウンロード",
+  "zolnitRegistrationEmailAliasUnsupported": "Gmail のエイリアスでは登録できません。別のメールアドレスをお使いください。",
+  "zolnitAccountEmailCodeRejected": "メール認証コードが正しくないか、有効期限が切れています。新しいコードを取得してお試しください。"
 }

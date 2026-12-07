@@ -4,12 +4,51 @@ import 'package:fl_clash/views/zolnit/native_registration.dart';
 import 'package:fl_clash/views/zolnit/home.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:http/http.dart' as http;
+import 'package:zolnit_client/zolnit_client.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'harness.dart';
 
 void main() {
   final harness = ZolnitHarness.register();
+
+  test(
+    'keeps actionable registration and recovery validation failures',
+    () async {
+      harness.panel = (request) => switch (request.url.path) {
+        '/api/v1/passport/auth/register' => http.Response(
+          '{"message":"Gmail alias is not supported"}',
+          400,
+        ),
+        '/api/v1/passport/auth/forget' => http.Response(
+          '{"message":"Incorrect email verification code"}',
+          400,
+        ),
+        _ => zolnitPanelFixture(request),
+      };
+      await expectLater(
+        harness.session.api.register(const {}),
+        throwsA(
+          isA<ClientFailure>().having(
+            (error) => error.code,
+            'code',
+            'registration_email_alias_unsupported',
+          ),
+        ),
+      );
+      await expectLater(
+        harness.session.api.resetPassword(const {}),
+        throwsA(
+          isA<ClientFailure>().having(
+            (error) => error.code,
+            'code',
+            'account_email_code_rejected',
+          ),
+        ),
+      );
+    },
+  );
 
   testWidgets('registration uses fresh Turnstile tokens and handles cancel', (
     tester,

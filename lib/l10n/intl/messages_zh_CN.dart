@@ -1995,6 +1995,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "我同意服务条款",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "邮箱验证码错误或已失效，请重新获取验证码。",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("获取帮助"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "查看开通与续费订单",
@@ -2416,6 +2419,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegister": MessageLookupByLibrary.simpleMessage("注册"),
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage("无法打开注册页，请重试。"),
+    "zolnitRegistrationEmailAliasUnsupported":
+        MessageLookupByLibrary.simpleMessage("注册不支持 Gmail 别名，请换一个邮箱地址。"),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "账号已创建，但无法确认自动登录结果。请使用新账号登录。",
     ),

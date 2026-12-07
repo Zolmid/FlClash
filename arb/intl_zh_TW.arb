@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "感謝你的回饋。",
   "zolnitDownloadSaving": "正在儲存安裝套件…",
   "zolnitDownloadSaved": "安裝套件已儲存。",
-  "zolnitManualDownload": "下載安裝套件"
+  "zolnitManualDownload": "下載安裝套件",
+  "zolnitRegistrationEmailAliasUnsupported": "註冊不支援 Gmail 別名，請換一個電子郵件地址。",
+  "zolnitAccountEmailCodeRejected": "電子郵件驗證碼錯誤或已失效，請重新取得驗證碼。"
 }

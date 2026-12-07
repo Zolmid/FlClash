@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "Спасибо за ваш отзыв.",
   "zolnitDownloadSaving": "Сохранение пакета…",
   "zolnitDownloadSaved": "Пакет сохранён.",
-  "zolnitManualDownload": "Скачать установщики"
+  "zolnitManualDownload": "Скачать установщики",
+  "zolnitRegistrationEmailAliasUnsupported": "Псевдонимы Gmail не поддерживаются при регистрации. Используйте другой адрес.",
+  "zolnitAccountEmailCodeRejected": "Код из письма неверен или просрочен. Запросите новый код и повторите попытку."
 }

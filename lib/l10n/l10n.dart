@@ -14378,6 +14378,26 @@ class AppLocalizations {
       args: [],
     );
   }
+
+  /// `Gmail aliases are not accepted for registration. Use another email address.`
+  String get zolnitRegistrationEmailAliasUnsupported {
+    return Intl.message(
+      'Gmail aliases are not accepted for registration. Use another email address.',
+      name: 'zolnitRegistrationEmailAliasUnsupported',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `The email code is incorrect or has expired. Request a new code and try again.`
+  String get zolnitAccountEmailCodeRejected {
+    return Intl.message(
+      'The email code is incorrect or has expired. Request a new code and try again.',
+      name: 'zolnitAccountEmailCodeRejected',
+      desc: '',
+      args: [],
+    );
+  }
 }
 
 class AppLocalizationDelegate extends LocalizationsDelegate<AppLocalizations> {

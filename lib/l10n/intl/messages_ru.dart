@@ -2802,6 +2802,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "Я принимаю условия обслуживания",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "Код из письма неверен или просрочен. Запросите новый код и повторите попытку.",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage(
       "Получить помощь",
     ),
@@ -3415,6 +3418,9 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage(
           "Не удалось открыть страницу регистрации. Попробуйте ещё раз.",
         ),
+    "zolnitRegistrationEmailAliasUnsupported": MessageLookupByLibrary.simpleMessage(
+      "Псевдонимы Gmail не поддерживаются при регистрации. Используйте другой адрес.",
+    ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "Аккаунт создан, но подтвердить автоматический вход не удалось. Войдите в новый аккаунт.",
     ),

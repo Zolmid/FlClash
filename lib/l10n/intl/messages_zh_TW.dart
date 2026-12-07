@@ -2013,6 +2013,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "我同意服務條款",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "電子郵件驗證碼錯誤或已失效，請重新取得驗證碼。",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("取得協助"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "查看開通與續費訂單",
@@ -2436,6 +2439,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegister": MessageLookupByLibrary.simpleMessage("註冊"),
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage("無法開啟註冊頁，請重試。"),
+    "zolnitRegistrationEmailAliasUnsupported":
+        MessageLookupByLibrary.simpleMessage("註冊不支援 Gmail 別名，請換一個電子郵件地址。"),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "帳號已建立，但無法確認自動登入結果。請使用新帳號登入。",
     ),

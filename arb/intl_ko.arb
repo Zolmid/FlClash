@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "의견을 보내 주셔서 감사합니다.",
   "zolnitDownloadSaving": "패키지 저장 중…",
   "zolnitDownloadSaved": "패키지를 저장했습니다.",
-  "zolnitManualDownload": "설치 파일 다운로드"
+  "zolnitManualDownload": "설치 파일 다운로드",
+  "zolnitRegistrationEmailAliasUnsupported": "Gmail 별칭으로 가입할 수 없습니다. 다른 이메일 주소를 사용해 주세요.",
+  "zolnitAccountEmailCodeRejected": "이메일 인증 코드가 올바르지 않거나 만료되었습니다. 새 코드를 받은 뒤 다시 시도해 주세요."
 }

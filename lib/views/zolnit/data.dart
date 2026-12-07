@@ -133,6 +133,9 @@ String zolnitFailureText(
     'registration_browser_unavailable' =>
       text.zolnitRegistrationBrowserUnavailable,
     'registration_return_expired' => text.zolnitRegistrationReturnExpired,
+    'registration_email_alias_unsupported' =>
+      text.zolnitRegistrationEmailAliasUnsupported,
+    'account_email_code_rejected' => text.zolnitAccountEmailCodeRejected,
     'storage_unavailable' => text.zolnitSessionStorageUnavailable,
     'invalid_credentials' => text.zolnitSignInRejected,
     'second_factor_rejected' => text.zolnitSecondFactorRejected,

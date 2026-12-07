@@ -1655,5 +1655,7 @@
   "zolnitSurveyThanks": "Thank you for your feedback.",
   "zolnitDownloadSaving": "Saving the package…",
   "zolnitDownloadSaved": "Package saved.",
-  "zolnitManualDownload": "Download installers"
+  "zolnitManualDownload": "Download installers",
+  "zolnitRegistrationEmailAliasUnsupported": "Gmail aliases are not accepted for registration. Use another email address.",
+  "zolnitAccountEmailCodeRejected": "The email code is incorrect or has expired. Request a new code and try again."
 }

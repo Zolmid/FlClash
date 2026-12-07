@@ -555,6 +555,31 @@ class XboardClient {
     final message = isPlugin && statusCode >= 500
         ? null
         : _readMessage(bodyBytes);
+    if (message != null && statusCode == 400) {
+      final lower = message.toLowerCase();
+      if (path == '/api/v1/passport/auth/register' &&
+          lower.contains('gmail') &&
+          (lower.contains('alias') ||
+              lower.contains('别名') ||
+              lower.contains('別名'))) {
+        return const ClientFailure(
+          'registration_email_alias_unsupported',
+          statusCode: 400,
+        );
+      }
+      if ((path == '/api/v1/passport/auth/register' ||
+              path == '/api/v1/passport/auth/forget') &&
+          (lower == 'incorrect email verification code' ||
+              lower == '邮箱验证码错误' ||
+              lower == '邮箱验证码不正确' ||
+              lower == '電子郵件驗證碼錯誤' ||
+              lower == '驗證碼錯誤')) {
+        return const ClientFailure(
+          'account_email_code_rejected',
+          statusCode: 400,
+        );
+      }
+    }
     if (!isPlugin) {
       return ClientFailure(
         'api_error',
