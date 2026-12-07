@@ -246,7 +246,7 @@ class CommonAction extends _$CommonAction {
     final context = globalState.navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
     final text = currentAppLocalizations;
-    final useWebsite = await dialogs.showMessage(
+    final openDownloads = await dialogs.showMessage(
       context: context,
       title: text.checkUpdate,
       message: TextSpan(
@@ -257,11 +257,11 @@ class CommonAction extends _$CommonAction {
       cancelText: text.updateInstallLater,
       confirmText: text.goDownload,
     );
-    if (useWebsite == true &&
+    if (openDownloads == true &&
         ref.mounted &&
-        session.api.generation == generation) {
-      if (context.mounted)
-        await releaseDownloadPicker?.call(context, release: release);
+        session.api.generation == generation &&
+        context.mounted) {
+      await releaseDownloadPicker?.call(context, release: release);
     }
   }
 
