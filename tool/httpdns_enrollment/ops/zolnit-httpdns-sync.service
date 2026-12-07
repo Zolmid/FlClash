@@ -1,6 +1,7 @@
 [Unit]
 Description=Update the ZolNit bootstrap and origin TLS certificate
-After=caddy.service
+After=caddy.service zolnit-httpdns-firewall.service
+Requires=zolnit-httpdns-firewall.service
 
 [Service]
 Type=oneshot

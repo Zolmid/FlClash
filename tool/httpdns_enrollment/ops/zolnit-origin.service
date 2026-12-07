@@ -1,7 +1,8 @@
 [Unit]
 Description=ZolNit mTLS-only origin API
-After=network-online.target caddy.service
+After=network-online.target caddy.service zolnit-httpdns-firewall.service
 Wants=network-online.target
+Requires=zolnit-httpdns-firewall.service
 
 [Service]
 DynamicUser=yes

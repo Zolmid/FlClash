@@ -124,4 +124,4 @@ ECH 文件及交回的 core/owned_dns.go 不属于本轮 SDK 后续写入范围�
 
 全新安装在没有证书时使用正常的账号登录流程。仅当 CDN 连接尚未发送请求就失败时，登录表单才转到独立入口。入口通过源站本机 HTTPS 验证账号，沿用已有 TOTP 流程。认证完整通过后，入口向 App 生成并保存在设备安全存储中的密钥签发证书。已经登录的设备使用有效会话领取证书。证书临近过期时，App 通过现有证书和同一设备密钥续期。账号退出清除会话，不影响安装级证书。
 
-服务源码在 [Go 命令](../core/cmd/zolnit-httpdns)，部署文件位于 [HTTPDNS ops](../tool/httpdns_enrollment/ops)。服务使用现有公开域名证书，客户证书使用独立 CA。部署时将独立入口 IP 配置为 `ZOLNIT_ORIGIN_HTTPDNS_IP`，订阅客户端构建及自有 release workflow 都会将该值交给 Flutter。开启回源的构建应通过外部端口检查。登录签发使用已验证账号与设备密钥持有证明，受保护的业务端口持续要求 mTLS。
+服务源码在 [Go 命令](../core/cmd/zolnit-httpdns)，部署文件位于 [HTTPDNS ops](../tool/httpdns_enrollment/ops)。服务使用现有公开域名证书，客户证书使用独立 CA。部署时将独立入口 IP 配置为 `ZOLNIT_ORIGIN_HTTPDNS_IP`，订阅客户端构建及自有 release workflow 都会将该值交给 Flutter。开启回源的构建应通过外部端口检查。源站的防火墙服务在 `XBOARD-HOST` 的兜底丢弃规则前放行公网 IPv4 的 TCP 18443 和 18445；现有官网 80 和 443 的规则继续使用原来的策略。登录签发使用已验证账号与设备密钥持有证明，受保护的业务端口持续要求 mTLS。

@@ -1,0 +1,9 @@
+[Unit]
+Description=Allow the ZolNit HTTPS bootstrap and mTLS origin in the host firewall
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/zolnit-httpdns/addresses.conf
+ExecStart=/usr/local/libexec/zolnit-httpdns-firewall
