@@ -48,6 +48,8 @@ on:
         required: false
       ZOLNIT_ANDROID_KEY_PASSWORD:
         required: false
+      ZOLNIT_ORIGIN_HTTPDNS_IP:
+        required: false
 
 permissions:
   contents: read
@@ -124,6 +126,20 @@ jobs:
         with:
           submodules: recursive
           persist-credentials: false
+
+      - name: Configure independent HTTPDNS bootstrap
+        if: needs.select.outputs.native_ui == 'true'
+        env:
+          ZOLNIT_BOOTSTRAP_ADDRESS: ${{ secrets.ZOLNIT_ORIGIN_HTTPDNS_IP }}
+        run: |
+          if [[ -n "$ZOLNIT_BOOTSTRAP_ADDRESS" ]]; then
+            [[ "$ZOLNIT_BOOTSTRAP_ADDRESS" =~ ^[0-9A-Fa-f:.]+$ ]]
+            printf 'ZOLNIT_ORIGIN_HTTPDNS_IP=%s\n' "$ZOLNIT_BOOTSTRAP_ADDRESS" >> "$GITHUB_ENV"
+          fi
+
+      - name: Verify independent HTTPDNS access
+        if: matrix.platform == 'linux' && env.ZOLNIT_ORIGIN_HTTPDNS_IP != ''
+        run: sh tool/httpdns_enrollment/ops/zolnit-httpdns-check
 
       - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
         with:
@@ -229,9 +245,9 @@ jobs:
         if: matrix.platform != 'android'
         run: |
           if [[ "$CLIENT_SAFE_PREVIEW" == true ]]; then
-            flutter build macos --debug --dart-define=APP_ENV=dev --dart-define=SAFE_MODE=true --dart-define=ZOLNIT_DISTRIBUTION=direct --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS"
+            flutter build macos --debug --dart-define=APP_ENV=dev --dart-define=SAFE_MODE=true --dart-define=ZOLNIT_DISTRIBUTION=direct --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS" --dart-define=ZOLNIT_ORIGIN_HTTPDNS_IP="$ZOLNIT_ORIGIN_HTTPDNS_IP"
           else
-            flutter build "$TARGET_PLATFORM" --release --dart-define=APP_ENV="$CLIENT_BUILD_ENV" --dart-define=ZOLNIT_DISTRIBUTION="$ZOLNIT_DISTRIBUTION" --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS"
+            flutter build "$TARGET_PLATFORM" --release --dart-define=APP_ENV="$CLIENT_BUILD_ENV" --dart-define=ZOLNIT_DISTRIBUTION="$ZOLNIT_DISTRIBUTION" --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS" --dart-define=ZOLNIT_ORIGIN_HTTPDNS_IP="$ZOLNIT_ORIGIN_HTTPDNS_IP"
           fi
 
       - name: Compile Windows installer for validation
@@ -272,7 +288,7 @@ jobs:
         if: matrix.platform == 'android' && env.ANDROID_RELEASE != 'true'
         env:
           ANDROID_NDK_HOME: ${{ steps.ndk.outputs.ndk-path }}
-        run: flutter build apk --debug --target-platform android-arm64 --dart-define=APP_ENV=dev --dart-define=ZOLNIT_DISTRIBUTION="$ZOLNIT_DISTRIBUTION" --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS"
+        run: flutter build apk --debug --target-platform android-arm64 --dart-define=APP_ENV=dev --dart-define=ZOLNIT_DISTRIBUTION="$ZOLNIT_DISTRIBUTION" --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS" --dart-define=ZOLNIT_ORIGIN_HTTPDNS_IP="$ZOLNIT_ORIGIN_HTTPDNS_IP"
 
       - name: Reject Android release without dedicated signing
         if: matrix.platform == 'android' && env.ANDROID_RELEASE != 'true'
@@ -301,7 +317,7 @@ jobs:
             echo '::error::Signing keystore not found; provision step may have failed'
             exit 1
           fi
-          flutter build apk --release --target-platform android-arm64 --dart-define=APP_ENV=stable --dart-define=ZOLNIT_DISTRIBUTION="$ZOLNIT_DISTRIBUTION" --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS"
+          flutter build apk --release --target-platform android-arm64 --dart-define=APP_ENV=stable --dart-define=ZOLNIT_DISTRIBUTION="$ZOLNIT_DISTRIBUTION" --dart-define=ZOLNIT_NATIVE_UI="$ZOLNIT_NATIVE_UI" --dart-define=ZOLNIT_CLIENT_BUNDLE="$ZOLNIT_CLIENT_BUNDLE" --dart-define=ZOLNIT_OWNED_DNS="$ZOLNIT_OWNED_DNS" --dart-define=ZOLNIT_ORIGIN_HTTPDNS_IP="$ZOLNIT_ORIGIN_HTTPDNS_IP"
 
       - name: Test native Android contract
         if: matrix.platform == 'android' && env.ZOLNIT_NATIVE_UI == 'true'
@@ -578,6 +594,16 @@ jobs:
       RUSTUP_TOOLCHAIN: '1.99.0'
       GOTOOLCHAIN: local
     steps:
+      - name: Configure independent HTTPDNS bootstrap
+        if: needs.select.outputs.native_ui == 'true'
+        env:
+          ZOLNIT_BOOTSTRAP_ADDRESS: ${{ secrets.ZOLNIT_ORIGIN_HTTPDNS_IP }}
+        run: |
+          if [[ -n "$ZOLNIT_BOOTSTRAP_ADDRESS" ]]; then
+            [[ "$ZOLNIT_BOOTSTRAP_ADDRESS" =~ ^[0-9A-Fa-f:.]+$ ]]
+            printf 'ZOLNIT_ORIGIN_HTTPDNS_IP=%s\n' "$ZOLNIT_BOOTSTRAP_ADDRESS" >> "$GITHUB_ENV"
+          fi
+
       - name: Checkout project
         if: env.IOS_SOURCE == 'project'
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5

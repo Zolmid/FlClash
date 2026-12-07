@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'backdrop_motion.dart';
 import 'skin.dart';
 
 class ZolnitAccessPanel extends StatelessWidget {
@@ -162,7 +163,9 @@ class _BackdropLights extends StatefulWidget {
 
 class _BackdropLightsState extends State<_BackdropLights>
     with WidgetsBindingObserver {
-  final _phase = ValueNotifier<double>(0);
+  static const _frameInterval = Duration(milliseconds: 32);
+
+  final _motion = ZolnitBackdropMotion();
   Timer? _timer;
   bool _motionAllowed = false;
 
@@ -189,9 +192,14 @@ class _BackdropLightsState extends State<_BackdropLights>
     final animate =
         _motionAllowed && (state == null || state == AppLifecycleState.resumed);
     if (animate && _timer == null) {
-      final start = _phase.value;
-      _timer = Timer.periodic(const Duration(milliseconds: 125), (timer) {
-        _phase.value = start + timer.tick / 8;
+      var previousTick = 0;
+      _timer = Timer.periodic(_frameInterval, (timer) {
+        final elapsedMicros =
+            (timer.tick - previousTick) * _frameInterval.inMicroseconds;
+        previousTick = timer.tick;
+        _motion.step(
+          (elapsedMicros / Duration.microsecondsPerSecond).clamp(0, .05),
+        );
       });
     } else if (!animate) {
       _timer?.cancel();
@@ -203,7 +211,7 @@ class _BackdropLightsState extends State<_BackdropLights>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
-    _phase.dispose();
+    _motion.dispose();
     super.dispose();
   }
 
@@ -213,7 +221,7 @@ class _BackdropLightsState extends State<_BackdropLights>
       key: const ValueKey('zolnit-backdrop-lights'),
       child: CustomPaint(
         painter: _BackdropPainter(
-          _phase,
+          _motion,
           dark: widget.dark,
           muted: widget.muted,
         ),
@@ -223,68 +231,44 @@ class _BackdropLightsState extends State<_BackdropLights>
 }
 
 class _BackdropPainter extends CustomPainter {
-  _BackdropPainter(this.phase, {required this.dark, required this.muted})
-    : super(repaint: phase);
+  _BackdropPainter(this.motion, {required this.dark, required this.muted})
+    : super(repaint: motion);
 
-  final ValueNotifier<double> phase;
+  final ZolnitBackdropMotion motion;
   final bool dark;
   final bool muted;
 
+  late final _paints = [
+    for (final (color, opacity) in [
+      (const Color(0xff84a791), dark ? .22 : .50),
+      (const Color(0xff8499b5), dark ? .24 : .51),
+      (const Color(0xffc1937b), dark ? .16 : .27),
+    ])
+      Paint()..shader = _gradient(color, opacity * (muted ? .98 : 1)),
+  ];
+
+  Shader _gradient(Color color, double opacity) => RadialGradient(
+    colors: [
+      color.withValues(alpha: opacity),
+      color.withValues(alpha: opacity * .76),
+      color.withValues(alpha: opacity * .23),
+      color.withValues(alpha: 0),
+    ],
+    stops: const [0, .30, .63, 1],
+  ).createShader(const Rect.fromLTRB(-1, -1, 1, 1));
+
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint();
-    final scale = muted ? .98 : 1.0;
-    final width = size.width * 1.13;
-    final height = size.height * .78;
-    for (final (color, center, travel, opacity, period, offset) in [
-      (
-        const Color(0xff84a791),
-        const Offset(.08, .08),
-        const Offset(.24, .21),
-        dark ? .22 : .50,
-        42.0,
-        13.0,
-      ),
-      (
-        const Color(0xff8499b5),
-        const Offset(.95, .28),
-        const Offset(-.30, .25),
-        dark ? .24 : .51,
-        52.0,
-        24.0,
-      ),
-      (
-        const Color(0xffc1937b),
-        const Offset(.71, .92),
-        const Offset(-.26, -.25),
-        dark ? .16 : .27,
-        46.0,
-        31.0,
-      ),
-    ]) {
-      final progress = ((phase.value + offset) / period) % 2;
-      final drift = const Cubic(
-        .45,
-        0,
-        .55,
-        1,
-      ).transform(1 - (1 - progress).abs());
-      paint.shader = RadialGradient(
-        colors: [
-          color.withValues(alpha: opacity * scale),
-          color.withValues(alpha: opacity * scale * .76),
-          color.withValues(alpha: opacity * scale * .23),
-          color.withValues(alpha: 0),
-        ],
-        stops: const [0, .30, .63, 1],
-      ).createShader(const Rect.fromLTRB(-1, -1, 1, 1));
+    if (size.isEmpty) return;
+    for (var index = 0; index < _paints.length; index++) {
+      final center = motion.center(index);
       canvas.save();
-      canvas.translate(
-        center.dx * size.width + travel.dx * width * drift,
-        center.dy * size.height + travel.dy * height * drift,
+      canvas.translate(center.dx * size.width, center.dy * size.height);
+      canvas.scale(
+        size.width * ZolnitBackdropMotion.radiusX,
+        size.height * ZolnitBackdropMotion.radiusY,
       );
-      canvas.scale(width / 2, height / 2);
-      canvas.drawCircle(Offset.zero, 1, paint);
+      canvas.drawCircle(Offset.zero, 1, _paints[index]);
       canvas.restore();
     }
   }
@@ -293,7 +277,7 @@ class _BackdropPainter extends CustomPainter {
   bool shouldRepaint(_BackdropPainter oldDelegate) =>
       dark != oldDelegate.dark ||
       muted != oldDelegate.muted ||
-      phase != oldDelegate.phase;
+      motion != oldDelegate.motion;
 }
 
 class ZolnitAppBar extends StatelessWidget implements PreferredSizeWidget {

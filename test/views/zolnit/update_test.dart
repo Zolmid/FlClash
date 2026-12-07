@@ -14,8 +14,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../helpers/test_app.dart';
 
 const _asset = ReleaseAsset(
-  name: 'ZolNit.apk',
-  url: 'https://link.zolmid.com/client/downloads/v1.3.0/ZolNit.apk',
+  name: 'ZolNit-1.3.0-android-arm64-v8a.apk',
+  url:
+      'https://link.zolmid.com/client/downloads/v1.3.0/ZolNit-1.3.0-android-arm64-v8a.apk',
   size: 1,
   sha256: '0000000000000000000000000000000000000000000000000000000000000000',
 );
@@ -46,7 +47,8 @@ class _Actions extends CommonAction {
   }
 }
 
-Future<bool> _unavailableWebsite(Uri uri) async => false;
+Future<ReleaseManifest?> _loadRelease() async =>
+    const ReleaseManifest(tag: 'v1.3.0', notes: '', assets: [_asset]);
 
 void main() {
   ZolnitUpdateKind? kind(AppUpdateStatus status) =>
@@ -135,7 +137,7 @@ void main() {
                 child: Material(
                   child: ZolnitUpdateBanner(
                     currentVersion: '1.2.0',
-                    openWebsite: _unavailableWebsite,
+                    loadRelease: _loadRelease,
                   ),
                 ),
               ),
@@ -151,7 +153,7 @@ void main() {
     final banner = find.byKey(const ValueKey('zolnit-update-banner'));
 
     testWidgets(
-      'announcement without a package opens the canonical downloads page',
+      'announcement without a package loads the native installer list',
       (tester) async {
         await mount(tester);
         set(_status(AppUpdatePhase.announcement));
@@ -162,7 +164,7 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('zolnit-update-download')));
         await tester.pumpAndSettle();
-        expect(find.text(websiteDownloadsPageUrl), findsOneWidget);
+        expect(find.text(_asset.name), findsOneWidget);
       },
     );
 
@@ -282,7 +284,7 @@ void main() {
     });
 
     testWidgets(
-      'a denied install keeps retry and opens the official page fallback',
+      'a denied install keeps retry and offers the native installer list',
       (tester) async {
         await mount(tester);
         final staged = _status(
@@ -304,10 +306,7 @@ void main() {
         );
         await tester.tap(find.byKey(const ValueKey('zolnit-update-download')));
         await tester.pumpAndSettle();
-        expect(
-          find.text('https://link.zolmid.com/theme/ZolNit/downloads.html'),
-          findsOneWidget,
-        );
+        expect(find.text(_asset.name), findsOneWidget);
       },
     );
 

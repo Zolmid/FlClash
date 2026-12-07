@@ -1,0 +1,37 @@
+{
+	admin off
+	auto_https off
+	servers {
+		protocols h1 h2
+	}
+}
+
+https://link.zolmid.com:18443 {
+	tls {$CREDENTIALS_DIRECTORY}/public.crt {$CREDENTIALS_DIRECTORY}/public.key {
+		client_auth {
+			mode require_and_verify
+			trust_pool file {
+				pem_file {$CREDENTIALS_DIRECTORY}/client-ca.crt
+			}
+		}
+	}
+
+	@client {
+		path /api/v1/passport/auth/* /api/v1/guest/comm/config /api/v1/user/* /api/v1/client/subscribe /api/v1/zolnit/client/* /api/v1/zolnit-security/* /api/v1/zolnit-stripe/*
+		path /api/v1/passport/comm/sendEmailVerify
+		path /api/v1/zolnit-rewards/config /api/v1/zolnit-rewards/gift-card/check /api/v1/zolnit-rewards/gift-card/redeem /api/v1/zolnit-rewards/gift-card/history /api/v1/zolnit-rewards/referral-offer
+		path /api/v1/zolnit-apple/config /api/v1/zolnit-apple/prepare /api/v1/zolnit-apple/verify
+	}
+	handle @client {
+		header Cache-Control "no-store"
+		reverse_proxy https://127.0.0.1:443 {
+			header_up Host link.zolmid.com
+			transport http {
+				tls_server_name link.zolmid.com
+			}
+		}
+	}
+	handle {
+		respond 404
+	}
+}

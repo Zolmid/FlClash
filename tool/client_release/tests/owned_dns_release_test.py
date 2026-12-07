@@ -24,5 +24,27 @@ class OwnedDnsReleaseTest(unittest.TestCase):
         self.assertTrue(all('--dart-define=ZOLNIT_OWNED_DNS=' in line for line in commands))
         self.assertEqual(workflow.count("echo 'owned_dns=strict-v1'"), 2)
 
+    def test_origin_routes_cover_native_verification_rewards_and_apple_billing(self):
+        caddyfile = (ROOT / 'tool/httpdns_enrollment/ops/Caddyfile').read_text()
+        client = re.search(r'@client\s*\{([^}]+)\}', caddyfile)
+        self.assertIsNotNone(client)
+        paths = {
+            path
+            for line in client.group(1).splitlines()
+            if line.lstrip().startswith('path ')
+            for path in line.split()[1:]
+        }
+        self.assertTrue({
+            '/api/v1/passport/comm/sendEmailVerify',
+            '/api/v1/zolnit-rewards/config',
+            '/api/v1/zolnit-rewards/gift-card/check',
+            '/api/v1/zolnit-rewards/gift-card/redeem',
+            '/api/v1/zolnit-rewards/gift-card/history',
+            '/api/v1/zolnit-rewards/referral-offer',
+            '/api/v1/zolnit-apple/config',
+            '/api/v1/zolnit-apple/prepare',
+            '/api/v1/zolnit-apple/verify',
+        }.issubset(paths))
+
 if __name__ == '__main__':
     unittest.main()

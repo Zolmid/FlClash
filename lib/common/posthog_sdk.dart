@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 
 import 'posthog_error.dart';
 import 'posthog_network_context.dart';
+import 'zolnit_survey.dart';
 
 typedef _QueuedEvent = ({Map<String, Object> data, Completer<void> finished});
 
@@ -179,9 +180,79 @@ class ZolnitPosthogSdk {
     }
   }
 
+  Future<ZolnitSurvey?> survey(String moment) async {
+    final token = _token;
+    final generation = _generation;
+    if (token == null) return null;
+    final body = await _send(
+      Uri.https(zolnitPosthogRelayHost, '/api/surveys', {'token': token}),
+      null,
+      {},
+    );
+    if (body == null || generation != _generation) return null;
+    try {
+      return ZolnitSurvey.parse(body, moment, DateTime.now());
+    } on FormatException {
+      return null;
+    }
+  }
+
+  Future<bool> recordSurvey(
+    ZolnitSurvey survey, {
+    required String platform,
+    required String event,
+    required String eventId,
+    String? answer,
+  }) async {
+    final token = _token;
+    final subject = _subject;
+    final generation = _generation;
+    if (token == null ||
+        subject == null ||
+        !const {
+          'android',
+          'ios',
+          'macos',
+          'windows',
+          'linux',
+        }.contains(platform) ||
+        !const {
+          'survey shown',
+          'survey sent',
+          'survey dismissed',
+        }.contains(event) ||
+        (event == 'survey sent'
+            ? !survey.choices.contains(answer)
+            : answer != null)) {
+      return false;
+    }
+    final result = await _send(Uri.https(zolnitPosthogRelayHost, '/i/v0/e/'), {
+      'api_key': token,
+      'event': event,
+      'uuid': eventId,
+      'properties': {
+        'distinct_id': subject,
+        'surface': 'app',
+        'platform': platform,
+        'schema_version': 1,
+        'survey_moment': survey.moment,
+        r'$geoip_disable': true,
+        r'$process_person_profile': false,
+        r'$survey_id': survey.id,
+        r'$survey_iteration': ?survey.iteration,
+        if (answer != null) ...{
+          r'$survey_completed': true,
+          r'$survey_submission_id': eventId,
+          '\$survey_response_${survey.questionId}': answer,
+        },
+      },
+    }, {});
+    return generation == _generation && result != null;
+  }
+
   Future<String?> _send(
     Uri uri,
-    Object body,
+    Object? body,
     Map<String, String> headers,
   ) async {
     final client = _client;
@@ -193,14 +264,18 @@ class ZolnitPosthogSdk {
     });
     try {
       final request =
-          http.AbortableRequest('POST', uri, abortTrigger: abort.future)
+          http.AbortableRequest(
+              body == null ? 'GET' : 'POST',
+              uri,
+              abortTrigger: abort.future,
+            )
             ..followRedirects = false
             ..headers.addAll({
-              'content-type': 'application/json',
+              if (body != null) 'content-type': 'application/json',
               'user-agent': 'zolnit-app/1.0.0',
               ...headers,
-            })
-            ..body = jsonEncode(body);
+            });
+      if (body != null) request.body = jsonEncode(body);
       final response = await client.send(request).timeout(_timeout);
       if (response.statusCode != 200) return null;
       return await _readResponse(response.stream).timeout(_timeout);

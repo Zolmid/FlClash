@@ -231,6 +231,128 @@ void main() {
   });
 
   test(
+    'native survey honours eligibility, shared display lease and consent',
+    () async {
+      const service = '/api/v1/user/zolnit-telemetry';
+      const lease = '0123456789abcdef0123456789abcdef';
+      const survey = '01a223b6-ae9c-0000-82f9-1064b6205c3b';
+      const question = '8a08853e-5e58-4ea0-aecf-599834b56e13';
+      final panelCalls = <String>[];
+      final relayEvents = <Map<String, dynamic>>[];
+      http.Response response(Object data) =>
+          http.Response(jsonEncode(data), 200);
+      final session = _Session(
+        XboardClient(
+          origin: Uri.parse(ZolnitPosthog.firstParty),
+          clientPlatform: 'ios',
+          distribution: 'direct',
+          client: MockClient((request) async {
+            panelCalls.add(request.url.path);
+            expect(request.headers['authorization'], 'Bearer synthetic_A');
+            final data = switch (request.url.path) {
+              ZolnitPosthog.bootstrapPath => {
+                'project_token': 'phc_SyntheticOnly0123456789test',
+                'analytics_subject_id': 'synthetic_subject_A',
+                'survey_eligibility_path': ZolnitPosthog.surveyEligibilityPath,
+                'survey_usage_path': ZolnitPosthog.surveyUsagePath,
+              },
+              ZolnitPosthog.surveyEligibilityPath => {'moment': 'usage-7d'},
+              '$service/survey-claim' => {'moment': 'usage-7d', 'lease': lease},
+              '$service/survey-shown' => {'recorded': true},
+              _ => null,
+            };
+            if (request.url.path == '$service/survey-shown') {
+              expect(jsonDecode(request.body), {
+                'moment': 'usage-7d',
+                'lease': lease,
+              });
+            }
+            return response({'data': data});
+          }),
+        )..setAuthorization('Bearer synthetic_A'),
+      );
+      final analytics = ZolnitPosthog(
+        session: session,
+        sdk: ZolnitPosthogSdk.testing(
+          () => MockClient((request) async {
+            expect(request.url.host, 'relay.zolmid.com');
+            expect(request.headers['authorization'], isNull);
+            if (request.url.path == '/api/surveys') {
+              expect(request.method, 'GET');
+              return response({
+                'surveys': [
+                  {
+                    'type': 'popover',
+                    'id': survey,
+                    'start_date': '2025-01-01T00:00:00Z',
+                    'questions': [
+                      {
+                        'id': question,
+                        'type': 'single_choice',
+                        'question': 'What should improve?',
+                        'choices': ['Speed', 'Stability'],
+                      },
+                    ],
+                  },
+                ],
+              });
+            }
+            if (request.url.path == '/i/v0/e/') {
+              relayEvents.add(jsonDecode(request.body) as Map<String, dynamic>);
+            }
+            return response(const {});
+          }),
+        ),
+        preferences: _Preferences(),
+      );
+      addTearDown(() {
+        analytics.dispose();
+        session.dispose();
+      });
+      await _drain();
+      final offer = (await analytics.claimSurvey())!;
+      expect(offer.survey.choices, ['Speed', 'Stability']);
+      expect(await analytics.acknowledgeSurvey(offer), isTrue);
+      const eventId = '12345678-0123-4567-8123-123456789abc';
+      expect(
+        await analytics.recordSurvey(
+          offer,
+          'survey sent',
+          eventId,
+          answer: 'Injected',
+        ),
+        isFalse,
+      );
+      expect(
+        await analytics.recordSurvey(
+          offer,
+          'survey sent',
+          eventId,
+          answer: 'Speed',
+        ),
+        isTrue,
+      );
+      final properties = relayEvents.single['properties'] as Map;
+      expect(relayEvents.single['uuid'], eventId);
+      expect(properties[r'$survey_id'], survey);
+      expect(properties[r'$survey_submission_id'], eventId);
+      expect(properties['\$survey_response_$question'], 'Speed');
+      expect(properties[r'$process_person_profile'], isFalse);
+      expect(
+        panelCalls,
+        containsAllInOrder(['$service/survey-claim', '$service/survey-shown']),
+      );
+      analytics.setConsent(PosthogConsent.analytics, false);
+      expect(
+        await analytics.recordSurvey(offer, 'survey dismissed', eventId),
+        isFalse,
+      );
+      expect(await analytics.claimSurvey(), isNull);
+      expect(relayEvents, hasLength(1));
+    },
+  );
+
+  test(
     'survey usage requires a verified connection and retries a failed write',
     () async {
       var usageWrites = 0;

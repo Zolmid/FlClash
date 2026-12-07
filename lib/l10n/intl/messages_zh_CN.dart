@@ -1995,6 +1995,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "我同意服务条款",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "邮箱验证码错误或已失效，请重新获取验证码。",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("获取帮助"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "查看开通与续费订单",
@@ -2141,6 +2144,8 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("断开连接"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("正在断开…"),
+    "zolnitDownloadSaved": MessageLookupByLibrary.simpleMessage("安装包已保存。"),
+    "zolnitDownloadSaving": MessageLookupByLibrary.simpleMessage("正在保存安装包…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("邮箱"),
     "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("验证码已发送"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage("请输入有效的邮箱地址。"),
@@ -2263,6 +2268,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitLoginWebsite": MessageLookupByLibrary.simpleMessage("注册或找回密码"),
     "zolnitManageRenewals": MessageLookupByLibrary.simpleMessage("管理自动续费"),
+    "zolnitManualDownload": MessageLookupByLibrary.simpleMessage("下载安装包"),
     "zolnitManualPayment": MessageLookupByLibrary.simpleMessage("本次付款，不自动续费。"),
     "zolnitMediaService": MessageLookupByLibrary.simpleMessage("海外影音"),
     "zolnitModeChangeFailed": MessageLookupByLibrary.simpleMessage(
@@ -2413,6 +2419,8 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegister": MessageLookupByLibrary.simpleMessage("注册"),
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage("无法打开注册页，请重试。"),
+    "zolnitRegistrationEmailAliasUnsupported":
+        MessageLookupByLibrary.simpleMessage("注册不支持 Gmail 别名，请换一个邮箱地址。"),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "账号已创建，但无法确认自动登录结果。请使用新账号登录。",
     ),
@@ -2470,6 +2478,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
       "验证码无效、已使用或已过期。请换一个验证码，或重新登录。",
     ),
+    "zolnitSecurityVerification": MessageLookupByLibrary.simpleMessage("安全验证"),
+    "zolnitSecurityVerificationFailed": MessageLookupByLibrary.simpleMessage(
+      "未能完成验证，请重试。",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("选择"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("选择线路"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("发送验证码"),
@@ -2504,6 +2516,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("选择套餐"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("客服咨询"),
     "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("分享使用反馈"),
+    "zolnitSurveyThanks": MessageLookupByLibrary.simpleMessage("感谢你的反馈。"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("同步账号数据"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("账号数据已同步"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("正在同步账号数据…"),

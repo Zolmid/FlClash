@@ -7,24 +7,50 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import 'brand.dart';
 import 'glass.dart';
+import 'turnstile.dart';
+
+class ZolnitAccountVerification {
+  const ZolnitAccountVerification({this.siteKey});
+
+  final String? siteKey;
+
+  static ZolnitAccountVerification? fromConfig(Json config) {
+    final captcha = config['is_captcha'];
+    final recaptcha = config['is_recaptcha'];
+    if (captcha == 0 && (recaptcha == null || recaptcha == 0)) {
+      return const ZolnitAccountVerification();
+    }
+    final key = config['turnstile_site_key'];
+    if ((captcha == 1 || recaptcha == 1) &&
+        config['captcha_type'] == 'turnstile' &&
+        key is String &&
+        RegExp(r'^[A-Za-z0-9_-]{10,100}$').hasMatch(key)) {
+      return ZolnitAccountVerification(siteKey: key);
+    }
+    return null;
+  }
+}
 
 class ZolnitRegistrationFields {
   const ZolnitRegistrationFields({
     required this.emailCode,
     required this.inviteRequired,
     required this.terms,
+    this.verification = const ZolnitAccountVerification(),
   });
 
   final bool emailCode;
   final bool inviteRequired;
   final Uri terms;
 
+  final ZolnitAccountVerification verification;
+
   static ZolnitRegistrationFields? fromConfig(Uri origin, Json config) {
     final verify = config['is_email_verify'];
     final invite = config['is_invite_force'];
     final termsAddress = config['tos_url'];
-    if (config['is_captcha'] != 0 ||
-        (config['is_recaptcha'] != null && config['is_recaptcha'] != 0) ||
+    final verification = ZolnitAccountVerification.fromConfig(config);
+    if (verification == null ||
         (verify != 0 && verify != 1) ||
         (invite != 0 && invite != 1) ||
         termsAddress is! String ||
@@ -46,27 +72,37 @@ class ZolnitRegistrationFields {
       emailCode: verify == 1,
       inviteRequired: invite == 1,
       terms: terms,
+      verification: verification,
     );
   }
 }
 
-class ZolnitNativeRegistrationPage extends StatefulWidget {
-  const ZolnitNativeRegistrationPage({
+class ZolnitNativeAccountForm extends StatefulWidget {
+  const ZolnitNativeAccountForm.registration({
     super.key,
     required this.session,
-    required this.fields,
-  });
+    required ZolnitRegistrationFields this.fields,
+    this.verifyHuman = showZolnitTurnstile,
+  }) : recoveryVerification = null;
+
+  const ZolnitNativeAccountForm.recovery({
+    super.key,
+    required this.session,
+    this.recoveryVerification = const ZolnitAccountVerification(),
+    this.verifyHuman = showZolnitTurnstile,
+  }) : fields = null;
 
   final ZolnitSessionController session;
-  final ZolnitRegistrationFields fields;
+  final ZolnitRegistrationFields? fields;
+  final ZolnitAccountVerification? recoveryVerification;
+  final ZolnitVerifyHuman verifyHuman;
 
   @override
-  State<ZolnitNativeRegistrationPage> createState() =>
-      _ZolnitNativeRegistrationPageState();
+  State<ZolnitNativeAccountForm> createState() =>
+      _ZolnitNativeAccountFormState();
 }
 
-class _ZolnitNativeRegistrationPageState
-    extends State<ZolnitNativeRegistrationPage> {
+class _ZolnitNativeAccountFormState extends State<ZolnitNativeAccountForm> {
   final _form = GlobalKey<FormState>();
   final _email = TextEditingController();
   final _password = TextEditingController();
@@ -81,6 +117,20 @@ class _ZolnitNativeRegistrationPageState
   Timer? _resend;
 
   bool get _busy => _sending || _submitting;
+  bool get _sameAccount =>
+      mounted && widget.session.accountGeneration == _accountGeneration;
+  String? get _siteKey =>
+      (widget.fields?.verification ?? widget.recoveryVerification)?.siteKey;
+
+  Future<String?> _challenge(String siteKey) async {
+    FocusScope.of(context).unfocus();
+    try {
+      return await widget.verifyHuman(context, siteKey);
+    } catch (_) {
+      throw const ClientFailure('verification_unavailable');
+    }
+  }
+
   String get _address => _email.text.trim();
   bool get _validEmail =>
       _address.length <= 64 &&
@@ -103,7 +153,14 @@ class _ZolnitNativeRegistrationPageState
       _failure = null;
     });
     try {
-      if (await widget.session.api.sendEmailCode(address) != true) {
+      final siteKey = _siteKey;
+      final token = siteKey == null ? null : await _challenge(siteKey);
+      if (!_sameAccount || (siteKey != null && token == null)) return;
+      if (await widget.session.api.sendEmailCode(
+            address,
+            turnstileToken: token,
+          ) !=
+          true) {
         throw const ClientFailure('invalid_response');
       }
       if (!mounted || widget.session.accountGeneration != _accountGeneration) {
@@ -114,17 +171,18 @@ class _ZolnitNativeRegistrationPageState
         if (mounted) setState(() {});
       });
     } on ClientFailure catch (error) {
-      if (mounted) _failure = error.code;
+      if (_sameAccount) _failure = error.code;
     } catch (_) {
-      if (mounted) _failure = 'network';
+      if (_sameAccount) _failure = 'network';
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
-  Future<void> _register() async {
+  Future<void> _submit() async {
+    final fields = widget.fields;
     if (_busy ||
-        !_consent ||
+        (fields != null && !_consent) ||
         widget.session.authenticated ||
         widget.session.accountGeneration != _accountGeneration ||
         _form.currentState?.validate() != true) {
@@ -135,21 +193,41 @@ class _ZolnitNativeRegistrationPageState
       _failure = null;
     });
     try {
-      final register = widget.session.register({
+      final siteKey = fields?.verification.siteKey;
+      final token = siteKey == null ? null : await _challenge(siteKey);
+      if (!_sameAccount || (siteKey != null && token == null)) return;
+      final body = <String, dynamic>{
+        'turnstile_token': ?token,
         'email': _address,
         'password': _password.text,
-        if (_invite.text.trim().isNotEmpty) 'invite_code': _invite.text.trim(),
-        if (widget.fields.emailCode) 'email_code': _code.text.trim(),
-      });
-      _accountGeneration = widget.session.accountGeneration;
-      await register;
+        if (fields == null || fields.emailCode) 'email_code': _code.text.trim(),
+        if (fields != null && _invite.text.trim().isNotEmpty)
+          'invite_code': _invite.text.trim(),
+      };
+      if (fields == null) {
+        if (await widget.session.api.resetPassword(body) != true) {
+          throw const ClientFailure('invalid_response');
+        }
+      } else {
+        final register = widget.session.register(body);
+        _accountGeneration = widget.session.accountGeneration;
+        await register;
+      }
       if (!mounted || widget.session.accountGeneration != _accountGeneration) {
         return;
       }
-      if (widget.session.authenticated) {
+      if (fields == null || widget.session.authenticated) {
         Navigator.of(context).pop(true);
       } else {
         _failure = widget.session.failure ?? 'invalid_response';
+      }
+    } on ClientFailure catch (error) {
+      if (mounted && widget.session.accountGeneration == _accountGeneration) {
+        _failure = error.code;
+      }
+    } catch (_) {
+      if (mounted && widget.session.accountGeneration == _accountGeneration) {
+        _failure = 'network';
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -169,8 +247,13 @@ class _ZolnitNativeRegistrationPageState
   @override
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
+    final fields = widget.fields;
     return Scaffold(
-      appBar: ZolnitAppBar(title: Text(text.zolnitRegister)),
+      appBar: ZolnitAppBar(
+        title: Text(
+          fields == null ? text.zolnitForgotPassword : text.zolnitRegister,
+        ),
+      ),
       body: SafeArea(
         child: Align(
           alignment: Alignment.topCenter,
@@ -190,6 +273,7 @@ class _ZolnitNativeRegistrationPageState
                         spacing: 16,
                         children: [
                           TextFormField(
+                            key: const ValueKey('zolnit-account-form-email'),
                             controller: _email,
                             enabled: !_busy,
                             decoration: InputDecoration(
@@ -200,8 +284,9 @@ class _ZolnitNativeRegistrationPageState
                             validator: (_) =>
                                 _validEmail ? null : text.zolnitEmailInvalid,
                           ),
-                          if (widget.fields.emailCode) ...[
+                          if (fields == null || fields.emailCode) ...[
                             TextFormField(
+                              key: const ValueKey('zolnit-account-form-code'),
                               controller: _code,
                               enabled: !_busy,
                               decoration: InputDecoration(
@@ -232,6 +317,7 @@ class _ZolnitNativeRegistrationPageState
                             ),
                           ],
                           TextFormField(
+                            key: const ValueKey('zolnit-account-form-password'),
                             controller: _password,
                             enabled: !_busy,
                             decoration: InputDecoration(
@@ -243,45 +329,55 @@ class _ZolnitNativeRegistrationPageState
                                 ? text.zolnitPasswordTooShort
                                 : null,
                           ),
-                          TextFormField(
-                            controller: _invite,
-                            enabled: !_busy,
-                            decoration: InputDecoration(
-                              labelText: text.zolnitInviteCode,
-                            ),
-                            validator: (value) =>
-                                widget.fields.inviteRequired &&
-                                    (value?.trim().isEmpty ?? true)
-                                ? text.zolnitInviteCode
-                                : null,
-                          ),
-                          CheckboxListTile(
-                            value: _consent,
-                            contentPadding: EdgeInsets.zero,
-                            onChanged: _busy
-                                ? null
-                                : (value) =>
-                                      setState(() => _consent = value == true),
-                            title: Text(text.zolnitAcceptRegistrationTerms),
-                          ),
-                          TextButton(
-                            onPressed: () => unawaited(
-                              launchUrl(
-                                widget.fields.terms,
-                                mode: LaunchMode.externalApplication,
+                          if (fields != null) ...[
+                            TextFormField(
+                              controller: _invite,
+                              enabled: !_busy,
+                              decoration: InputDecoration(
+                                labelText: text.zolnitInviteCode,
                               ),
+                              validator: (value) =>
+                                  fields.inviteRequired &&
+                                      (value?.trim().isEmpty ?? true)
+                                  ? text.zolnitInviteCode
+                                  : null,
                             ),
-                            child: Text(text.zolnitReadRegistrationTerms),
-                          ),
-                          ZolnitFailureMessage(
-                            code: _failure,
-                            serverMessage: widget.session.failureMessage,
-                          ),
+                            CheckboxListTile(
+                              value: _consent,
+                              contentPadding: EdgeInsets.zero,
+                              onChanged: _busy
+                                  ? null
+                                  : (value) => setState(
+                                      () => _consent = value == true,
+                                    ),
+                              title: Text(text.zolnitAcceptRegistrationTerms),
+                            ),
+                            TextButton(
+                              onPressed: () => unawaited(
+                                launchUrl(
+                                  fields.terms,
+                                  mode: LaunchMode.externalApplication,
+                                ),
+                              ),
+                              child: Text(text.zolnitReadRegistrationTerms),
+                            ),
+                          ],
+                          if (_failure == 'verification_unavailable')
+                            Text(text.zolnitSecurityVerificationFailed)
+                          else
+                            ZolnitFailureMessage(
+                              code: _failure,
+                              serverMessage: widget.session.failureMessage,
+                            ),
                           FilledButton(
-                            onPressed: !_consent || _busy
+                            onPressed: _busy || (fields != null && !_consent)
                                 ? null
-                                : () => unawaited(_register()),
-                            child: Text(text.zolnitRegister),
+                                : () => unawaited(_submit()),
+                            child: Text(
+                              fields == null
+                                  ? text.confirm
+                                  : text.zolnitRegister,
+                            ),
                           ),
                         ],
                       ),

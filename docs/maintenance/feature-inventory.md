@@ -10,7 +10,7 @@
 |---|---|---|---|---|---|---|
 | 登录 | [auth.dart](../../lib/views/zolnit/auth.dart)；启动恢复 | `ZolnitSessionController`；安全存储 | 全平台 | `test/views/zolnit/auth_test.dart`，`auth_restore_test.dart` | 存在、可达、验证（widget） | keep |
 | 注册返回 | `zolnit://auth/register`（[link.dart](../../lib/common/link.dart)）→ [application.dart](../../lib/application.dart) 第 139 行 | [providers/zolnit_registration.dart](../../lib/providers/zolnit_registration.dart) `accept` | 全平台 | `test/views/zolnit/auth_test.dart` 的 PKCE callback 与 `test/common/link_test.dart` | 存在、可达、已有单元测试 | keep |
-| 网页单点登录 | [web_session.dart](../../packages/zolnit_client/lib/src/web_session.dart)；[providers/zolnit_web_session.dart](../../lib/providers/zolnit_web_session.dart) | `ZolnitWebSessionCoordinator`；一次性授权码和浏览器短期会话 | 第一方 landing 页；账号变化关闭浏览器，失败用无凭据 fallback | 包内 `web_session_coordinator_test.dart` | 存在、首页/更新入口可达；不需要 App 深链返回 | keep |
+| 关于与官网 | [偏好设置](../../lib/views/zolnit/preferences.dart) 的「关于」；[首页入口](../../lib/views/zolnit/home.dart) | App 安装版本 | 版本信息在 App 内显示，显式官网入口使用系统浏览器 | [preferences_test.dart](../../test/views/zolnit/preferences_test.dart) | 存在、可达、验证（widget、iOS 模拟器） | keep |
 | 会话安全存储 | 登录与退出 | `session_vault.dart`；钥匙串（插件默认服务名） | 平台钥匙串 | `test/providers/zolnit_vault_test.dart` | 存在、可达、验证（单元） | keep |
 | 订阅 bundle 同步 | 启动与同步动作 | `zolnitSyncCurrentClientBundleProvider`；Drift profile | 自动同步由 `ZOLNIT_CLIENT_BUNDLE` 控制；全平台 | `test/providers/zolnit_bundle_test.dart`，`zolnit_profile_test.dart` | 存在、启用取决于编译参数、验证（单元） | keep |
 | 签名订阅 v2 与撤销 | bundle 同步的内部路径 | `SignedSubscriptionVerifier`；随 Core 打包的 trust 资源 | 全平台 | `packages/zolnit_client/test/signed_subscription_test.dart` | 存在、可达、验证（单元） | keep |

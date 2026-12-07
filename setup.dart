@@ -107,6 +107,7 @@ Future<void> main(List<String> args) async {
         createBuildEnvironment(
           env,
           distribution: Platform.environment['ZOLNIT_DISTRIBUTION'] ?? '',
+          originHttpDnsIp: Platform.environment['ZOLNIT_ORIGIN_HTTPDNS_IP'],
           nativeUi: Platform.environment['ZOLNIT_NATIVE_UI'] == 'true',
           clientBundle: Platform.environment['ZOLNIT_CLIENT_BUNDLE'] == 'true',
           routingObservation:
@@ -257,17 +258,26 @@ Map<String, String> createBuildEnvironment(
   String env, {
   String? arch,
   String distribution = '',
+  String? originHttpDnsIp,
   bool nativeUi = false,
   bool clientBundle = false,
   bool routingObservation = false,
 }) {
   final packageArch = arch == null ? null : parsePackageArchitecture(arch).name;
+  final ownedDns = nativeUi || clientBundle || distribution == 'direct';
+  if (ownedDns &&
+      originHttpDnsIp != null &&
+      originHttpDnsIp.isNotEmpty &&
+      InternetAddress.tryParse(originHttpDnsIp) == null) {
+    throw ArgumentError('ZOLNIT_ORIGIN_HTTPDNS_IP must be an IP address');
+  }
   return {
     'APP_ENV': env,
     'APP_ARCH': ?packageArch,
     if (distribution.isNotEmpty) 'ZOLNIT_DISTRIBUTION': distribution,
-    if (nativeUi || clientBundle || distribution == 'direct')
-      'ZOLNIT_OWNED_DNS': zolnitReleaseOwnedDns,
+    if (ownedDns) 'ZOLNIT_OWNED_DNS': zolnitReleaseOwnedDns,
+    if (ownedDns && originHttpDnsIp != null && originHttpDnsIp.isNotEmpty)
+      'ZOLNIT_ORIGIN_HTTPDNS_IP': originHttpDnsIp,
     if (nativeUi) 'ZOLNIT_NATIVE_UI': 'true',
     if (clientBundle) 'ZOLNIT_CLIENT_BUNDLE': 'true',
     if (routingObservation) 'ZOLNIT_ROUTING_OBSERVATION': 'true',
@@ -433,6 +443,7 @@ Future<int> _package(
         env,
         arch: platform == 'android' ? null : arch,
         distribution: Platform.environment['ZOLNIT_DISTRIBUTION'] ?? '',
+        originHttpDnsIp: Platform.environment['ZOLNIT_ORIGIN_HTTPDNS_IP'],
         nativeUi: Platform.environment['ZOLNIT_NATIVE_UI'] == 'true',
         clientBundle: Platform.environment['ZOLNIT_CLIENT_BUNDLE'] == 'true',
         routingObservation:
@@ -489,14 +500,7 @@ Future<int> _package(
     runInShell: Platform.isWindows,
   );
 
-  process.stdout.listen((data) {
-    stdout.write(utf8.decode(data));
-  });
-  process.stderr.listen((data) {
-    stderr.write(utf8.decode(data));
-  });
-  final exitCode = await process.exitCode;
-  return exitCode;
+  return _forwardProcessOutput(process);
 }
 
 String _detectArch() {
@@ -670,13 +674,7 @@ Future<int> _runLinuxDependencyCommand(List<String> command) async {
   ];
   stdout.writeln('exec: sudo ${sudoCommand.join(' ')}');
   final result = await Process.start('sudo', sudoCommand);
-  result.stdout.listen((data) {
-    stdout.write(utf8.decode(data));
-  });
-  result.stderr.listen((data) {
-    stderr.write(utf8.decode(data));
-  });
-  final exitCode = await result.exitCode;
+  final exitCode = await _forwardProcessOutput(result);
   if (exitCode != 0) {
     stderr.writeln('Linux dependency command failed with exit code $exitCode.');
   }
@@ -689,21 +687,14 @@ Future<int> packageIOSNoSign({
   String? iosDevelopmentTeam,
   required bool verbose,
 }) async {
-  final process = await Process.start('flutter', [
+  final buildExit = await _runFlutter([
     if (verbose) '--verbose',
     'build',
     'ios',
     '--release',
     '--no-codesign',
     '--dart-define-from-file=env.json',
-  ], workingDirectory: rootDir);
-  process.stdout.listen((data) {
-    stdout.write(systemEncoding.decode(data));
-  });
-  process.stderr.listen((data) {
-    stderr.write(systemEncoding.decode(data));
-  });
-  final buildExit = await process.exitCode;
+  ], rootDir);
   if (buildExit != 0) return buildExit;
 
   final appDir = Directory(
@@ -922,7 +913,13 @@ Future<int> _runFlutter(List<String> arguments, String rootDir) async {
     arguments,
     workingDirectory: rootDir,
   );
-  process.stdout.listen((data) => stdout.write(systemEncoding.decode(data)));
-  process.stderr.listen((data) => stderr.write(systemEncoding.decode(data)));
+  return _forwardProcessOutput(process);
+}
+
+Future<int> _forwardProcessOutput(Process process) async {
+  await Future.wait([
+    stdout.addStream(process.stdout),
+    stderr.addStream(process.stderr),
+  ]);
   return process.exitCode;
 }

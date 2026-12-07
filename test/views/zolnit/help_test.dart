@@ -108,7 +108,6 @@ void main() {
   ) async {
     const ticket = '00000000-0000-4000-8000-000000000001';
     const message = '00000000-0000-4000-8000-000000000002';
-    var opens = 0;
     var replies = 0;
     harness.panel = (request) {
       final path = request.url.path;
@@ -149,10 +148,7 @@ void main() {
       ZolnitSkin.android,
       child: ZolnitHelpPage(
         session: harness.session,
-        openWebSupport: () async {
-          opens++;
-          return true;
-        },
+        preferConversations: true,
       ),
     );
 
@@ -164,7 +160,6 @@ void main() {
     await tester.tap(find.widgetWithText(FilledButton, '发送'));
     await tester.pumpAndSettle();
     expect(replies, 1);
-    expect(opens, 0);
 
     await harness.session.logout();
     await tester.pumpAndSettle();
@@ -172,10 +167,9 @@ void main() {
     expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('rejected native support session never opens the WebView', (
+  testWidgets('rejected native support does not open a second support flow', (
     tester,
   ) async {
-    var opens = 0;
     harness.panel = (request) =>
         request.url.path.endsWith('/telemetry/support/tickets')
         ? http.Response('{"error":"unauthenticated"}', 401)
@@ -185,21 +179,17 @@ void main() {
       ZolnitSkin.android,
       child: ZolnitHelpPage(
         session: harness.session,
-        openWebSupport: () async {
-          opens++;
-          return false;
-        },
+        preferConversations: true,
       ),
     );
     await tester.tap(find.text('发起咨询'));
     await waitFor(tester, find.text('暂时无法打开在线客服，请重试。'));
-    expect(opens, 0);
+    expect(find.byType(TextField), findsNothing);
   });
 
-  testWidgets('support web failure offers the native ticket composer', (
+  testWidgets('unavailable conversation API opens the native ticket composer', (
     tester,
   ) async {
-    var opens = 0;
     harness.panel = (request) => request.url.path.endsWith('/ticket/fetch')
         ? zolnitJson([])
         : zolnitPanelFixture(request);
@@ -208,21 +198,12 @@ void main() {
       ZolnitSkin.android,
       child: ZolnitHelpPage(
         session: harness.session,
-        openWebSupport: () async {
-          opens++;
-          return false;
-        },
+        preferConversations: true,
       ),
     );
     await tester.tap(find.text('发起咨询'));
-    await waitFor(tester, find.text('暂时无法打开在线客服，请重试。'));
-    expect(opens, 1);
-    final fallback = find.widgetWithText(TextButton, '使用应用内工单');
-    expect(fallback, findsOneWidget);
-    await tester.tap(fallback);
-    await tester.pumpAndSettle();
+    await waitFor(tester, find.byType(TextField));
     expect(find.byType(TextField), findsOneWidget);
-    expect(opens, 1);
     expect(
       harness.requests.any((r) => r.url.path.endsWith('/ticket/save')),
       isFalse,

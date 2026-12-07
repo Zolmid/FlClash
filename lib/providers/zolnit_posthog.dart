@@ -13,6 +13,7 @@ import '../common/posthog_network_context.dart';
 import '../common/posthog_replay.dart';
 import '../common/posthog_sdk.dart';
 import '../common/system.dart';
+import '../common/zolnit_survey.dart';
 import '../state.dart';
 import 'route_state.dart';
 import 'zolnit.dart';
@@ -29,6 +30,12 @@ final zolnitPosthogProvider = Provider<ZolnitPosthog>((ref) {
   );
   ref.onDispose(controller.dispose);
   return controller;
+});
+
+typedef ZolnitSurveyOffer = ({
+  ZolnitSurvey survey,
+  String lease,
+  int generation,
 });
 
 class ZolnitPosthog extends ChangeNotifier {
@@ -552,6 +559,72 @@ class ZolnitPosthog extends ChangeNotifier {
     } finally {
       if (captureGeneration() == revision) _surveyUsagePending = false;
     }
+  }
+
+  // Use the shared website ledger to claim and acknowledge the same moment
+  // from either surface. The App eligibility endpoint remains the entry gate.
+  static const _surveyLedger = '/api/v1/user/zolnit-telemetry';
+
+  Future<ZolnitSurveyOffer?> claimSurvey() async {
+    final generation = captureGeneration();
+    final moment = _surveyMoment;
+    if (!_surveyEnabled || generation == null || moment == null) return null;
+    final survey = await sdk.survey(moment);
+    if (survey == null ||
+        captureGeneration() != generation ||
+        _surveyMoment != moment) {
+      return null;
+    }
+    try {
+      final claim = await session.api.request(
+        '$_surveyLedger/survey-claim',
+        method: 'POST',
+        body: {'moment': moment},
+      );
+      if (captureGeneration() != generation) return null;
+      if (claim case {
+        'moment': final String selected,
+        'lease': final String lease,
+      } when selected == moment && RegExp(r'^[a-f0-9]{32}$').hasMatch(lease)) {
+        return (survey: survey, lease: lease, generation: generation);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  Future<bool> acknowledgeSurvey(ZolnitSurveyOffer offer) async {
+    if (captureGeneration() != offer.generation) return false;
+    try {
+      final shown = await session.api.request(
+        '$_surveyLedger/survey-shown',
+        method: 'POST',
+        body: {'moment': offer.survey.moment, 'lease': offer.lease},
+      );
+      return captureGeneration() == offer.generation &&
+          shown is Json &&
+          shown['recorded'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> recordSurvey(
+    ZolnitSurveyOffer offer,
+    String event,
+    String id, {
+    String? answer,
+  }) async {
+    final platform = session.api.clientPlatform;
+    if (captureGeneration() != offer.generation || platform == null) {
+      return false;
+    }
+    return sdk.recordSurvey(
+      offer.survey,
+      platform: platform,
+      event: event,
+      eventId: id,
+      answer: answer,
+    );
   }
 
   Future<void> refreshSurveyEligibility() async {

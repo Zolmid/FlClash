@@ -246,7 +246,7 @@ class CommonAction extends _$CommonAction {
     final context = globalState.navigatorKey.currentContext;
     if (context == null || !context.mounted) return;
     final text = currentAppLocalizations;
-    final useWebsite = await dialogs.showMessage(
+    final openDownloads = await dialogs.showMessage(
       context: context,
       title: text.checkUpdate,
       message: TextSpan(
@@ -257,12 +257,11 @@ class CommonAction extends _$CommonAction {
       cancelText: text.updateInstallLater,
       confirmText: text.goDownload,
     );
-    if (useWebsite == true &&
+    if (openDownloads == true &&
         ref.mounted &&
-        session.api.generation == generation) {
-      await ref
-          .read(zolnitWebSessionProvider)
-          .open(Uri.parse(websiteDownloadsPageUrl));
+        session.api.generation == generation &&
+        context.mounted) {
+      await releaseDownloadPicker?.call(context, release: release);
     }
   }
 
@@ -532,11 +531,9 @@ class CommonAction extends _$CommonAction {
         if (directIos) {
           await installIosDeviceUpdate(release);
         } else if (plan == null || !updatesInApp) {
-          final target = browserDownloadUri(plan, release: release);
-          if (target.toString() == websiteDownloadsPageUrl) {
-            unawaited(ref.read(zolnitWebSessionProvider).open(target));
-          } else {
-            unawaited(launchUrl(target));
+          final context = globalState.navigatorKey.currentContext;
+          if (context != null && context.mounted) {
+            await releaseDownloadPicker?.call(context, release: release);
           }
         } else {
           await globalState.safeRun(

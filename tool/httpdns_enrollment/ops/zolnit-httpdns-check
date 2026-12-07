@@ -1,0 +1,31 @@
+#!/bin/sh
+set -eu
+
+host=link.zolmid.com
+case "${ZOLNIT_ORIGIN_HTTPDNS_IP:?missing bootstrap IP}" in
+    *:*) address="[$ZOLNIT_ORIGIN_HTTPDNS_IP]" ;;
+    *) address="$ZOLNIT_ORIGIN_HTTPDNS_IP" ;;
+esac
+
+status() {
+    port=$1
+    path=$2
+    curl --noproxy '*' --silent --max-time 10 --connect-timeout 5 \
+        --resolve "$host:$port:$address" --output /dev/null --write-out '%{http_code}' \
+        "https://$host:$port$path"
+}
+
+root=$(status 18445 /) || { echo 'Independent HTTPDNS TLS is unreachable'; exit 1; }
+lookup=$(status 18445 '/v1/fallback?host=link.zolmid.com') || { echo 'HTTPDNS lookup did not return an HTTPS response'; exit 1; }
+if test "$root" != 404 || test "$lookup" != 403; then
+    echo 'Independent HTTPDNS accepted an anonymous request or returned an unexpected status'
+    exit 1
+fi
+
+result=0
+origin=$(status 18443 '/api/v1/user/info') || result=$?
+if test "$origin" != 000 || { test "$result" != 35 && test "$result" != 56; }; then
+    echo 'The source did not reject a client without an mTLS certificate'
+    exit 1
+fi
+echo 'Independent HTTPDNS is reachable, and anonymous HTTPDNS and origin traffic was rejected.'

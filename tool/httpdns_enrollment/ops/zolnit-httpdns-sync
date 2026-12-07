@@ -1,0 +1,36 @@
+#!/bin/sh
+set -eu
+umask 077
+
+state=/etc/zolnit-httpdns
+source_cert=$(find /var/lib/caddy -type f -name link.zolmid.com.crt -print -quit)
+test -n "$source_cert"
+source_key=${source_cert%.crt}.key
+if cmp -s "$source_cert" "$state/public.crt" && cmp -s "$source_key" "$state/public.key"; then
+    exit 0
+fi
+
+stage=$(mktemp -d "$state/.public.XXXXXXXX")
+trap 'rm -rf "$stage"' EXIT
+install -m 0600 "$source_cert" "$stage/public.crt"
+install -m 0600 "$source_key" "$stage/public.key"
+openssl x509 -in "$stage/public.crt" -noout -checkhost link.zolmid.com -checkend 86400 > /dev/null
+openssl x509 -in "$stage/public.crt" -noout -pubkey > "$stage/certificate-public-key"
+openssl pkey -in "$stage/public.key" -pubout > "$stage/private-public-key"
+cmp -s "$stage/certificate-public-key" "$stage/private-public-key"
+
+if test -f "$state/public.crt" && test -f "$state/public.key"; then
+    cp -p "$state/public.crt" "$stage/previous.crt"
+    cp -p "$state/public.key" "$stage/previous.key"
+fi
+
+mv "$stage/public.crt" "$state/public.crt"
+mv "$stage/public.key" "$state/public.key"
+if ! systemctl try-restart zolnit-httpdns.service zolnit-origin.service; then
+    if test -f "$stage/previous.crt" && test -f "$stage/previous.key"; then
+        mv "$stage/previous.crt" "$state/public.crt"
+        mv "$stage/previous.key" "$state/public.key"
+        systemctl try-restart zolnit-httpdns.service zolnit-origin.service || true
+    fi
+    exit 1
+fi

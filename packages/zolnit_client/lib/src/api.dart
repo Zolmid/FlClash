@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 
 import 'http_client.dart';
 import 'owned_dns.dart';
+import 'origin_httpdns.dart';
 import 'request_failure.dart';
 import 'security_login.dart';
 
@@ -111,6 +112,7 @@ class XboardClient {
     this.distribution,
     this.userAgent = 'ZolNit/0',
     this.contentLanguage,
+    this.originHttpDns,
   }) : _client = client ?? createClient(origin: origin),
        origin = _validateOrigin(origin) {
     if ((clientPlatform != null &&
@@ -135,6 +137,7 @@ class XboardClient {
   final String? distribution;
   final String userAgent;
   final String Function()? contentLanguage;
+  final ZolnitOriginHttpDns? originHttpDns;
   String? _authorization;
   int _generation = 0;
   bool _closed = false;
@@ -208,6 +211,18 @@ class XboardClient {
       ownedDnsBinding?.setAuthorization(value);
     }
     _generation++;
+    final generation = _generation;
+    if (origin.origin == zolnitSecurityOrigin) {
+      originHttpDns?.setAuthorization(
+        value,
+        headers: {
+          'User-Agent': userAgent,
+          'X-ZolNit-Platform': ?clientPlatform,
+          'X-ZolNit-Distribution': ?distribution,
+        },
+        current: () => !_closed && generation == _generation,
+      );
+    }
   }
 
   Future<dynamic> request(
@@ -258,8 +273,29 @@ class XboardClient {
     int? statusCode;
     try {
       final response = await (() async {
-        final stream = await _client.send(request);
-        return http.Response.fromStream(stream);
+        try {
+          final stream = await _client.send(request);
+          return await http.Response.fromStream(stream);
+        } on OriginEnrollmentRequired {
+          final httpDns = originHttpDns;
+          final mode = zolnitOriginLoginMode(request.url, method);
+          if (authenticated ||
+              mode == null ||
+              httpDns == null ||
+              body == null) {
+            rethrow;
+          }
+          final bootstrap = await httpDns.bootstrapSession(
+            mode: mode,
+            credentials: body,
+            headers: request.headers,
+            current: () => !_closed && generation == _generation,
+          );
+          return http.Response.bytes(
+            utf8.encode(jsonEncode(bootstrap.result)),
+            bootstrap.status,
+          );
+        }
       })().timeout(timeout);
       statusCode = response.statusCode;
       if (_closed || generation != _generation) {
@@ -285,10 +321,10 @@ class XboardClient {
           bodyBytes: response.bodyBytes,
         );
       }
-      final body = utf8.decode(response.bodyBytes);
+      final responseText = utf8.decode(response.bodyBytes);
       final value = response.bodyBytes.length > 65536
-          ? await compute(jsonDecode, body)
-          : jsonDecode(body);
+          ? await compute(jsonDecode, responseText)
+          : jsonDecode(responseText);
       if (_closed || generation != _generation) {
         throw const ClientFailure('superseded');
       }
@@ -302,8 +338,9 @@ class XboardClient {
         throw const ClientFailure('superseded');
       }
       if (error is ClientFailure) rethrow;
-      if (error is RequestNotSent)
+      if (error is RequestNotSent) {
         throw const ClientFailure('request_not_sent');
+      }
       if (error is TimeoutException) throw const ClientFailure('timeout');
       if (error is FormatException) {
         throw ClientFailure('invalid_response', statusCode: statusCode);
@@ -554,6 +591,31 @@ class XboardClient {
     final message = isPlugin && statusCode >= 500
         ? null
         : _readMessage(bodyBytes);
+    if (message != null && statusCode == 400) {
+      final lower = message.toLowerCase();
+      if (path == '/api/v1/passport/auth/register' &&
+          lower.contains('gmail') &&
+          (lower.contains('alias') ||
+              lower.contains('别名') ||
+              lower.contains('別名'))) {
+        return const ClientFailure(
+          'registration_email_alias_unsupported',
+          statusCode: 400,
+        );
+      }
+      if ((path == '/api/v1/passport/auth/register' ||
+              path == '/api/v1/passport/auth/forget') &&
+          (lower == 'incorrect email verification code' ||
+              lower == '邮箱验证码错误' ||
+              lower == '邮箱验证码不正确' ||
+              lower == '電子郵件驗證碼錯誤' ||
+              lower == '驗證碼錯誤')) {
+        return const ClientFailure(
+          'account_email_code_rejected',
+          statusCode: 400,
+        );
+      }
+    }
     if (!isPlugin) {
       return ClientFailure(
         'api_error',
@@ -719,12 +781,13 @@ class XboardClient {
     authenticated: false,
   );
 
-  Future<dynamic> sendEmailCode(String email) => request(
-    '/api/v1/passport/comm/sendEmailVerify',
-    method: 'POST',
-    body: {'email': email},
-    authenticated: false,
-  );
+  Future<dynamic> sendEmailCode(String email, {String? turnstileToken}) =>
+      request(
+        '/api/v1/passport/comm/sendEmailVerify',
+        method: 'POST',
+        body: {'email': email, 'turnstile_token': ?turnstileToken},
+        authenticated: false,
+      );
 
   Future<dynamic> resetPassword(Json fields) => request(
     '/api/v1/passport/auth/forget',
@@ -884,6 +947,7 @@ class XboardClient {
     _authorization = null;
     if (origin.host == 'link.zolmid.com') {
       ownedDnsBinding?.setAuthorization(null);
+      originHttpDns?.setAuthorization(null, current: () => false);
     }
     _liveReads = null;
     _generation++;

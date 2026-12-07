@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:zolnit_client/src/http_client_io.dart';
+import 'package:zolnit_client/src/origin_httpdns.dart';
 import 'package:zolnit_client/src/owned_dns.dart';
 import 'package:zolnit_client/src/request_failure.dart';
 
@@ -21,6 +22,34 @@ class _AmbientProxyOverrides extends HttpOverrides {
 }
 
 void main() {
+  test('Android direct sign-in dispatches credentials only once', () async {
+    final uri = Uri.parse('https://link.zolmid.com/api/v1/passport/auth/login');
+    var native = 0;
+    var direct = 0;
+    final client = AndroidFirstPartyClient(
+      nativeRequest: (_, _) async {
+        native++;
+        return null;
+      },
+      fallback: MockClient((request) async {
+        direct++;
+        expect(request.url, uri);
+        expect(request.body, '{"email":"fixture@example.invalid"}');
+        return http.Response('{}', 401);
+      }),
+      preferDirect: (request) async =>
+          zolnitOriginLoginMode(request.url, request.method) == 'password',
+    );
+    addTearDown(client.close);
+    final result = await client.post(
+      uri,
+      body: '{"email":"fixture@example.invalid"}',
+    );
+    expect(result.statusCode, 401);
+    expect(direct, 1);
+    expect(native, 0);
+  });
+
   test('Android queue saturation rejects before native dispatch', () async {
     final pending = <Completer<Object?>>[];
     final client = AndroidFirstPartyClient(

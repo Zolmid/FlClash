@@ -1649,5 +1649,13 @@
   "zolnitDiagnosticsConsentDescription": "Partage les résultats et délais de connexion avec PostHog aux États-Unis.",
   "zolnitSurveyFeedback": "Donner mon avis",
   "zolnitUseNativeTicket": "Utiliser le formulaire de l’application",
-  "zolnitWebSupportUnavailable": "Impossible d’ouvrir l’assistance en ligne. Réessayez."
+  "zolnitWebSupportUnavailable": "Impossible d’ouvrir l’assistance en ligne. Réessayez.",
+  "zolnitSecurityVerification": "Vérification de sécurité",
+  "zolnitSecurityVerificationFailed": "Vérification impossible. Veuillez réessayer.",
+  "zolnitSurveyThanks": "Merci pour votre retour.",
+  "zolnitDownloadSaving": "Enregistrement du paquet…",
+  "zolnitDownloadSaved": "Paquet enregistré.",
+  "zolnitManualDownload": "Télécharger les programmes d’installation",
+  "zolnitRegistrationEmailAliasUnsupported": "Les alias Gmail ne sont pas acceptés à l’inscription. Utilisez une autre adresse e-mail.",
+  "zolnitAccountEmailCodeRejected": "Le code envoyé par e-mail est incorrect ou a expiré. Demandez un nouveau code et réessayez."
 }

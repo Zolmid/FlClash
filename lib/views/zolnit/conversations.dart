@@ -13,13 +13,11 @@ class ZolnitConversationsPage extends StatefulWidget {
     required this.session,
     required this.initialTickets,
     required this.generation,
-    required this.openWebSupport,
   });
 
   final ZolnitSessionController session;
   final ZolnitConversationList initialTickets;
   final int generation;
-  final Future<bool> Function() openWebSupport;
 
   @override
   State<ZolnitConversationsPage> createState() =>
@@ -75,7 +73,6 @@ class _ZolnitConversationsPageState extends State<ZolnitConversationsPage> {
         session: widget.session,
         generation: widget.generation,
         ticket: ticket,
-        openWebSupport: widget.openWebSupport,
       ),
     );
     if (_current) await _load();
@@ -135,13 +132,11 @@ class _ConversationPage extends StatefulWidget {
     required this.session,
     required this.generation,
     required this.ticket,
-    required this.openWebSupport,
   });
 
   final ZolnitSessionController session;
   final String? ticket;
   final int generation;
-  final Future<bool> Function() openWebSupport;
 
   @override
   State<_ConversationPage> createState() => _ConversationPageState();
@@ -272,10 +267,12 @@ class _ConversationPageState extends State<_ConversationPage> {
                 ),
               ),
               if (_sendFailed) Text(text.zolnitConversationSendUnconfirmed),
-              if (_readFailed || _sendFailed)
+              if (_readFailed || (_sendFailed && _ticket != null))
                 TextButton(
-                  onPressed: () => unawaited(widget.openWebSupport()),
-                  child: Text(text.zolnitLoginWebsite),
+                  onPressed: _loading || _sending
+                      ? null
+                      : () => unawaited(_load()),
+                  child: Text(text.zolnitRefresh),
                 ),
               FilledButton(
                 onPressed: _sending || _loading

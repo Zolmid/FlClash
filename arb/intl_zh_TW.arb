@@ -1649,5 +1649,13 @@
   "zolnitDiagnosticsConsentDescription": "向美國的 PostHog 分享連線結果和耗時。",
   "zolnitSurveyFeedback": "分享使用意見",
   "zolnitUseNativeTicket": "使用應用程式內工單",
-  "zolnitWebSupportUnavailable": "暫時無法開啟線上客服，請重試。"
+  "zolnitWebSupportUnavailable": "暫時無法開啟線上客服，請重試。",
+  "zolnitSecurityVerification": "安全驗證",
+  "zolnitSecurityVerificationFailed": "未能完成驗證，請重試。",
+  "zolnitSurveyThanks": "感謝你的回饋。",
+  "zolnitDownloadSaving": "正在儲存安裝套件…",
+  "zolnitDownloadSaved": "安裝套件已儲存。",
+  "zolnitManualDownload": "下載安裝套件",
+  "zolnitRegistrationEmailAliasUnsupported": "註冊不支援 Gmail 別名，請換一個電子郵件地址。",
+  "zolnitAccountEmailCodeRejected": "電子郵件驗證碼錯誤或已失效，請重新取得驗證碼。"
 }

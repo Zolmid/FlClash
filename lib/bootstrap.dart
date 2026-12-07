@@ -16,6 +16,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/zolnit/manual_download.dart';
 import 'package:fl_clash/views/navigation.dart';
 import 'package:fl_clash/views/zolnit/notes.dart';
 import 'package:fl_clash/views/zolnit/update.dart';
@@ -50,6 +51,7 @@ class Bootstrap {
     trayPort = appTray;
     navigationPort = navigation;
     releaseNotesPort = const ZolnitReleaseNotesPort();
+    releaseDownloadPicker = openZolnitDownloads;
     iosUpdateDevicePicker = showIosUpdateDevicePicker;
     final dynamicColor = await _initDynamicColor();
     return _initData(version, dynamicColor, overrides);

@@ -2640,6 +2640,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
       "I accept the Terms of Service",
     ),
+    "zolnitAccountEmailCodeRejected": MessageLookupByLibrary.simpleMessage(
+      "The email code is incorrect or has expired. Request a new code and try again.",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("Get help"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "View activation and renewal orders",
@@ -2829,6 +2832,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage(
       "Disconnecting…",
+    ),
+    "zolnitDownloadSaved": MessageLookupByLibrary.simpleMessage(
+      "Package saved.",
+    ),
+    "zolnitDownloadSaving": MessageLookupByLibrary.simpleMessage(
+      "Saving the package…",
     ),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("Email"),
     "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("Code sent"),
@@ -3026,6 +3035,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitManageRenewals": MessageLookupByLibrary.simpleMessage(
       "Manage automatic renewal",
     ),
+    "zolnitManualDownload": MessageLookupByLibrary.simpleMessage(
+      "Download installers",
+    ),
     "zolnitManualPayment": MessageLookupByLibrary.simpleMessage(
       "One payment. No automatic renewal.",
     ),
@@ -3222,6 +3234,9 @@ class MessageLookup extends MessageLookupByLibrary {
         MessageLookupByLibrary.simpleMessage(
           "The registration page could not open. Please try again.",
         ),
+    "zolnitRegistrationEmailAliasUnsupported": MessageLookupByLibrary.simpleMessage(
+      "Gmail aliases are not accepted for registration. Use another email address.",
+    ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
       "Your account was created, but automatic sign-in could not be confirmed. Please sign in with your new account.",
     ),
@@ -3319,6 +3334,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
       "This code is invalid, used, or expired. Try another code or sign in again.",
     ),
+    "zolnitSecurityVerification": MessageLookupByLibrary.simpleMessage(
+      "Security verification",
+    ),
+    "zolnitSecurityVerificationFailed": MessageLookupByLibrary.simpleMessage(
+      "Could not complete verification. Please try again.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Select"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("Choose server"),
     "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("Send code"),
@@ -3370,6 +3391,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
       "Share feedback",
+    ),
+    "zolnitSurveyThanks": MessageLookupByLibrary.simpleMessage(
+      "Thank you for your feedback.",
     ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("Sync account data"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("Account data synced"),

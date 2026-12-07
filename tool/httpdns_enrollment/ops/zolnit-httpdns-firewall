@@ -1,0 +1,19 @@
+#!/bin/sh
+set -eu
+
+target=${ORIGIN_IP:?missing public origin IPv4}
+case "$target" in
+    *[!0-9.]*|'') exit 64 ;;
+esac
+
+chain=XBOARD-HOST
+rules=$(iptables -w -S "$chain")
+test "$(printf '%s\n' "$rules" | tail -n 1)" = "-A $chain -j DROP"
+set -- -d "$target/32" -p tcp -m multiport --dports 18443,18445 \
+    -m conntrack --ctstate NEW -m comment --comment zolnit-origin-httpdns -j ACCEPT
+if iptables -w -C "$chain" "$@" 2>/dev/null; then
+    exit 0
+fi
+
+position=$(printf '%s\n' "$rules" | awk '/^-A XBOARD-HOST / {n++} END {print n}')
+iptables -w -I "$chain" "$position" "$@"

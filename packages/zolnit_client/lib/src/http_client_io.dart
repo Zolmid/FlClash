@@ -18,15 +18,18 @@ http.Client createClient({
   Uri? origin,
   NativeRequestInvoker? nativeRequest,
   bool? isAndroid,
+  OwnedDnsOriginLookup? originLookup,
+  Future<bool> Function(http.BaseRequest)? preferDirect,
 }) {
   if ((isAndroid ?? Platform.isAndroid) &&
       origin == Uri.parse('https://link.zolmid.com')) {
     return AndroidFirstPartyClient(
       nativeRequest: nativeRequest ?? _invokeNativeRequest,
-      fallback: _createDirectClient(),
+      fallback: _createDirectClient(originLookup),
+      preferDirect: preferDirect,
     );
   }
-  return _createDirectClient();
+  return _createDirectClient(originLookup);
 }
 
 final _directClients = <DirectGenerationClient>{};
@@ -38,16 +41,20 @@ void notifyFirstPartyNetworkChanged() {
   }
 }
 
-http.Client _createDirectClient() =>
-    DirectGenerationClient(resolver: ownedDnsBinding?.resolver);
+http.Client _createDirectClient(OwnedDnsOriginLookup? originLookup) =>
+    DirectGenerationClient(
+      resolver: ownedDnsBinding?.resolver,
+      originLookup: originLookup,
+    );
 
 class DirectGenerationClient extends http.BaseClient {
-  DirectGenerationClient({this.resolver}) {
+  DirectGenerationClient({this.resolver, this.originLookup}) {
     _directClients.add(this);
     resolver?.invalidationListeners.add(rotate);
   }
 
   final OwnedDnsResolver? resolver;
+  final OwnedDnsOriginLookup? originLookup;
   _DirectGeneration? _current;
   final _draining = <_DirectGeneration>{};
   String? _authorization;
@@ -84,7 +91,7 @@ class DirectGenerationClient extends http.BaseClient {
       _authorization = authorization;
     }
     final generation = _current ??= _DirectGeneration(
-      (resolver?.createHttpClient() ??
+      (resolver?.createHttpClient(originLookup: originLookup) ??
             _DirectHttpOverrides().createHttpClient(null))
         ..badCertificateCallback = ((certificate, host, port) => false)
         ..findProxy = ((_) => 'DIRECT'),
@@ -169,6 +176,7 @@ class AndroidFirstPartyClient extends http.BaseClient {
     required NativeRequestInvoker nativeRequest,
     required http.Client fallback,
     this.requestTimeout = const Duration(seconds: 16),
+    this.preferDirect,
   }) : _nativeRequest = nativeRequest,
        _fallback = fallback;
 
@@ -197,6 +205,7 @@ class AndroidFirstPartyClient extends http.BaseClient {
   final NativeRequestInvoker _nativeRequest;
   final http.Client _fallback;
   final Duration requestTimeout;
+  final Future<bool> Function(http.BaseRequest)? preferDirect;
   final String _clientId = '${_instance}_${_nextClient++}';
   final _pending = <String, Completer<http.StreamedResponse>>{};
   int _nextRequest = 0;
@@ -237,6 +246,14 @@ class AndroidFirstPartyClient extends http.BaseClient {
     }
     if (headerBytes > 16384) {
       throw const FormatException('First-party request headers are too large');
+    }
+    if (preferDirect case final choose?) {
+      if (await choose(request)) {
+        _ensureOpen();
+        return _fallback.send(request);
+      }
+      _ensureOpen();
+      if (_pending.length >= 32) throw const RequestNotSent();
     }
     final requestId = '${_nextRequest++}';
     final cancelled = Completer<http.StreamedResponse>();

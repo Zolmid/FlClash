@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the ZolNit bootstrap and origin TLS certificate
+
+[Timer]
+OnBootSec=10m
+OnUnitActiveSec=15m
+
+[Install]
+WantedBy=timers.target

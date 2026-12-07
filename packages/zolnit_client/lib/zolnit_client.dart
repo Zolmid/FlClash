@@ -8,6 +8,7 @@ export 'src/billing_api.dart';
 export 'src/catalog.dart';
 export 'src/checkout.dart';
 export 'src/invite.dart';
+export 'src/http_client_io.dart' show DirectGenerationClient, createClient;
 export 'src/lifecycle.dart';
 export 'src/orders.dart';
 export 'src/platform_payments.dart';
@@ -34,5 +35,6 @@ export 'src/rewards.dart';
 export 'src/web_session.dart';
 
 export 'src/owned_dns.dart';
+export 'src/origin_httpdns.dart';
 
 export 'src/owned_dns_sdk.dart';

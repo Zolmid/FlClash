@@ -6,9 +6,9 @@ import 'package:fl_clash/common/app_update_status.dart';
 import 'package:fl_clash/common/context.dart';
 import 'package:fl_clash/common/exception.dart';
 import 'package:fl_clash/common/ios_device_update.dart';
+import 'package:fl_clash/common/manual_release_download.dart';
 import 'package:fl_clash/common/package.dart';
 import 'package:fl_clash/providers/providers.dart';
-import 'package:fl_clash/providers/zolnit_web_session.dart';
 import 'package:fl_clash/plugins/app.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -16,13 +16,12 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart'
-    show ClientDistribution, ClientPaymentPolicy, ZolnitWebSessionCoordinator;
+    show ClientDistribution, ClientPaymentPolicy;
 
 import 'kit.dart';
+import 'manual_download.dart';
 import 'motion.dart';
 import 'skin.dart';
-
-final zolnitDownloadsPage = Uri.parse(websiteDownloadsPageUrl);
 
 Future<String?> showIosUpdateDevicePicker(
   BuildContext context,
@@ -127,13 +126,15 @@ class ZolnitUpdateBanner extends ConsumerStatefulWidget {
     this.padding = EdgeInsets.zero,
     this.dismissible = true,
     this.currentVersion,
-    this.openWebsite,
+    this.loadRelease,
+    this.downloadPackage = downloadManualRelease,
   });
 
   final EdgeInsetsGeometry padding;
   final bool dismissible;
   final String? currentVersion;
-  final Future<bool> Function(Uri)? openWebsite;
+  final Future<ReleaseManifest?> Function()? loadRelease;
+  final ZolnitPackageDownload downloadPackage;
 
   @override
   ConsumerState<ZolnitUpdateBanner> createState() => _ZolnitUpdateBannerState();
@@ -142,22 +143,21 @@ class ZolnitUpdateBanner extends ConsumerStatefulWidget {
 class _ZolnitUpdateBannerState extends ConsumerState<ZolnitUpdateBanner> {
   String? _dismissed;
   bool _installing = false;
-  ZolnitWebSessionCoordinator? _webSession;
+  bool _downloadsOpen = false;
 
-  Future<bool> _openWebsite() {
-    final open = widget.openWebsite;
-    if (open != null) return open(zolnitDownloadsPage);
-    final ZolnitWebSessionCoordinator browser =
-        _webSession ??
-        ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
-    _webSession = browser;
-    return browser.open(zolnitDownloadsPage);
-  }
-
-  @override
-  void dispose() {
-    _webSession?.cancel();
-    super.dispose();
+  Future<void> _openDownloads() async {
+    if (_downloadsOpen) return;
+    _downloadsOpen = true;
+    try {
+      await openZolnitDownloads(
+        context,
+        release: ref.read(appUpdateStatusProvider).release,
+        loadRelease: widget.loadRelease,
+        download: widget.downloadPackage,
+      );
+    } finally {
+      _downloadsOpen = false;
+    }
   }
 
   Future<void> _install() async {
@@ -219,7 +219,7 @@ class _ZolnitUpdateBannerState extends ConsumerState<ZolnitUpdateBanner> {
                       .read(commonActionProvider.notifier)
                       .cancelIosDeviceUpdate(),
                   onInstall: _install,
-                  onOpenDownload: _openWebsite,
+                  onOpenDownload: () => unawaited(_openDownloads()),
                   onDismiss: widget.dismissible
                       ? () => setState(() => _dismissed = key)
                       : null,
@@ -247,28 +247,10 @@ class _UpdateCard extends StatelessWidget {
   final bool busy;
   final Object? failure;
   final VoidCallback onInstall;
-  final Future<bool> Function() onOpenDownload;
+  final VoidCallback onOpenDownload;
   final VoidCallback? onDismiss;
   final bool directIos;
   final VoidCallback onCancelIosUpdate;
-
-  Future<void> _openDownload(BuildContext context) async {
-    if (await onOpenDownload()) return;
-    if (!context.mounted) return;
-    await showZolnitDialog<void>(
-      context,
-      (dialog) => AlertDialog(
-        title: Text(dialog.appLocalizations.goDownload),
-        content: SelectableText(zolnitDownloadsPage.toString()),
-        actions: [
-          TextButton(
-            onPressed: () => zolnitCloseDialog(dialog),
-            child: Text(dialog.appLocalizations.close),
-          ),
-        ],
-      ),
-    );
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +282,7 @@ class _UpdateCard extends StatelessWidget {
           ZolnitButton(
             key: const ValueKey('zolnit-update-download'),
             label: text.goDownload,
-            onPressed: () => unawaited(_openDownload(context)),
+            onPressed: onOpenDownload,
           ),
         ],
       ),
@@ -313,7 +295,7 @@ class _UpdateCard extends StatelessWidget {
       ZolnitUpdateKind.available || ZolnitUpdateKind.manual => ZolnitButton(
         key: const ValueKey('zolnit-update-download'),
         label: text.goDownload,
-        onPressed: () => unawaited(_openDownload(context)),
+        onPressed: onOpenDownload,
       ),
       ZolnitUpdateKind.installing when directIos => ZolnitButton(
         label: text.cancel,

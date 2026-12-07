@@ -1649,5 +1649,13 @@
   "zolnitDiagnosticsConsentDescription": "Share connection outcomes and timing with PostHog in the United States.",
   "zolnitSurveyFeedback": "Share feedback",
   "zolnitUseNativeTicket": "Use the in-app ticket form",
-  "zolnitWebSupportUnavailable": "Online support could not open. Try again."
+  "zolnitWebSupportUnavailable": "Online support could not open. Try again.",
+  "zolnitSecurityVerification": "Security verification",
+  "zolnitSecurityVerificationFailed": "Could not complete verification. Please try again.",
+  "zolnitSurveyThanks": "Thank you for your feedback.",
+  "zolnitDownloadSaving": "Saving the package…",
+  "zolnitDownloadSaved": "Package saved.",
+  "zolnitManualDownload": "Download installers",
+  "zolnitRegistrationEmailAliasUnsupported": "Gmail aliases are not accepted for registration. Use another email address.",
+  "zolnitAccountEmailCodeRejected": "The email code is incorrect or has expired. Request a new code and try again."
 }
