@@ -1,13 +1,23 @@
 # Changelog
 
-## v2.0.1 (2026-12-07)
+## v2.1.0 (2026-12-07)
 
 **Features**
 
+- **ui** Animate the Connect and sign-in backgrounds with three drifting colors that blend and gently repel. (cb68871)
+- **zolnit** Keep sign-in and subscription refresh available when Cloudflare endpoints cannot be reached. (c3242ca)
+- **httpdns** Authenticate and enroll devices without the CDN (6884200)
+- **zolnit** Refresh the login screen and use native signup, password recovery, feedback surveys and verified installer downloads (21c3087)
 - **ui** The Connect button turns green when the VPN is connected and returns to blue after disconnecting. (c9dbdf4)
 
 **Bug Fixes**
 
+- **release** Pass the configured HTTPDNS bootstrap to release builds (e779c7e)
+- **build** Forward iOS build logs without splitting UTF-8 (6f60d24)
+- **zolnit** Open About natively and keep website links external (f5d6c3c)
+- **build** Sync generated Riverpod action provider (c8072e2)
+- **zolnit** Give signup and recovery users specific guidance when an email alias or verification code is rejected (43f6728)
+- **network** Prefer recently successful official HTTPS addresses on the current network (0e6d950)
 - **ios** Fix in-app VPN connections on iOS when owned DNS and bundle routing are enabled. (6246fd3)
 - **ios** Keep the latest VPN route when restarting from iOS Control Center or a widget. (d48fe35)
 - **routing** Restore automatic AI routing after manual selection when the current subscription still qualifies. (6e6eb30)

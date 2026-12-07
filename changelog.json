@@ -2,14 +2,34 @@
   "schemaVersion": 2,
   "versions": [
     {
-      "version": "2.0.1",
-      "tag": "v2.0.1",
+      "version": "2.1.0",
+      "tag": "v2.1.0",
       "date": "2026-12-07",
       "prerelease": false,
       "groups": [
         {
           "type": "feat",
           "entries": [
+            {
+              "id": "cb68871",
+              "scope": "ui",
+              "text": "Animate the Connect and sign-in backgrounds with three drifting colors that blend and gently repel."
+            },
+            {
+              "id": "c3242ca",
+              "scope": "zolnit",
+              "text": "Keep sign-in and subscription refresh available when Cloudflare endpoints cannot be reached."
+            },
+            {
+              "id": "6884200",
+              "scope": "httpdns",
+              "text": "Authenticate and enroll devices without the CDN"
+            },
+            {
+              "id": "21c3087",
+              "scope": "zolnit",
+              "text": "Refresh the login screen and use native signup, password recovery, feedback surveys and verified installer downloads"
+            },
             {
               "id": "c9dbdf4",
               "scope": "ui",
@@ -20,6 +40,36 @@
         {
           "type": "fix",
           "entries": [
+            {
+              "id": "e779c7e",
+              "scope": "release",
+              "text": "Pass the configured HTTPDNS bootstrap to release builds"
+            },
+            {
+              "id": "6f60d24",
+              "scope": "build",
+              "text": "Forward iOS build logs without splitting UTF-8"
+            },
+            {
+              "id": "f5d6c3c",
+              "scope": "zolnit",
+              "text": "Open About natively and keep website links external"
+            },
+            {
+              "id": "c8072e2",
+              "scope": "build",
+              "text": "Sync generated Riverpod action provider"
+            },
+            {
+              "id": "43f6728",
+              "scope": "zolnit",
+              "text": "Give signup and recovery users specific guidance when an email alias or verification code is rejected"
+            },
+            {
+              "id": "0e6d950",
+              "scope": "network",
+              "text": "Prefer recently successful official HTTPS addresses on the current network"
+            },
             {
               "id": "6246fd3",
               "scope": "ios",
