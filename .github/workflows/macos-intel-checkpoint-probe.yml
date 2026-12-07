@@ -1,0 +1,56 @@
+name: macOS Intel notarization checkpoint probe
+on:
+  push:
+    branches: [codex/macos-final-runner-probe]
+    paths: [.github/workflows/macos-intel-checkpoint-probe.yml]
+permissions:
+  actions: read
+  contents: read
+jobs:
+  checkpoint:
+    if: github.repository == 'Zolmid/FlClash' && github.repository_id == '1420254999'
+    runs-on: macos-26-intel
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          ref: ef871750b61820d81dd584e4ce0347c84e4528a4
+          persist-credentials: false
+      - name: Validate the saved ARM64 checkpoint on Intel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(uname -m)" = x86_64
+          xcrun --find notarytool
+          xcrun --find stapler
+          export PYTHONPATH="$GITHUB_WORKSPACE/tool/client_release"
+          work="$(mktemp -d "$RUNNER_TEMP/zolnit-checkpoint-XXXXXX")"
+          cd "$work"
+          gh api repos/Zolmid/FlClash/actions/artifacts/16079602321/zip > checkpoint.zip
+          echo 'b3611db9ef7f17205b44c5293475a83a96618e9a3b9d96ea76d6d86b2a8b6be4  checkpoint.zip' | shasum -a 256 -c -
+          unzip -q checkpoint.zip pending-receipt.json notary-app.zip notary-dmg.dmg
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import assemble_release as release
+          import macos_notarize as signing
+
+          receipt = json.loads(Path("pending-receipt.json").read_text())
+          binding = receipt["binding"]
+          assert receipt["stage"] == "dmg"
+          assert binding["source_run_id"] == 47851350210
+          assert binding["source_commit"] == "ef871750b61820d81dd584e4ce0347c84e4528a4"
+          assert binding["arch"] == "arm64"
+          for name in ("notary-app.zip", "notary-dmg.dmg"):
+              path = Path(name)
+              payload = receipt["payloads"][name]
+              assert (path.stat().st_size, release.sha256_file(path)) == (payload["size"], payload["sha256"])
+          signing.verify_pending_dmg(Path("notary-dmg.dmg").resolve(), Path.cwd(), binding["team_id"])
+          PY
+          cp notary-dmg.dmg verified-arm64.dmg
+          xcrun stapler staple verified-arm64.dmg
+          xcrun stapler validate verified-arm64.dmg
+          codesign --verify --strict --verbose=2 verified-arm64.dmg
+          hdiutil verify verified-arm64.dmg
+          spctl --assess --type open --context context:primary-signature --verbose=2 verified-arm64.dmg
