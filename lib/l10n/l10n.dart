@@ -165,10 +165,10 @@ class AppLocalizations {
     );
   }
 
-  /// `Your account was created, but automatic sign-in expired. You can now sign in.`
+  /// `Your account was created, but automatic sign-in could not be confirmed. Please sign in with your new account.`
   String get zolnitRegistrationReturnExpired {
     return Intl.message(
-      'Your account was created, but automatic sign-in expired. You can now sign in.',
+      'Your account was created, but automatic sign-in could not be confirmed. Please sign in with your new account.',
       name: 'zolnitRegistrationReturnExpired',
       desc: '',
       args: [],
@@ -1005,6 +1005,26 @@ class AppLocalizations {
     return Intl.message(
       'System proxy',
       name: 'systemProxy',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Some system proxy settings could not be restored. Retry or check Network settings.`
+  String get systemProxyRestoreFailed {
+    return Intl.message(
+      'Some system proxy settings could not be restored. Retry or check Network settings.',
+      name: 'systemProxyRestoreFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `System proxy could not be fully applied. Check Proxies in System Settings → Network.`
+  String get systemProxyApplyFailed {
+    return Intl.message(
+      'System proxy could not be fully applied. Check Proxies in System Settings → Network.',
+      name: 'systemProxyApplyFailed',
       desc: '',
       args: [],
     );
@@ -4895,6 +4915,16 @@ class AppLocalizations {
     return Intl.message(
       'TUN could not be authorized, so it was turned off.',
       name: 'tunAuthorizationFailed',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Move ZolNit to Applications and reopen it before enabling the virtual network adapter.`
+  String get tunRequiresInstalledApp {
+    return Intl.message(
+      'Move ZolNit to Applications and reopen it before enabling the virtual network adapter.',
+      name: 'tunRequiresInstalledApp',
       desc: '',
       args: [],
     );
@@ -11094,6 +11124,66 @@ class AppLocalizations {
     return Intl.message('Email', name: 'zolnitEmail', desc: '', args: []);
   }
 
+  /// `Two-step verification`
+  String get zolnitTwoStepVerification {
+    return Intl.message(
+      'Two-step verification',
+      name: 'zolnitTwoStepVerification',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Verification or recovery code`
+  String get zolnitSecondFactorCode {
+    return Intl.message(
+      'Verification or recovery code',
+      name: 'zolnitSecondFactorCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `This code is invalid, used, or expired. Try another code or sign in again.`
+  String get zolnitSecondFactorRejected {
+    return Intl.message(
+      'This code is invalid, used, or expired. Try another code or sign in again.',
+      name: 'zolnitSecondFactorRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Sign in with a passkey`
+  String get zolnitSignInWithPasskey {
+    return Intl.message(
+      'Sign in with a passkey',
+      name: 'zolnitSignInWithPasskey',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Passkey sign-in failed. Try again or use your password.`
+  String get zolnitPasskeyRejected {
+    return Intl.message(
+      'Passkey sign-in failed. Try again or use your password.',
+      name: 'zolnitPasskeyRejected',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Passkey sign-in cancelled.`
+  String get zolnitPasskeyCancelled {
+    return Intl.message(
+      'Passkey sign-in cancelled.',
+      name: 'zolnitPasskeyCancelled',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Sign in`
   String get zolnitSignIn {
     return Intl.message('Sign in', name: 'zolnitSignIn', desc: '', args: []);
@@ -11829,6 +11919,11 @@ class AppLocalizations {
     );
   }
 
+  /// `Inbox`
+  String get zolnitInbox {
+    return Intl.message('Inbox', name: 'zolnitInbox', desc: '', args: []);
+  }
+
   /// `Notices`
   String get zolnitNotices {
     return Intl.message('Notices', name: 'zolnitNotices', desc: '', args: []);
@@ -12379,6 +12474,26 @@ class AppLocalizations {
     );
   }
 
+  /// `Show failed servers`
+  String get zolnitShowFailedNodes {
+    return Intl.message(
+      'Show failed servers',
+      name: 'zolnitShowFailedNodes',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Servers that failed the check are hidden.`
+  String get zolnitFailedNodesHidden {
+    return Intl.message(
+      'Servers that failed the check are hidden.',
+      name: 'zolnitFailedNodesHidden',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `No matching servers.`
   String get zolnitNoMatchingNodes {
     return Intl.message(
@@ -12396,16 +12511,6 @@ class AppLocalizations {
       name: 'zolnitNodeMultiplier',
       desc: '',
       args: [rate],
-    );
-  }
-
-  /// `Latency reflects the most recent actual test; shows — if not tested.`
-  String get zolnitNodeMeasurementHint {
-    return Intl.message(
-      'Latency reflects the most recent actual test; shows — if not tested.',
-      name: 'zolnitNodeMeasurementHint',
-      desc: '',
-      args: [],
     );
   }
 
@@ -12719,6 +12824,56 @@ class AppLocalizations {
     );
   }
 
+  /// `Email verification code`
+  String get zolnitEmailVerificationCode {
+    return Intl.message(
+      'Email verification code',
+      name: 'zolnitEmailVerificationCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Send code`
+  String get zolnitSendEmailCode {
+    return Intl.message(
+      'Send code',
+      name: 'zolnitSendEmailCode',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Code sent`
+  String get zolnitEmailCodeSent {
+    return Intl.message(
+      'Code sent',
+      name: 'zolnitEmailCodeSent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `I accept the Terms of Service`
+  String get zolnitAcceptRegistrationTerms {
+    return Intl.message(
+      'I accept the Terms of Service',
+      name: 'zolnitAcceptRegistrationTerms',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Read the Terms of Service`
+  String get zolnitReadRegistrationTerms {
+    return Intl.message(
+      'Read the Terms of Service',
+      name: 'zolnitReadRegistrationTerms',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `Sign up`
   String get zolnitRegister {
     return Intl.message('Sign up', name: 'zolnitRegister', desc: '', args: []);
@@ -12749,6 +12904,36 @@ class AppLocalizations {
     return Intl.message(
       'Account info',
       name: 'zolnitTabAccount',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Orders and renewals`
+  String get zolnitOrdersAndRenewals {
+    return Intl.message(
+      'Orders and renewals',
+      name: 'zolnitOrdersAndRenewals',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Invite rewards`
+  String get zolnitInviteRewards {
+    return Intl.message(
+      'Invite rewards',
+      name: 'zolnitInviteRewards',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Help and support`
+  String get zolnitHelpAndCustomerSupport {
+    return Intl.message(
+      'Help and support',
+      name: 'zolnitHelpAndCustomerSupport',
       desc: '',
       args: [],
     );
@@ -13144,10 +13329,10 @@ class AppLocalizations {
     );
   }
 
-  /// `No server is confirmed for automatic selection yet. Choose a server yourself or use a direct connection.`
+  /// `No routes for automatic selection.`
   String get zolnitBundleNoCandidates {
     return Intl.message(
-      'No server is confirmed for automatic selection yet. Choose a server yourself or use a direct connection.',
+      'No routes for automatic selection.',
       name: 'zolnitBundleNoCandidates',
       desc: '',
       args: [],
@@ -13169,6 +13354,36 @@ class AppLocalizations {
     return Intl.message(
       'Streaming',
       name: 'zolnitMediaService',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection mode`
+  String get zolnitConnectionModeLabel {
+    return Intl.message(
+      'Connection mode',
+      name: 'zolnitConnectionModeLabel',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Current route`
+  String get zolnitCurrentRouteHeading {
+    return Intl.message(
+      'Current route',
+      name: 'zolnitCurrentRouteHeading',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Available routes`
+  String get zolnitAvailableRoutes {
+    return Intl.message(
+      'Available routes',
+      name: 'zolnitAvailableRoutes',
       desc: '',
       args: [],
     );
@@ -13364,6 +13579,16 @@ class AppLocalizations {
     );
   }
 
+  /// `One-time purchase`
+  String get zolnitSinglePurchase {
+    return Intl.message(
+      'One-time purchase',
+      name: 'zolnitSinglePurchase',
+      desc: '',
+      args: [],
+    );
+  }
+
   /// `One payment. No automatic renewal.`
   String get zolnitManualPayment {
     return Intl.message(
@@ -13499,6 +13724,16 @@ class AppLocalizations {
     return Intl.message(
       'New request',
       name: 'zolnitNewTicket',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Message delivery could not be confirmed. Check your conversations before sending again.`
+  String get zolnitConversationSendUnconfirmed {
+    return Intl.message(
+      'Message delivery could not be confirmed. Check your conversations before sending again.',
+      name: 'zolnitConversationSendUnconfirmed',
       desc: '',
       args: [],
     );
@@ -13994,21 +14229,11 @@ class AppLocalizations {
     );
   }
 
-  /// `No available route confirmed yet`
+  /// `No route selected. Try Manual.`
   String get zolnitRouteUnverified {
     return Intl.message(
-      'No available route confirmed yet',
+      'No route selected. Try Manual.',
       name: 'zolnitRouteUnverified',
-      desc: '',
-      args: [],
-    );
-  }
-
-  /// `Latency does not confirm service access`
-  String get zolnitRouteManualUnverified {
-    return Intl.message(
-      'Latency does not confirm service access',
-      name: 'zolnitRouteManualUnverified',
       desc: '',
       args: [],
     );
@@ -14019,6 +14244,76 @@ class AppLocalizations {
     return Intl.message(
       'Choose route',
       name: 'zolnitChooseRoute',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Usage analytics`
+  String get zolnitAnalyticsConsent {
+    return Intl.message(
+      'Usage analytics',
+      name: 'zolnitAnalyticsConsent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share selected app activity with PostHog in the United States.`
+  String get zolnitAnalyticsConsentDescription {
+    return Intl.message(
+      'Share selected app activity with PostHog in the United States.',
+      name: 'zolnitAnalyticsConsentDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Connection diagnostics`
+  String get zolnitDiagnosticsConsent {
+    return Intl.message(
+      'Connection diagnostics',
+      name: 'zolnitDiagnosticsConsent',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share connection outcomes and timing with PostHog in the United States.`
+  String get zolnitDiagnosticsConsentDescription {
+    return Intl.message(
+      'Share connection outcomes and timing with PostHog in the United States.',
+      name: 'zolnitDiagnosticsConsentDescription',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Share feedback`
+  String get zolnitSurveyFeedback {
+    return Intl.message(
+      'Share feedback',
+      name: 'zolnitSurveyFeedback',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Use the in-app ticket form`
+  String get zolnitUseNativeTicket {
+    return Intl.message(
+      'Use the in-app ticket form',
+      name: 'zolnitUseNativeTicket',
+      desc: '',
+      args: [],
+    );
+  }
+
+  /// `Online support could not open. Try again.`
+  String get zolnitWebSupportUnavailable {
+    return Intl.message(
+      'Online support could not open. Try again.',
+      name: 'zolnitWebSupportUnavailable',
       desc: '',
       args: [],
     );

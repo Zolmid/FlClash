@@ -47,8 +47,9 @@ class _RecordingProxies extends ProxiesAction {
   @override
   Future<NodeDelayBatchResult> delayTestNodes(
     List<Proxy> proxies,
-    String testUrl,
-  ) async {
+    String testUrl, {
+    void Function(NodeDelayBatchMetrics)? onMeasured,
+  }) async {
     measurements.add((proxies.map((proxy) => proxy.name).toList(), testUrl));
     final blocked = blockedMeasurement;
     blockedMeasurement = null;
@@ -69,6 +70,22 @@ class _RecordingProxies extends ProxiesAction {
   @override
   void changeProxyDebounce(String groupName, String proxyName) {
     selections.add((groupName, proxyName));
+  }
+
+  @override
+  Future<bool> changeProxyIfCurrent({
+    required String groupName,
+    required String proxyName,
+    required bool Function() isCurrent,
+    Map<String, dynamic>? routingLease,
+  }) async {
+    if (!isCurrent()) return false;
+    selections.add((groupName, proxyName));
+    ref.read(groupsProvider.notifier).value = [
+      for (final group in ref.read(groupsProvider))
+        group.name == groupName ? group.copyWith(now: proxyName) : group,
+    ];
+    return true;
   }
 }
 
@@ -205,6 +222,11 @@ void main() {
     return group;
   }
 
+  Finder routeListText(String label) => find.descendant(
+    of: find.byKey(const ValueKey('zolnit-route-list')),
+    matching: find.text(label),
+  );
+
   for (final skin in [ZolnitSkin.macos, ZolnitSkin.ios]) {
     testWidgets(
       'merged physical server on ${skin.name} chooses a real protocol internally',
@@ -229,14 +251,18 @@ void main() {
             g.name == group ? g.copyWith(now: 'zn.node.vless.7') : g,
         ];
         await tester.pump();
-        expect(find.text('286 ms'), findsOneWidget);
+        expect(routeListText('286 ms'), findsOneWidget);
         expect(
           tester
               .widgetList<Semantics>(find.byType(Semantics))
-              .where((widget) => widget.properties.selected == true),
+              .where(
+                (widget) =>
+                    widget.properties.selected == true &&
+                    widget.properties.button == true,
+              ),
           hasLength(1),
         );
-        await tester.tap(find.text('HK · Lite A'));
+        await tester.tap(routeListText('HK · Lite A'));
         expect(action.selections, hasLength(1));
         expect(tester.takeException(), isNull);
         await harness.capture(tester, 'nodes-grouped-${skin.name}');
@@ -254,8 +280,8 @@ void main() {
             harness.container.read(proxiesActionProvider.notifier)
                 as _RecordingProxies;
         expect(
-          tester.getTopLeft(find.text('45 ms')).dy,
-          lessThan(tester.getTopLeft(find.text('286 ms')).dy),
+          tester.getTopLeft(routeListText('45 ms')).dy,
+          lessThan(tester.getTopLeft(routeListText('286 ms')).dy),
         );
         await tester.tap(
           find.text(mode == Mode.global ? 'US · 原名' : 'HK').last,
@@ -270,6 +296,128 @@ void main() {
       },
     );
   }
+
+  testWidgets('failed servers are hidden by default and can be retested', (
+    tester,
+  ) async {
+    await preparePrivateBundle(tester);
+    final container = harness.container;
+    final nodes = container.read(zolnitSessionProvider).nodeList;
+    final testUrl = container.read(realTestUrlProvider());
+    final delays = container.read(delayDataSourceProvider.notifier);
+    delays.setDelay(Delay(name: nodes[0].proxyName, url: testUrl, value: -1));
+    delays.setDelay(Delay(name: nodes[1].proxyName, url: testUrl, value: -2));
+    delays.setDelay(Delay(name: nodes[2].proxyName, url: testUrl, value: 0));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsNothing);
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsNothing);
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[2].id}')), findsOneWidget);
+    await tester.tap(find.text('显示检测失败的线路'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsOneWidget);
+    await tester.tap(find.text('显示检测失败的线路'));
+    await tester.pumpAndSettle();
+    delays.setDelay(Delay(name: nodes[0].proxyName, url: testUrl, value: 25));
+    await tester.pumpAndSettle();
+    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
+  });
+
+  testWidgets('only failed servers are rechecked until recovery', (
+    tester,
+  ) async {
+    _RecordingProxies.recordSamples = true;
+    addTearDown(() => _RecordingProxies.recordSamples = false);
+    await preparePrivateBundle(tester, automatic: true);
+    final container = harness.container;
+    final node = container.read(zolnitSessionProvider).nodeList.first;
+    final url = container.read(realTestUrlProvider());
+    final action =
+        container.read(proxiesActionProvider.notifier) as _RecordingProxies;
+    final tile = find.byKey(ValueKey('zolnit-route-${node.id}'));
+    final visibility = container.read(appVisibleProvider.notifier);
+    action.measurementResult = NodeDelayBatchResult.allFailed;
+    container
+        .read(delayDataSourceProvider.notifier)
+        .setDelay(Delay(name: node.proxyName, url: url, value: -1));
+    await tester.pump();
+    expect(tile, findsNothing);
+    final beforeRecovery = action.measurements.length;
+    visibility.value = false;
+    await tester.pump(const Duration(minutes: 2));
+    expect(action.measurements, hasLength(beforeRecovery));
+    visibility.value = true;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(action.measurements.skip(beforeRecovery).map((entry) => entry.$1), [
+      [node.proxyName],
+    ]);
+    expect(tile, findsNothing);
+    action.measurementResult = NodeDelayBatchResult.observed;
+    await tester.pump(const Duration(minutes: 1));
+    await tester.pump();
+    expect(action.measurements.skip(beforeRecovery).map((entry) => entry.$1), [
+      [node.proxyName],
+      [node.proxyName],
+    ]);
+    expect(tile, findsOneWidget);
+    await tester.pump(const Duration(minutes: 2));
+    expect(action.measurements, hasLength(beforeRecovery + 2));
+  });
+
+  testWidgets('smart routing selects through the nested manual path', (
+    tester,
+  ) async {
+    final group = await preparePrivateBundle(tester);
+    final nodes = harness.container.read(zolnitSessionProvider).nodeList;
+    harness.container.read(groupsProvider.notifier).value = [
+      Group(
+        name: group,
+        type: GroupType.Selector,
+        now: 'route-main',
+        all: const [Proxy(name: 'route-main', type: 'Selector')],
+      ),
+      const Group(
+        name: 'route-main',
+        type: GroupType.Selector,
+        now: 'route-auto',
+        all: [
+          Proxy(name: 'route-auto', type: 'URLTest'),
+          Proxy(name: 'route-manual', type: 'Selector'),
+        ],
+      ),
+      Group(
+        name: 'route-auto',
+        type: GroupType.URLTest,
+        now: nodes.last.proxyName,
+        all: [Proxy(name: nodes.last.proxyName, type: 'ss')],
+      ),
+      Group(
+        name: 'route-manual',
+        type: GroupType.Selector,
+        now: nodes.last.proxyName,
+        all: [
+          for (final node in nodes) Proxy(name: node.proxyName, type: 'ss'),
+        ],
+      ),
+    ];
+    await tester.pumpAndSettle();
+    final action =
+        harness.container.read(proxiesActionProvider.notifier)
+            as _RecordingProxies;
+    await tester.tap(find.text('HK').last);
+    await tester.pumpAndSettle();
+    expect(action.selections, [
+      ('route-manual', 'zn.node.hysteria.8'),
+      ('route-main', 'route-manual'),
+    ]);
+    final auto = find.byKey(const ValueKey('zolnit-nodes-auto'));
+    await tester.tap(auto);
+    await tester.pumpAndSettle();
+    expect(action.selections.last, ('route-main', 'route-auto'));
+    expect(tester.widget<TextButton>(auto).onPressed, isNull);
+  });
 
   testWidgets(
     'automatic default is read-only and does not claim manual selection',
@@ -296,13 +444,17 @@ void main() {
       expect(action.measurements, hasLength(1));
       expect(
         action.measurements.single.$1,
-        orderedEquals(
+        unorderedEquals(
           harness.container
               .read(zolnitSessionProvider)
               .nodeList
               .map((node) => node.proxyName)
               .toList(),
         ),
+      );
+      expect(
+        action.measurements.single.$1.first,
+        harness.container.read(zolnitSessionProvider).nodeList.last.proxyName,
       );
       expect(action.measurements.single.$2, defaultTestUrl);
       await tester.tap(find.text('延迟测试'));
@@ -367,7 +519,7 @@ void main() {
         harness.container.read(delayDataSourceProvider)[defaultTestUrl]!.values,
         everyElement(recovery ? 39 : -1),
       );
-      await tester.pump(const Duration(minutes: 1));
+      await tester.pump(const Duration(seconds: 40));
       expect(action.measurements, hasLength(2));
     });
   }
@@ -697,8 +849,16 @@ void main() {
     await tester.tap(find.text('全部线路').first);
     await tester.pumpAndSettle();
     expect(find.text('线路：3'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('zolnit-region-HK')));
+    final region = find.byKey(const ValueKey('zolnit-region-HK'));
+    bool selected() => tester
+        .widgetList<Semantics>(
+          find.descendant(of: region, matching: find.byType(Semantics)),
+        )
+        .any((item) => item.properties.selected == true);
+    expect(selected(), isFalse);
+    await tester.tap(region);
     await tester.pumpAndSettle();
+    expect(selected(), isTrue);
     expect(find.text('线路：1'), findsOneWidget);
     expect(find.text('HK · 轻风 01'), findsWidgets);
     expect(find.text('JP · 东京 01'), findsNothing);

@@ -101,6 +101,7 @@ void main() {
       () async {
         final checkedExecutables = <String>[];
         final executedCommands = <String>[];
+        final values = <String, String>{};
         final proxy = LinuxProxy(
           commandRunner: ProxyCommandRunner((
             executable,
@@ -108,6 +109,19 @@ void main() {
             runInShell = false,
           }) async {
             executedCommands.add(executable);
+            if (executable == 'kreadconfig5') {
+              final key = arguments[arguments.indexOf('--key') + 1];
+              return ProcessResult(
+                1,
+                0,
+                values[key] ?? '__ZOLNIT_MISSING__',
+                '',
+              );
+            }
+            if (executable == 'kwriteconfig5') {
+              final key = arguments[arguments.indexOf('--key') + 1];
+              values[key] = arguments.last;
+            }
             return ProcessResult(1, 0, '', '');
           }),
           executableChecker: (executable) async {
@@ -129,7 +143,11 @@ void main() {
           'kwriteconfig6',
           'kwriteconfig5',
         ]);
-        expect(executedCommands.toSet(), {'kwriteconfig5', 'dbus-send'});
+        expect(executedCommands.toSet(), {
+          'kreadconfig5',
+          'kwriteconfig5',
+          'dbus-send',
+        });
       },
     );
 
@@ -419,12 +437,93 @@ USB 10/100/1000 LAN
       ]);
 
       final firstStateCommand = commands.indexWhere(
-        (command) => command.args.first.endsWith('proxystate'),
+        (command) => command.args.first == '-setwebproxystate',
       );
 
-      expect(firstStateCommand, 4);
-      expect(commands[3].args.first, '-setproxybypassdomains');
+      expect(firstStateCommand, 5);
+      expect(commands[4].args.first, '-setproxybypassdomains');
     });
+
+    test('one failed service does not prevent configuring Wi-Fi', () async {
+      final commands = <List<String>>[];
+      final proxy = MacosProxy(
+        commandRunner: ProxyCommandRunner((
+          executable,
+          arguments, {
+          runInShell = false,
+        }) async {
+          commands.add(arguments);
+          if (arguments.first == '-listallnetworkservices') {
+            return ProcessResult(0, 0, 'USB LAN\nWi-Fi\n', '');
+          }
+          if (arguments[1] == 'USB LAN') return ProcessResult(0, 1, '', '');
+          if (arguments.first == '-getautoproxyurl')
+            return ProcessResult(0, 0, 'Enabled: No\nURL: \n', '');
+          return ProcessResult(
+            0,
+            0,
+            'Enabled: Yes\nServer: 127.0.0.1\nPort: 7890\n',
+            '',
+          );
+        }),
+      );
+      expect(await proxy.start(7890, const []), isFalse);
+      expect(commands, contains(equals(['-setwebproxystate', 'Wi-Fi', 'on'])));
+      expect(commands, contains(equals(['-getsocksfirewallproxy', 'Wi-Fi'])));
+      expect(
+        commands,
+        contains(equals(['-setautoproxystate', 'Wi-Fi', 'off'])),
+      );
+    });
+
+    for (final output in [
+      'Enabled: No\nServer: 127.0.0.1\nPort: 7890\n',
+      'Enabled: Yes\nServer: 127.0.0.1\nPort: 7891\n',
+      'Enabled: Yes\nServer: other\nPort: 7890\n',
+      'Enabled: Yes\nServer: 127.0.0.1\nPort: 7890\n',
+    ]) {
+      test('checks every configured proxy endpoint: $output', () async {
+        final reads = <String>[];
+        final proxy = MacosProxy(
+          commandRunner: ProxyCommandRunner((
+            executable,
+            arguments, {
+            runInShell = false,
+          }) async {
+            final command = arguments.first;
+            if (command == '-listallnetworkservices') {
+              return ProcessResult(0, 0, 'Wi-Fi\n', '');
+            }
+            if (command.startsWith('-get')) {
+              reads.add(command);
+              if (command == '-getproxybypassdomains') {
+                return ProcessResult(
+                  0,
+                  0,
+                  "There aren't any bypass domains set",
+                  '',
+                );
+              }
+              if (command == '-getautoproxyurl')
+                return ProcessResult(0, 0, 'Enabled: No\nURL: \n', '');
+              return ProcessResult(0, 0, output, '');
+            }
+            return ProcessResult(0, 0, '', '');
+          }),
+        );
+        final matches =
+            output == 'Enabled: Yes\nServer: 127.0.0.1\nPort: 7890\n';
+        expect(await proxy.start(7890, const []), matches);
+        const snapshot = [
+          '-getwebproxy',
+          '-getsecurewebproxy',
+          '-getsocksfirewallproxy',
+          '-getproxybypassdomains',
+          '-getautoproxyurl',
+        ];
+        expect(reads, [...snapshot, ...snapshot, if (!matches) ...snapshot]);
+      });
+    }
 
     test('reports failure when no active network service is found', () async {
       var callCount = 0;

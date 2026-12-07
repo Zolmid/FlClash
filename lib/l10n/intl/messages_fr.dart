@@ -2633,8 +2633,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "system": MessageLookupByLibrary.simpleMessage("Système"),
     "systemApp": MessageLookupByLibrary.simpleMessage("Apps système"),
     "systemProxy": MessageLookupByLibrary.simpleMessage("Proxy système"),
+    "systemProxyApplyFailed": MessageLookupByLibrary.simpleMessage(
+      "Le proxy système n’a pas pu être entièrement activé. Vérifiez les réglages du proxy dans Réglages Système → Réseau.",
+    ),
     "systemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "Définir le proxy HTTP du système",
+    ),
+    "systemProxyRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "Certains réglages du proxy système n’ont pas pu être restaurés. Réessayez ou vérifiez les réglages réseau.",
     ),
     "tab": MessageLookupByLibrary.simpleMessage("Onglet"),
     "tabAnimation": MessageLookupByLibrary.simpleMessage(
@@ -2738,6 +2744,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunDnsModeNative": MessageLookupByLibrary.simpleMessage("Natif"),
     "tunOverrideDesc": MessageLookupByLibrary.simpleMessage(
       "Les entrées ajoutées ici remplacent les réglages TUN de tous les profils ; tout ce qui n’est pas ajouté garde le réglage du profil. Les entrées qu’un profil personnalisé ajoute lui-même priment.",
+    ),
+    "tunRequiresInstalledApp": MessageLookupByLibrary.simpleMessage(
+      "Déplacez ZolNit dans Applications et rouvrez-le avant d’activer la carte réseau virtuelle.",
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("Désactiver"),
     "turnOn": MessageLookupByLibrary.simpleMessage("Activer"),
@@ -2867,6 +2876,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("Oui"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Chinois simplifié"),
     "zhTW": MessageLookupByLibrary.simpleMessage("Chinois traditionnel"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "J’accepte les conditions d’utilisation",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage(
       "Obtenir de l’aide",
     ),
@@ -2893,6 +2905,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "Toutes les régions",
     ),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("Montant à payer"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Analyse de l’utilisation",
+    ),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Partage certains événements d’utilisation avec PostHog aux États-Unis.",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "Abonnement App Store à renouvellement automatique",
     ),
@@ -2916,6 +2934,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage(
       "Autoriser le paiement mensuel",
+    ),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage(
+      "Routes disponibles",
     ),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("Solde du compte"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage(
@@ -2944,7 +2965,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "La configuration VPN n’a pas pu être vérifiée. Sélectionnez « Se connecter » pour la récupérer à nouveau.",
     ),
     "zolnitBundleNoCandidates": MessageLookupByLibrary.simpleMessage(
-      "Aucun serveur n’est encore confirmé pour la sélection automatique. Choisissez un serveur vous-même ou utilisez une connexion directe.",
+      "Aucune route pour la sélection automatique.",
     ),
     "zolnitBundleRefreshFailed": MessageLookupByLibrary.simpleMessage(
       "Impossible de mettre à jour les informations de connexion pour le moment.",
@@ -3008,8 +3029,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage(
       "Problème de connexion",
     ),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage(
+      "Mode de connexion",
+    ),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "La page de connexion est indisponible. Réessayez.",
+    ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "L’envoi du message n’a pas pu être confirmé. Consultez vos conversations avant de le renvoyer.",
     ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("Copier le code"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("Copier le lien"),
@@ -3022,6 +3049,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Forfait actuel",
     ),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage(
+      "Route actuelle",
+    ),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage(
       "Sélectionné",
     ),
@@ -3041,13 +3071,23 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "Impossible de charger les sessions de connexion pour le moment. Veuillez réessayer.",
     ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Diagnostic de connexion",
+    ),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Partage les résultats et délais de connexion avec PostHog aux États-Unis.",
+    ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage(
       "Déconnecter",
     ),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("Déconnexion…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("Adresse e-mail"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("Code envoyé"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
       "Saisissez une adresse e-mail valide.",
+    ),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "Code de vérification par e-mail",
     ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage(
       "Une expérience familière sur chaque écran",
@@ -3056,6 +3096,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Annulez le renouvellement automatique du forfait actuel dans Compte avant d\'activer le paiement mensuel d\'un autre forfait.",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "Les serveurs qui ont échoué au test sont masqués.",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "Impossible de terminer la demande. Vérifiez vos informations ou votre connexion, puis réessayez.",
     ),
@@ -3143,6 +3186,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage(
       "Tous les six mois",
     ),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "Aide et assistance",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "Impossible de charger l’aide. Vérifiez votre connexion et réessayez.",
     ),
@@ -3155,6 +3201,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage(
       "Payer dans l’application",
     ),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("Boîte de réception"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage(
       "Taux de remboursement",
     ),
@@ -3197,6 +3244,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("pers."),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage("Inscrits"),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage(
+      "Récompenses de parrainage",
+    ),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage(
       "Règles de parrainage",
     ),
@@ -3283,9 +3333,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitNoRenewals": MessageLookupByLibrary.simpleMessage(
       "Aucun contrat de renouvellement automatique",
     ),
-    "zolnitNodeMeasurementHint": MessageLookupByLibrary.simpleMessage(
-      "La latence reflète le dernier test réel ; affiche — si aucun test n\'a été fait.",
-    ),
     "zolnitNodeMultiplier": m98,
     "zolnitNodeName": MessageLookupByLibrary.simpleMessage("Serveur"),
     "zolnitNodeSyncHint": MessageLookupByLibrary.simpleMessage(
@@ -3339,10 +3386,19 @@ class MessageLookup extends MessageLookupByLibrary {
       "Numéro de commande",
     ),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("Commandes"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage(
+      "Commandes et renouvellements",
+    ),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Accès payé"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage(
       "Accès payé jusqu’au",
+    ),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "Connexion par clé d’accès annulée.",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "La connexion avec la clé d’accès a échoué. Réessayez ou utilisez votre mot de passe.",
     ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "Saisissez votre mot de passe actuel et un nouveau mot de passe différent d\'au moins huit caractères.",
@@ -3417,6 +3473,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage(
       "Trop de tentatives. Réessayez dans un instant.",
     ),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "Lire les conditions d’utilisation",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage(
       "Serveurs recommandés",
     ),
@@ -3445,7 +3504,7 @@ class MessageLookup extends MessageLookupByLibrary {
           "Impossible d’ouvrir la page d’inscription. Réessayez.",
         ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
-      "Votre compte a été créé, mais le lien de connexion automatique a expiré. Vous pouvez vous connecter.",
+      "Votre compte a été créé, mais la connexion automatique n’a pas pu être confirmée. Connectez-vous avec votre nouveau compte.",
     ),
     "zolnitRegistrationWebsiteHint": MessageLookupByLibrary.simpleMessage(
       "Inscrivez-vous sur le site depuis l’application. Vous serez ensuite connecté automatiquement.",
@@ -3520,9 +3579,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Impossible de changer d’itinéraire. Réessayez.",
     ),
     "zolnitRouteCurrent": m102,
-    "zolnitRouteManualUnverified": MessageLookupByLibrary.simpleMessage(
-      "La latence ne confirme pas l’accès au service",
-    ),
     "zolnitRoutePreparing": MessageLookupByLibrary.simpleMessage(
       "Préparation du routage automatique",
     ),
@@ -3530,7 +3586,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Aucun itinéraire disponible",
     ),
     "zolnitRouteUnverified": MessageLookupByLibrary.simpleMessage(
-      "Aucune route disponible confirmée",
+      "Aucune route sélectionnée. Essayez le mode manuel.",
     ),
     "zolnitRoutingOptions": MessageLookupByLibrary.simpleMessage(
       "Options de routage intelligent",
@@ -3546,9 +3602,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage(
       "Rechercher un serveur ou une région",
     ),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "Code de validation ou de récupération",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "Ce code est invalide, utilisé ou expiré. Essayez un autre code ou reconnectez-vous.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Choisir"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage(
       "Choisir un serveur",
+    ),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage(
+      "Envoyer le code",
     ),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("Envoyer"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("Créée le"),
@@ -3564,11 +3629,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage(
       "Montant débité",
     ),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "Afficher les serveurs en échec",
+    ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Se connecter"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "Adresse e-mail ou mot de passe incorrect. Réessayez.",
     ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "Se connecter avec une clé d’accès",
+    ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("Se déconnecter"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage(
+      "Achat unique",
+    ),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
       "Lancer ZolNit au démarrage",
     ),
@@ -3586,6 +3660,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage(
       "Demandes d’assistance",
+    ),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
+      "Donner mon avis",
     ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage(
       "Synchroniser les données du compte",
@@ -3614,6 +3691,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage(
       "Consommé sur la période",
     ),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage(
+      "Validation en deux étapes",
+    ),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage(
       "Tous les deux ans",
     ),
@@ -3630,8 +3710,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "Mise à jour prête. Elle prendra effet au redémarrage de ZolNit",
     ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage(
+      "Utiliser le formulaire de l’application",
+    ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "Voir le devis mensuel",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Impossible d’ouvrir l’assistance en ligne. Réessayez.",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage(
       "Ouvrir le site ZolNit",

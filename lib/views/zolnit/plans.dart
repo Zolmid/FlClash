@@ -1,3 +1,5 @@
+import '../../providers/zolnit_posthog.dart';
+
 import 'dart:async';
 
 import 'package:fl_clash/common/context.dart';
@@ -9,6 +11,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import 'brand.dart';
 import 'data.dart';
+import 'glass.dart';
 import 'kit.dart';
 import 'motion.dart';
 import 'skin.dart';
@@ -84,6 +87,7 @@ class ZolnitPlansPage extends StatefulWidget {
     required this.onOrders,
     required this.onManageRenewals,
     this.compact = false,
+    this.posthog,
   });
 
   final ZolnitSessionController session;
@@ -91,6 +95,7 @@ class ZolnitPlansPage extends StatefulWidget {
   final VoidCallback onOrders;
   final VoidCallback onManageRenewals;
   final bool compact;
+  final ZolnitPosthog? posthog;
 
   @override
   State<ZolnitPlansPage> createState() => _ZolnitPlansPageState();
@@ -99,6 +104,9 @@ class ZolnitPlansPage extends StatefulWidget {
 class _ZolnitPlansPageState extends State<ZolnitPlansPage>
     with WidgetsBindingObserver {
   String? _chosen;
+  String? _purchasePeriod;
+  bool _automaticRenewal = false;
+  bool _showSelectedPlan = false;
   int? _selectedPlanId;
   Object? _quoteContext;
   int _quoteRequest = 0;
@@ -349,6 +357,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
   Future<void> _monthly(int planId, int paymentId) async {
     final session = widget.session;
     final generation = session.api.generation;
+    final analyticsGeneration = widget.posthog?.captureGeneration();
     final trade = await session.createMonthlyOrder(
       planId: planId,
       paymentId: paymentId,
@@ -356,6 +365,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
     if (trade == null || !mounted || session.api.generation != generation) {
       return;
     }
+    widget.posthog?.checkoutStarted('monthly', analyticsGeneration);
     widget.onOrderCreated(trade);
   }
 
@@ -394,8 +404,10 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
     if (approved != true || !mounted || session.api.generation != generation) {
       return;
     }
+    final analyticsGeneration = widget.posthog?.captureGeneration();
     final tradeNo = await session.createOrder(planId: plan.id!, period: period);
     if (tradeNo != null && mounted && session.api.generation == generation) {
+      widget.posthog?.checkoutStarted(period, analyticsGeneration);
       widget.onOrderCreated(tradeNo);
     }
   }
@@ -411,6 +423,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
     final text = context.appLocalizations;
     final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
+    final glass = LiquidGlassScope.of(context);
     final session = widget.session;
     final plans = session.planList;
     final usage = session.usage;
@@ -418,6 +431,9 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
       for (final key in _periodKeys)
         if (plans.any((plan) => plan.prices.containsKey(key))) key,
     ];
+    final showCheckoutMode =
+        session.checkout.allowStripe && periods.contains('month_price');
+    final renewal = showCheckoutMode && _automaticRenewal;
     final period = _selectedPeriod(plans);
     final visiblePlans = plans
         .where((plan) => period != null && plan.prices.containsKey(period))
@@ -429,7 +445,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
         ? usage.planName ??
               plans.where((plan) => plan.id == usage.planId).firstOrNull?.name
         : null;
-    final expires = usage?.expiresAt;
+    final daysLeft = usage?.daysLeftAt(DateTime.now());
     return LayoutBuilder(
       builder: (context, constraints) {
         final padding = zolnitPagePadding(skin, compact: widget.compact);
@@ -441,79 +457,39 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
                 .where((plan) => plan.id == usage?.planId)
                 .firstOrNull ??
             visiblePlans.firstOrNull;
-        final options = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            for (final plan in visiblePlans)
-              Semantics(
-                key: ValueKey('zolnit-plan-state-${plan.id}'),
-                selected: plan.id == selected?.id,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Material(
-                    color: colors.solid,
-                    shape: AppShape.lg,
-                    child: InkWell(
-                      key: ValueKey('zolnit-plan-option-${plan.id}'),
-                      customBorder: AppShape.lg,
-                      onTap: () => setState(() => _selectedPlanId = plan.id),
-                      child: Padding(
-                        padding: const EdgeInsets.all(14),
-                        child: Row(
-                          children: [
-                            GlyphIcon(
-                              plan.id == selected?.id
-                                  ? AppGlyphs.check
-                                  : AppGlyphs.layers,
-                              size: 20,
-                              color: plan.id == selected?.id
-                                  ? colors.accent
-                                  : colors.muted,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    plan.name,
-                                    style: zolnitText(
-                                      context,
-                                      15,
-                                      weight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  if (plan.allowance case final allowance?)
-                                    Text(
-                                      allowance,
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: zolnitText(
-                                        context,
-                                        11,
-                                        color: colors.muted,
-                                      ),
-                                    ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              zolnitMoney(plan.prices[period]),
-                              style: zolnitText(
-                                context,
-                                15,
-                                weight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
+        final wide = constraints.maxWidth - padding.horizontal >= 680;
+        final showDetails = wide || renewal || _showSelectedPlan;
+        final options = LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 10.0;
+            final columns =
+                constraints.maxWidth >= 308 &&
+                    MediaQuery.textScalerOf(context).scale(14) < 19
+                ? 2
+                : 1;
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final plan in visiblePlans)
+                  SizedBox(
+                    width: width,
+                    child: _PlanOption(
+                      plan: plan,
+                      price: plan.prices[period],
+                      selected: plan.id == selected?.id,
+                      current: plan.id == usage?.planId,
+                      onTap: () => setState(() {
+                        _selectedPlanId = plan.id;
+                        _showSelectedPlan = true;
+                      }),
                     ),
                   ),
-                ),
-              ),
-          ],
+              ],
+            );
+          },
         );
         Widget details(ZolnitPlan plan) {
           final index = visiblePlans.indexOf(plan);
@@ -531,6 +507,7 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
             equalHeight: false,
             session: session,
             onBuy: period == null ? null : () => _create(plan, period),
+            renewal: renewal,
             onMonthly: _monthly,
             onOrders: widget.onOrders,
             onManageRenewals: widget.onManageRenewals,
@@ -549,7 +526,6 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
           );
         }
 
-        final wide = constraints.maxWidth - padding.horizontal >= 680;
         final grid = selected == null
             ? const SizedBox.shrink()
             : Flex(
@@ -559,25 +535,46 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
                     : CrossAxisAlignment.start,
                 children: [
                   Flexible(flex: wide ? 4 : 0, child: options),
-                  SizedBox(width: wide ? 18 : 0, height: wide ? 0 : 8),
-                  Flexible(flex: wide ? 5 : 0, child: details(selected)),
+                  if (showDetails) ...[
+                    SizedBox(width: wide ? 18 : 0, height: wide ? 0 : 8),
+                    Flexible(flex: wide ? 5 : 0, child: details(selected)),
+                  ],
                 ],
               );
         return ListView(
           padding: padding,
           children: [
+            if (showCheckoutMode) ...[
+              ZolnitSegmented<bool>(
+                options: [
+                  (false, text.zolnitSinglePurchase),
+                  (true, text.zolnitRenewals),
+                ],
+                value: renewal,
+                expanded: true,
+                homeTrack: true,
+                onChanged: (enabled) => setState(() {
+                  if (enabled) _purchasePeriod = _chosen;
+                  _chosen = enabled ? 'month_price' : _purchasePeriod;
+                  _automaticRenewal = enabled;
+                  _syncQuotes();
+                }),
+              ),
+              const SizedBox(height: 10),
+            ],
             _CurrentBanner(
               line: currentName == null
                   ? null
                   : text.zolnitCurrentPlanLine(currentName),
-              hint: expires == null
+              hint: daysLeft == null
                   ? null
-                  : text.zolnitCurrentPlanHint(zolnitDotDate(expires)),
+                  : text.zolnitDaysLeftLabel(daysLeft),
               onOrders: widget.onOrders,
             ),
             const SizedBox(height: 12),
-            if (periods.length > 1)
+            if (!renewal && periods.length > 1)
               SingleChildScrollView(
+                key: const ValueKey('zolnit-plan-periods'),
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
@@ -586,6 +583,26 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
                           label: Text(_periodLabel(context, key)),
+                          shape: AppShape.full,
+                          side: BorderSide.none,
+                          showCheckmark: false,
+                          backgroundColor: glass
+                              ? Colors.white.withValues(
+                                  alpha: colors.isDark ? .06 : .16,
+                                )
+                              : colors.soft,
+                          selectedColor: glass
+                              ? Colors.white.withValues(
+                                  alpha: colors.isDark ? .18 : .46,
+                                )
+                              : colors.blue,
+                          labelStyle: zolnitText(
+                            context,
+                            13,
+                            weight: period == key
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
                           selected: period == key,
                           onSelected: (_) => setState(() {
                             _chosen = key;
@@ -640,6 +657,103 @@ class _ZolnitPlansPageState extends State<ZolnitPlansPage>
   }
 }
 
+class _PlanOption extends StatelessWidget {
+  const _PlanOption({
+    required this.plan,
+    required this.price,
+    required this.selected,
+    required this.current,
+    required this.onTap,
+  });
+
+  final ZolnitPlan plan;
+  final int? price;
+  final bool selected;
+  final bool current;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ZolnitColors.of(context);
+    final text = context.appLocalizations;
+    final corner = ZolnitSkin.of(context).tileCorner;
+    final allowance =
+        plan.allowance ??
+        (plan.transferGb == null
+            ? null
+            : text.zolnitFeatureTraffic(
+                _trimmed(plan.transferGb!, decimals: 1),
+              ));
+    return Semantics(
+      key: ValueKey('zolnit-plan-state-${plan.id}'),
+      selected: selected,
+      child: ZolnitGlassSurface(
+        key: selected ? const ValueKey('zolnit-selected-plan-surface') : null,
+        corner: corner,
+        floating: false,
+        refract: false,
+        tintOpacity: selected ? .22 : .08,
+        child: InkWell(
+          key: ValueKey('zolnit-plan-option-${plan.id}'),
+          customBorder: AppShape.all(corner),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(13, 12, 13, 9),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                Text(
+                  plan.name,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: zolnitText(context, 14, weight: FontWeight.w600),
+                ),
+                Text(
+                  zolnitMoney(price),
+                  style: zolnitText(context, 25, weight: FontWeight.w700),
+                ),
+                if (allowance != null)
+                  Text(
+                    allowance,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: zolnitText(context, 11, color: colors.muted),
+                  ),
+                const SizedBox(height: 8),
+                DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: selected ? colors.accentStrong : colors.solid,
+                    shape: AppShape.all(AppCorner.md),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 10,
+                    ),
+                    child: Text(
+                      current ? text.zolnitRenewPlan : text.zolnitSelectColumn,
+                      textAlign: TextAlign.center,
+                      style: zolnitText(
+                        context,
+                        12,
+                        weight: FontWeight.w600,
+                        color: selected
+                            ? (colors.isDark ? colors.paper : Colors.white)
+                            : colors.ink,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _CurrentBanner extends StatelessWidget {
   const _CurrentBanner({
     required this.line,
@@ -654,94 +768,32 @@ class _CurrentBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
-    final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
-    final (fill, side, corner) = switch (skin) {
-      ZolnitSkin.macos => (colors.sage, _sageEdge(colors), 15.0),
-      ZolnitSkin.windows => (colors.sage, _sageEdge(colors), 8.0),
-      ZolnitSkin.linux => (colors.sage, _sageEdge(colors), 7.0),
-      ZolnitSkin.ios => (colors.solid, zolnitHairline(skin, colors), 20.0),
-      ZolnitSkin.android => (colors.sage, BorderSide.none, 28.0),
-    };
-    final phone = !skin.desktop;
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: skin == ZolnitSkin.android
-            ? 22
-            : phone
-            ? 20
-            : 23,
-        vertical: 12,
-      ),
-      decoration: ShapeDecoration(
-        color: fill,
-        shape: RoundedSuperellipseBorder(
-          borderRadius: AppRadius.all(corner),
-          side: side,
+    return Row(
+      children: [
+        Expanded(
+          child: Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              if (line case final title?)
+                Text(
+                  title,
+                  style: zolnitText(context, 12, color: colors.muted),
+                ),
+              if (hint case final subtitle?)
+                Text(
+                  subtitle,
+                  style: zolnitText(context, 11, color: colors.muted),
+                ),
+            ],
+          ),
         ),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (line != null)
-                  Text(
-                    line!,
-                    style: zolnitText(context, 14, weight: FontWeight.w700),
-                  ),
-                if (line != null && hint != null) const SizedBox(height: 6),
-                if (hint != null)
-                  Text(
-                    hint!,
-                    style: zolnitText(
-                      context,
-                      12,
-                      leading: 17,
-                      color: colors.muted,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-          InkWell(
-            customBorder: AppShape.sm,
-            onTap: onOrders,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    text.zolnitOrders,
-                    style: zolnitText(
-                      context,
-                      12,
-                      weight: FontWeight.w600,
-                      color: colors.ink,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  GlyphIcon(
-                    AppGlyphs.chevronForward,
-                    size: 16,
-                    color: colors.ink,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+        TextButton(onPressed: onOrders, child: Text(text.zolnitOrders)),
+      ],
     );
   }
 }
-
-BorderSide _sageEdge(ZolnitColors colors) => BorderSide(
-  color: Color.alphaBlend(colors.ink.withValues(alpha: 0.06), colors.sage),
-);
 
 class _PlanCard extends StatelessWidget {
   const _PlanCard({
@@ -753,6 +805,7 @@ class _PlanCard extends StatelessWidget {
     required this.equalHeight,
     required this.session,
     required this.onBuy,
+    required this.renewal,
     required this.onMonthly,
     required this.onOrders,
     required this.onManageRenewals,
@@ -772,6 +825,7 @@ class _PlanCard extends StatelessWidget {
   final bool equalHeight;
   final ZolnitSessionController session;
   final VoidCallback? onBuy;
+  final bool renewal;
   final Future<void> Function(int planId, int paymentId) onMonthly;
   final VoidCallback onOrders;
   final VoidCallback onManageRenewals;
@@ -838,20 +892,11 @@ class _PlanCard extends StatelessWidget {
         plan.id != null &&
         session.checkout.allowStripe &&
         (quoteLoading || quoteFailure != null || methods.isNotEmpty);
-    final cardColor = !current
-        ? colors.solid
-        : skin == ZolnitSkin.android
-        ? colors.blue
-        : skin == ZolnitSkin.macos || skin == ZolnitSkin.windows
-        ? Color.alphaBlend(colors.accent.withValues(alpha: 0.06), colors.solid)
-        : colors.solid;
     final card = ZolnitCard(
-      color: cardColor,
-      side: current
-          ? (skin == ZolnitSkin.android
-                ? BorderSide.none
-                : BorderSide(color: colors.accent))
-          : null,
+      color: LiquidGlassScope.of(context)
+          ? colors.solid.withValues(alpha: .27)
+          : colors.solid,
+      bordered: false,
       padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -913,7 +958,7 @@ class _PlanCard extends StatelessWidget {
               '≈ ¥$perMonthPrice ${text.zolnitPerMonth}',
               style: zolnitText(context, 12, color: colors.muted),
             ),
-          if (note != null)
+          if (note != null && !renewal)
             Padding(
               padding: EdgeInsets.only(top: perMonthPrice != null ? 4 : 0),
               child: Text(
@@ -950,13 +995,16 @@ class _PlanCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          ZolnitButton(
-            expand: true,
-            primary: true,
-            label: current ? text.zolnitRenewCurrent : text.zolnitChoosePlan,
-            glyph: AppGlyphs.arrowForward,
-            onPressed: canBuy ? onBuy : null,
-          ),
+          if (!renewal)
+            ZolnitButton(
+              expand: true,
+              primary: true,
+              label: current ? text.zolnitRenewCurrent : text.zolnitChoosePlan,
+              glyph: AppGlyphs.arrowForward,
+              onPressed: canBuy ? onBuy : null,
+            )
+          else if (!showQuotes)
+            Text(text.zolnitRecurringUnavailable),
           if (showQuotes) ...[
             const SizedBox(height: 14),
             Text(

@@ -1,4 +1,7 @@
+import '../../providers/zolnit_posthog.dart';
+
 import 'package:fl_clash/common/common.dart';
+import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
@@ -25,6 +28,7 @@ class ZolnitPreferencesPage extends ConsumerWidget {
     final text = context.appLocalizations;
     final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
+    final analytics = ref.read(zolnitPosthogProvider);
     return ListView(
       key: const ValueKey('zolnit-preferences-page'),
       padding: zolnitPagePadding(skin, compact: compact),
@@ -87,6 +91,20 @@ class ZolnitPreferencesPage extends ConsumerWidget {
                     .read(themeSettingProvider.notifier)
                     .update((s) => s.copyWith(themeMode: value)),
               ),
+              ConfigOptionsItem<LiquidGlassMode>(
+                selector: themeSettingProvider.select((s) => s.liquidGlass),
+                title: (l) => l.liquidGlass,
+                leading: const GlyphIcon(AppGlyphs.layers),
+                options: LiquidGlassMode.values,
+                textBuilder: (mode) => switch (mode) {
+                  LiquidGlassMode.none => text.none,
+                  LiquidGlassMode.standard => text.standard,
+                  LiquidGlassMode.ultra => text.ultra,
+                },
+                onChanged: (ref, value) => ref
+                    .read(themeSettingProvider.notifier)
+                    .update((s) => s.copyWith(liquidGlass: value)),
+              ),
               ListItem<Locale?>.options(
                 leading: const GlyphIcon(AppGlyphs.language),
                 title: Text(text.language),
@@ -117,6 +135,50 @@ class ZolnitPreferencesPage extends ConsumerWidget {
             ],
           ),
         ),
+        if (analytics.eligible)
+          ListenableBuilder(
+            listenable: analytics,
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const SizedBox(height: 20),
+                ZolnitCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 12,
+                  ),
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        title: Text(text.zolnitAnalyticsConsent),
+                        subtitle: Text(text.zolnitAnalyticsConsentDescription),
+                        value: analytics.hasConsent(PosthogConsent.analytics),
+                        onChanged: analytics.choicesReady
+                            ? (value) => analytics.setConsent(
+                                PosthogConsent.analytics,
+                                value,
+                              )
+                            : null,
+                      ),
+                      SwitchListTile(
+                        title: Text(text.zolnitDiagnosticsConsent),
+                        subtitle: Text(
+                          text.zolnitDiagnosticsConsentDescription,
+                        ),
+                        value: analytics.hasConsent(PosthogConsent.diagnostics),
+                        onChanged: analytics.choicesReady
+                            ? (value) => analytics.setConsent(
+                                PosthogConsent.diagnostics,
+                                value,
+                              )
+                            : null,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         if (ref.watch(safeModeProvider)) ...[
           const SizedBox(height: 20),
           Text(

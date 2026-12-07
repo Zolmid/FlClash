@@ -225,6 +225,11 @@ internal data class FirstPartyRequest(
 
     companion object {
         private val path = Regex("^/api/v1/[A-Za-z0-9_/-]+$")
+        private val securityLoginPaths = setOf(
+            "/api/v1/zolnit-security/login/totp",
+            "/api/v1/zolnit-security/login/passkey/start",
+            "/api/v1/zolnit-security/login/passkey/finish",
+        )
         private val requestHeaders = setOf(
             "accept", "authorization", "content-language", "content-type", "user-agent",
             "x-zolnit-core-version", "x-zolnit-distribution", "x-zolnit-platform",
@@ -244,11 +249,14 @@ internal data class FirstPartyRequest(
             val method = requireNotNull(arguments["method"] as? String)
             require(method == "GET" || method == "POST")
             val rawHeaders = requireNotNull(arguments["headers"] as? Map<*, *>)
-            require(rawHeaders.size <= requestHeaders.size)
+            val securityLogin = method == "POST" && uri.rawQuery == null && uri.rawPath in securityLoginPaths
+            require(rawHeaders.size <= requestHeaders.size + (if (securityLogin) 1 else 0))
             val headers = rawHeaders.entries.associate { (key, value) ->
                 require(key is String && value is String)
                 val name = key.lowercase(Locale.ROOT)
-                require(name in requestHeaders && value.length <= 8_192)
+                val allowed = name in requestHeaders ||
+                    (securityLogin && name == "origin" && value == "https://link.zolmid.com")
+                require(allowed && value.length <= 8_192)
                 require(value.all { it.code in 32..126 })
                 name to value
             }

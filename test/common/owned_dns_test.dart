@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -6,6 +7,256 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zolnit_client/src/owned_dns.dart';
 
 void main() {
+  test(
+    'production socket bootstrap allows late family to beat blackhole',
+    () async {
+      for (final first in [1, 28]) {
+        for (final blackhole in [false, true]) {
+          final later = Completer<OwnedDnsAnswer>();
+          final stalled = Completer<Socket>();
+          var cancelled = false;
+          final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+          addTearDown(() => server.close(force: true));
+          server.listen((request) {
+            request.response.write('ok');
+            unawaited(request.response.close());
+          });
+          final attempts = <InternetAddress>[];
+          final resolver = OwnedDnsResolver(
+            hosts: {'link.zolmid.com'},
+            lookup: (_) async =>
+                throw StateError('pure resolver should not run'),
+            transportLookup: (_) => bootstrapZolnitOrigin(
+              firstUsable: true,
+              query: (type) async => type == first
+                  ? OwnedDnsAnswer([
+                      type == 1 ? '192.0.2.1' : '2001:db8::1',
+                    ], 30)
+                  : later.future,
+            ),
+          );
+          final client = resolver.createHttpClient(
+            startConnect: (address, port) async {
+              attempts.add(address);
+              if (attempts.length == 1) {
+                Timer(
+                  const Duration(milliseconds: 50),
+                  () => later.complete(
+                    OwnedDnsAnswer([
+                      first == 1 ? '2001:db8::1' : '192.0.2.1',
+                    ], 30),
+                  ),
+                );
+                if (blackhole) {
+                  return ConnectionTask.fromSocket(stalled.future, () {
+                    cancelled = true;
+                    if (!stalled.isCompleted) {
+                      stalled.completeError(const SocketException('cancelled'));
+                    }
+                  });
+                }
+                throw const SocketException('first family sockets failed');
+              }
+              return Socket.startConnect(InternetAddress.loopbackIPv4, port);
+            },
+          );
+          addTearDown(() => client.close(force: true));
+          final watch = Stopwatch()..start();
+          final response = await (await client.getUrl(
+            Uri.parse('http://link.zolmid.com:${server.port}/'),
+          )).close();
+          await response.drain<void>();
+          expect(watch.elapsedMilliseconds, inInclusiveRange(40, 1500));
+          expect(attempts.length, 2);
+          expect(attempts.first.type, isNot(attempts.last.type));
+          if (blackhole) expect(cancelled, isTrue);
+        }
+      }
+    },
+  );
+
+  test(
+    'first usable bootstrap returns before a late family; pure API waits',
+    () async {
+      final late = Completer<OwnedDnsAnswer>();
+      final early = await bootstrapZolnitOrigin(
+        firstUsable: true,
+        query: (type) async =>
+            type == 28 ? OwnedDnsAnswer(['2001:db8::1'], 30) : late.future,
+      ).timeout(const Duration(milliseconds: 500));
+      expect(early.addresses.single.type, InternetAddressType.IPv6);
+      late.complete(OwnedDnsAnswer(['192.0.2.1'], 10));
+    },
+  );
+
+  test(
+    'transport shares cold lookups and expires on TTL and network change',
+    () async {
+      var now = DateTime.utc(2026);
+      var calls = 0;
+      final pending = Completer<OwnedDnsAnswer>();
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) {
+        request.response.headers.set(HttpHeaders.connectionHeader, 'close');
+        unawaited(request.response.close());
+      });
+      final resolver = OwnedDnsResolver(
+        hosts: {'link.zolmid.com'},
+        now: () => now,
+        lookup: (_) async => throw StateError('unexpected lookup'),
+        transportLookup: (_) {
+          calls++;
+          return calls == 1
+              ? pending.future
+              : Future.value(OwnedDnsAnswer(['192.0.2.1'], 5));
+        },
+      );
+      final client = resolver.createHttpClient(
+        startConnect: (_, port) =>
+            Socket.startConnect(InternetAddress.loopbackIPv4, port),
+      );
+      addTearDown(() => client.close(force: true));
+      Future<void> request() async {
+        final response = await (await client.getUrl(
+          Uri.parse('http://link.zolmid.com:${server.port}/'),
+        )).close();
+        await response.drain<void>();
+      }
+
+      final first = Future.wait([request(), request()]);
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      expect(calls, 1);
+      pending.complete(OwnedDnsAnswer(['192.0.2.1'], 5));
+      await first;
+      await request();
+      expect(calls, 1);
+      now = now.add(const Duration(seconds: 5));
+      await request();
+      expect(calls, 2);
+      resolver.clear();
+      await request();
+      expect(calls, 3);
+    },
+  );
+
+  test('cancelled bootstrap never applies a late socket', () async {
+    final pending = Completer<OwnedDnsAnswer>();
+    var dials = 0;
+    final resolver = OwnedDnsResolver(
+      hosts: {'link.zolmid.com'},
+      lookup: (_) => pending.future,
+      transportLookup: (_) => pending.future,
+    );
+    final client = resolver.createHttpClient(
+      startConnect: (_, _) async {
+        dials++;
+        throw const SocketException('must not dial');
+      },
+    );
+    addTearDown(() => client.close(force: true));
+    final request = client.getUrl(Uri.parse('http://link.zolmid.com/'));
+    await Future<void>.delayed(Duration.zero);
+    resolver.clear();
+    pending.complete(OwnedDnsAnswer(['192.0.2.1'], 30));
+    await expectLater(request, throwsA(isA<SocketException>()));
+    expect(dials, 0);
+  });
+
+  test('dial staggers families and cancels the losing task', () async {
+    for (final addresses in [
+      ['192.0.2.1', '192.0.2.2', '2001:db8::1'],
+      ['2001:db8::1', '2001:db8::2', '192.0.2.1'],
+    ]) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(() => server.close(force: true));
+      server.listen((request) {
+        request.response.write('ok');
+        unawaited(request.response.close());
+      });
+      final resolver = OwnedDnsResolver(
+        hosts: {'owned.invalid'},
+        lookup: (_) async => OwnedDnsAnswer(addresses, 30),
+      );
+      final stalled = Completer<Socket>();
+      final attempted = <InternetAddress>[];
+      var cancelled = false;
+      final client = resolver.createHttpClient(
+        startConnect: (address, port) async {
+          attempted.add(address);
+          if (attempted.length == 1) {
+            return ConnectionTask.fromSocket(stalled.future, () {
+              cancelled = true;
+              if (!stalled.isCompleted) {
+                stalled.completeError(const SocketException('cancelled'));
+              }
+            });
+          }
+          return Socket.startConnect(InternetAddress.loopbackIPv4, port);
+        },
+      );
+      addTearDown(() => client.close(force: true));
+      final watch = Stopwatch()..start();
+      final response = await (await client.getUrl(
+        Uri.parse('http://owned.invalid:${server.port}/'),
+      )).close();
+      await response.drain<void>();
+      expect(watch.elapsedMilliseconds, inInclusiveRange(200, 2000));
+      expect(attempted.length, 2);
+      expect(attempted.first.type, isNot(attempted.last.type));
+      expect(cancelled, isTrue);
+    }
+  });
+
+  test(
+    'clear releases DNS callers before a stalled upstream completes',
+    () async {
+      final upstream = Completer<OwnedDnsAnswer>();
+      final resolver = OwnedDnsResolver(
+        hosts: {'owned.invalid'},
+        lookup: (_) => upstream.future,
+      );
+      final result = resolver.resolve('owned.invalid');
+      resolver.clear();
+      await expectLater(
+        result.timeout(const Duration(milliseconds: 100)),
+        throwsA(isA<SocketException>()),
+      );
+      upstream.complete(OwnedDnsAnswer(['192.0.2.1'], 30));
+    },
+  );
+
+  test(
+    'clear between cached resolution and connection apply rejects socket',
+    () async {
+      final resolver = OwnedDnsResolver(
+        hosts: {'owned.invalid'},
+        lookup: (_) async => OwnedDnsAnswer(['192.0.2.1'], 30),
+      );
+      await resolver.resolve('owned.invalid');
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      addTearDown(server.close);
+      final accepted = Completer<Socket>();
+      server.listen(accepted.complete);
+      final client = resolver.createHttpClient(
+        startConnect: (address, port) async {
+          final task = await Socket.startConnect(
+            InternetAddress.loopbackIPv4,
+            port,
+          );
+          resolver.clear();
+          return task;
+        },
+      );
+      addTearDown(() => client.close(force: true));
+      await expectLater(
+        client.getUrl(Uri.parse('http://owned.invalid:${server.port}/')),
+        throwsA(isA<SocketException>()),
+      );
+      if (accepted.isCompleted) (await accepted.future).destroy();
+    },
+  );
+
   test(
     'IPv6-only bootstrap selects an official IPv6 literal without waiting for IPv4',
     () async {
@@ -214,6 +465,53 @@ void main() {
       decodeOwnedBootstrap(Uint8List.fromList(packet), 1).addresses,
       isEmpty,
     );
+  });
+
+  test('a TCP connection with failed TLS loses to the next address', () async {
+    final context = SecurityContext()
+      ..useCertificateChain('test/fixtures/update_tls_cert.pem')
+      ..usePrivateKey('test/fixtures/update_tls_key.pem');
+    final plain = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final accepted = Completer<void>();
+    plain.listen((socket) {
+      accepted.complete();
+      socket.destroy();
+    });
+    addTearDown(plain.close);
+    final tls = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      context,
+    );
+    tls.listen((request) {
+      request.response.write('ok');
+      unawaited(request.response.close());
+    });
+    addTearDown(() => tls.close(force: true));
+    final resolver = OwnedDnsResolver(
+      hosts: {'localhost'},
+      lookup: (_) async => OwnedDnsAnswer(['192.0.2.1', '2001:db8::1'], 30),
+    );
+    final tried = <String>[];
+    final client = resolver.createHttpClient(
+      context: SecurityContext(withTrustedRoots: false)
+        ..setTrustedCertificates('test/fixtures/update_tls_cert.pem'),
+      startConnect: (address, port) {
+        tried.add(address.address);
+        return Socket.startConnect(
+          InternetAddress.loopbackIPv4,
+          address.type == InternetAddressType.IPv4 ? plain.port : port,
+        );
+      },
+    );
+    addTearDown(() => client.close(force: true));
+    final response = await (await client.getUrl(
+      Uri.parse('https://localhost:${tls.port}/'),
+    )).close();
+    expect(accepted.isCompleted, isTrue);
+    expect(tried, ['192.0.2.1', '2001:db8::1']);
+    expect(response.statusCode, HttpStatus.ok);
+    expect(await response.transform(utf8.decoder).join(), 'ok');
   });
 
   test(

@@ -8,8 +8,10 @@ import 'package:fl_clash/ui/ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
+import 'conversations.dart';
 import 'data.dart';
 import 'kit.dart';
+import 'glass.dart';
 import 'skin.dart';
 
 List<Json> _prepareHelpArticles(List<Json> articles) => [
@@ -32,8 +34,9 @@ List<Json> _prepareHelpArticles(List<Json> articles) => [
 ];
 
 class ZolnitHelpPage extends StatefulWidget {
-  const ZolnitHelpPage({super.key, required this.session});
+  const ZolnitHelpPage({super.key, required this.session, this.openWebSupport});
   final ZolnitSessionController session;
+  final Future<bool> Function()? openWebSupport;
 
   @override
   State<ZolnitHelpPage> createState() => _ZolnitHelpPageState();
@@ -45,6 +48,8 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
   List<Json> _articles = const [];
   List<ZolnitTicket> _tickets = const [];
   bool _loading = false;
+  bool _openingWeb = false;
+  bool _webFailed = false;
   bool _started = false;
   String? _error;
 
@@ -128,6 +133,52 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
     }
   }
 
+  Future<void> _openWeb() async {
+    final open = widget.openWebSupport;
+    if (open == null || !_current || _openingWeb) return;
+    setState(() {
+      _openingWeb = true;
+      _webFailed = false;
+    });
+    var opened = false;
+    try {
+      ZolnitConversationList? tickets;
+      final client = ZolnitConversationsClient(widget.session.api);
+      try {
+        tickets = await client.tickets();
+      } on ClientFailure catch (error) {
+        if (error.statusCode == 401 ||
+            error.code == 'unauthenticated' ||
+            error.code == 'superseded') {
+          return;
+        }
+      }
+      if (!mounted || !_current) return;
+      if (tickets != null) {
+        opened = true;
+        await openZolnitPage<void>(
+          context,
+          ZolnitConversationsPage(
+            session: widget.session,
+            initialTickets: tickets,
+            generation: _generation,
+            openWebSupport: open,
+          ),
+        );
+      } else {
+        opened = await open();
+      }
+    } catch (_) {
+    } finally {
+      if (_current) {
+        setState(() {
+          _openingWeb = false;
+          _webFailed = !opened;
+        });
+      }
+    }
+  }
+
   Future<void> _compose([int? ticketId]) async {
     if (!_current) return;
     await showFormSheet<void>(
@@ -158,10 +209,7 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
     final text = context.appLocalizations;
     final colors = ZolnitColors.of(context);
     return Scaffold(
-      appBar: AppBar(
-        centerTitle: false,
-        backgroundColor: colors.paper,
-        surfaceTintColor: colors.paper,
+      appBar: ZolnitAppBar(
         leading: IconButton(
           tooltip: text.back,
           onPressed: () => unawaited(Navigator.maybePop(context)),
@@ -224,11 +272,33 @@ class _ZolnitHelpPageState extends State<ZolnitHelpPage>
                       ],
                     ),
                   const SizedBox(height: 18),
-                  ZolnitSectionHeading(
-                    title: text.zolnitSupportTickets,
-                    actionLabel: text.zolnitNewTicket,
-                    onAction: () => _compose(),
+                  ZolnitAccessPanel(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 10,
+                    ),
+                    child: ZolnitSectionHeading(
+                      title: text.zolnitSupportTickets,
+                      actionLabel: text.zolnitNewTicket,
+                      onAction: _openingWeb
+                          ? null
+                          : () => unawaited(
+                              widget.openWebSupport == null
+                                  ? _compose()
+                                  : _openWeb(),
+                            ),
+                    ),
                   ),
+                  if (_webFailed)
+                    Row(
+                      children: [
+                        Expanded(child: Text(text.zolnitWebSupportUnavailable)),
+                        TextButton(
+                          onPressed: () => unawaited(_compose()),
+                          child: Text(text.zolnitUseNativeTicket),
+                        ),
+                      ],
+                    ),
                   for (final ticket in _tickets)
                     ListTile(
                       title: Text(ticket.subject),
@@ -385,12 +455,28 @@ class _TicketThread extends StatefulWidget {
 class _TicketThreadState extends State<_TicketThread> {
   int get _generation => widget.generation;
   late Future<ZolnitTicketThread> _thread = _load();
+  bool _retrying = false;
   Future<ZolnitTicketThread> _load() =>
       ZolnitSupportClient(widget.session.api).thread(widget.ticket.id);
 
+  void _reload() {
+    if (_retrying ||
+        !widget.session.authenticated ||
+        widget.session.api.generation != _generation) {
+      return;
+    }
+    _retrying = true;
+    final next = _load().whenComplete(() => _retrying = false);
+    setState(() {
+      _thread = next;
+    });
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: Text(context.appLocalizations.zolnitSupportTickets)),
+    appBar: ZolnitAppBar(
+      title: Text(context.appLocalizations.zolnitSupportTickets),
+    ),
     body: ListenableBuilder(
       listenable: widget.session,
       builder: (context, _) {
@@ -406,7 +492,16 @@ class _TicketThreadState extends State<_TicketThread> {
             final thread = snapshot.data;
             if (snapshot.hasError) {
               return Center(
-                child: Text(context.appLocalizations.zolnitFailure),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(context.appLocalizations.zolnitFailure),
+                    TextButton(
+                      onPressed: _reload,
+                      child: Text(context.appLocalizations.retry),
+                    ),
+                  ],
+                ),
               );
             }
             if (thread == null) {
@@ -431,10 +526,7 @@ class _TicketThreadState extends State<_TicketThread> {
                           generation: _generation,
                         ),
                       );
-                      if (mounted &&
-                          widget.session.api.generation == _generation) {
-                        setState(() => _thread = _load());
-                      }
+                      if (mounted) _reload();
                     },
                     child: Text(context.appLocalizations.zolnitTicketReply),
                   ),

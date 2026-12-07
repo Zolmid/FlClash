@@ -198,11 +198,11 @@ class _Vault implements ZolnitInstallationVault {
 }
 
 class _Harness {
-  _Harness({bool pinned = true}) {
+  _Harness({bool pinned = true, String platform = 'macos'}) {
     signed = ZolnitSignedSubscriptions(
       owner: owner,
       vault: vault,
-      platform: 'macos',
+      platform: platform,
       verifier: () async => pinned
           ? SignedSubscriptionVerifier.testOnlyRfc8032(_hex(_publicHex))
           : SignedSubscriptionVerifier.fromTrustJson('{"public_key_map":{}}'),
@@ -247,7 +247,10 @@ class _Harness {
       final body = jsonDecode(request.body) as Json;
       expect(body['installation_id'], vault.installation);
       return registerStatus == 200
-          ? clientBundleResponse({'device_id': _device, 'platform': 'macos'})
+          ? clientBundleResponse({
+              'device_id': _device,
+              'platform': body['platform'],
+            })
           : _error(registerStatus, 'signed_subscriptions_unavailable');
     }
     if (path.endsWith('/subscription/state')) {
@@ -522,6 +525,68 @@ void main() {
       expect(harness.paths, ['/api/v1/zolnit/client/subscription/state']);
       expect(harness.vault.installation, installation);
       expect(harness.vault.writes, 1);
+    },
+  );
+
+  test(
+    'iOS cold restore projects only the matching local enrollment',
+    () async {
+      const scope = 'existing-identity';
+      final harness = _Harness(platform: 'ios');
+      addTearDown(harness.fixture.dispose);
+      final document = await _envelope('bundle', 1);
+      harness.bundle = () => document;
+      await harness.fixture.login();
+      await harness.signed.bundle(
+        harness.fixture.api,
+        coreVersion: 'v1.19.32',
+        identityScope: scope,
+      );
+      final restored = ZolnitSignedSubscriptions(
+        owner: harness.owner,
+        vault: harness.vault,
+        platform: 'ios',
+        verifier: () async =>
+            SignedSubscriptionVerifier.testOnlyRfc8032(_hex(_publicHex)),
+      );
+      harness.paths.clear();
+      final projection = await restored.bundle(
+        harness.fixture.api,
+        coreVersion: 'v1.19.32',
+        identityScope: scope,
+      );
+      expect(projection?['account_id'], '2');
+      expect(restored.active?.device.deviceId, _device);
+      expect(harness.paths, isEmpty);
+      harness.stateStatus = 503;
+      await restored.bundle(
+        harness.fixture.api,
+        coreVersion: 'v1.19.32',
+        identityScope: scope,
+      );
+      expect(
+        harness.paths,
+        contains('/api/v1/zolnit/client/subscription/state'),
+      );
+      final other = ZolnitSignedSubscriptions(
+        owner: harness.owner,
+        vault: harness.vault,
+        platform: 'ios',
+        verifier: () async =>
+            SignedSubscriptionVerifier.testOnlyRfc8032(_hex(_publicHex)),
+      );
+      harness.paths.clear();
+      harness.registerStatus = 503;
+      expect(
+        await other.bundle(
+          harness.fixture.api,
+          coreVersion: 'v1.19.32',
+          identityScope: 'another-identity',
+        ),
+        isNull,
+      );
+      expect(harness.paths, ['/api/v1/zolnit/client/devices/register']);
+      expect(other.active, isNull);
     },
   );
 

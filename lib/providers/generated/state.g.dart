@@ -181,63 +181,6 @@ final class TrayStateProvider
 
 String _$trayStateHash() => r'b7da57e41143cd8c284260d33b368b1be044bd01';
 
-/// Measured delays of the proxies the tray lists, by group and then proxy
-/// name. Resolved like a proxy card, so a nested group shows its selection.
-
-@ProviderFor(trayDelays)
-final trayDelaysProvider = TrayDelaysProvider._();
-
-/// Measured delays of the proxies the tray lists, by group and then proxy
-/// name. Resolved like a proxy card, so a nested group shows its selection.
-
-final class TrayDelaysProvider
-    extends
-        $FunctionalProvider<
-          Map<String, Map<String, int>>,
-          Map<String, Map<String, int>>,
-          Map<String, Map<String, int>>
-        >
-    with $Provider<Map<String, Map<String, int>>> {
-  /// Measured delays of the proxies the tray lists, by group and then proxy
-  /// name. Resolved like a proxy card, so a nested group shows its selection.
-  TrayDelaysProvider._()
-    : super(
-        from: null,
-        argument: null,
-        retry: null,
-        name: r'trayDelaysProvider',
-        isAutoDispose: true,
-        dependencies: null,
-        $allTransitiveDependencies: null,
-      );
-
-  @override
-  String debugGetCreateSourceHash() => _$trayDelaysHash();
-
-  @$internal
-  @override
-  $ProviderElement<Map<String, Map<String, int>>> $createElement(
-    $ProviderPointer pointer,
-  ) => $ProviderElement(pointer);
-
-  @override
-  Map<String, Map<String, int>> create(Ref ref) {
-    return trayDelays(ref);
-  }
-
-  /// {@macro riverpod.override_with_value}
-  Override overrideWithValue(Map<String, Map<String, int>> value) {
-    return $ProviderOverride(
-      origin: this,
-      providerOverride: $SyncValueProvider<Map<String, Map<String, int>>>(
-        value,
-      ),
-    );
-  }
-}
-
-String _$trayDelaysHash() => r'266ed418b13319a7fcc6a3d8307b6786f6ce89bf';
-
 @ProviderFor(trayTitleState)
 final trayTitleStateProvider = TrayTitleStateProvider._();
 
@@ -396,7 +339,7 @@ final class ShouldPatchSystemDnsProvider
 }
 
 String _$shouldPatchSystemDnsHash() =>
-    r'f74bcdbae504e9528b2e960b8620d097c27f3ca9';
+    r'a38deb96f852f651e1a213df0c2b30c1a66db84e';
 
 @ProviderFor(sharedState)
 final sharedStateProvider = SharedStateProvider._();
@@ -437,7 +380,7 @@ final class SharedStateProvider
   }
 }
 
-String _$sharedStateHash() => r'79470f3c3d339d5ae7025f94ea9b0e66b31ca422';
+String _$sharedStateHash() => r'872901d5ef941fa0bef5241d095ab1c8c9d23f93';
 
 @ProviderFor(BuiltProfileTun)
 final builtProfileTunProvider = BuiltProfileTunProvider._();
@@ -1887,7 +1830,7 @@ final class ProxyStateProvider
   }
 }
 
-String _$proxyStateHash() => r'850f3bf06d9e442e422553d3a1170a70f5368f38';
+String _$proxyStateHash() => r'8983dbed72db2e9a21eb573c5cbd779a34f439f1';
 
 /// Watching the delay map instead would drop nodes one probe at a time, and
 /// reading it on any other rebuild would drop them whenever something

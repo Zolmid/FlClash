@@ -1819,7 +1819,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "system": MessageLookupByLibrary.simpleMessage("系统"),
     "systemApp": MessageLookupByLibrary.simpleMessage("系统应用"),
     "systemProxy": MessageLookupByLibrary.simpleMessage("系统代理"),
+    "systemProxyApplyFailed": MessageLookupByLibrary.simpleMessage(
+      "系统代理未能完整启用。请检查「系统设置 → 网络」中的代理设置。",
+    ),
     "systemProxyDesc": MessageLookupByLibrary.simpleMessage("设置系统的 HTTP 代理"),
+    "systemProxyRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "部分系统代理设置未能恢复。请重试或检查网络设置。",
+    ),
     "tab": MessageLookupByLibrary.simpleMessage("标签页"),
     "tabAnimation": MessageLookupByLibrary.simpleMessage("选项卡动画"),
     "tabAnimationDesc": MessageLookupByLibrary.simpleMessage("仅在移动视图中有效"),
@@ -1888,6 +1894,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunDnsModeNative": MessageLookupByLibrary.simpleMessage("原生"),
     "tunOverrideDesc": MessageLookupByLibrary.simpleMessage(
       "添加的项会覆写所有配置的虚拟网卡设置，未添加的项沿用配置自身的设置。自定义配置自己添加的项优先。",
+    ),
+    "tunRequiresInstalledApp": MessageLookupByLibrary.simpleMessage(
+      "请将 ZolNit 移到「应用程序」，重新打开后再启用虚拟网卡。",
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("关闭"),
     "turnOn": MessageLookupByLibrary.simpleMessage("开启"),
@@ -1983,6 +1992,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("是"),
     "zhCN": MessageLookupByLibrary.simpleMessage("中文简体"),
     "zhTW": MessageLookupByLibrary.simpleMessage("繁体中文"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "我同意服务条款",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("获取帮助"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "查看开通与续费订单",
@@ -1999,6 +2011,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("全部线路"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("全部地区"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("应付金额"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage("使用情况分析"),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "向美国的 PostHog 分享部分应用使用事件。",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "App Store 自动续费订阅",
     ),
@@ -2021,6 +2037,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "此套餐暂不支持 App Store 购买。",
     ),
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage("授权连续包月"),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage("可用线路"),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("账户余额"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage("按月付费，轻松开始"),
     "zolnitBilledOnce": m88,
@@ -2044,7 +2061,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "VPN 配置未通过校验，点「连接」会重新获取。",
     ),
     "zolnitBundleNoCandidates": MessageLookupByLibrary.simpleMessage(
-      "暂无可供自动选择的已确认线路，请手动选择线路或使用直连。",
+      "没有可自动选择的线路。",
     ),
     "zolnitBundleRefreshFailed": MessageLookupByLibrary.simpleMessage(
       "暂时无法更新连接信息。",
@@ -2088,8 +2105,12 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitConnectSub": MessageLookupByLibrary.simpleMessage("连接到套餐包含的线路。"),
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage("连接异常"),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage("连接模式"),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "连接页面暂时无法显示，请重试。",
+    ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "未能确认消息是否已送达。再次发送前，请先查看会话记录。",
     ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("复制邀请码"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("复制链接"),
@@ -2098,6 +2119,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitCurrentPlanHint": m89,
     "zolnitCurrentPlanLabel": MessageLookupByLibrary.simpleMessage("当前套餐"),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage("当前线路"),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("当前选择"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("半年"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("季"),
@@ -2113,15 +2135,26 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "暂时无法获取登录会话，请重试。",
     ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage("连接诊断"),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "向美国的 PostHog 分享连接结果和耗时。",
+    ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("断开连接"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("正在断开…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("邮箱"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("验证码已发送"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage("请输入有效的邮箱地址。"),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "邮箱验证码",
+    ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage("熟悉的多端体验"),
     "zolnitExistingRenewal": MessageLookupByLibrary.simpleMessage(
       "请先在账号页的“自动续费”中取消原套餐续费，再开通新的连续包月。",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "检测失败的线路已隐藏。",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage("操作未完成，请稍后重试。"),
     "zolnitFeatureDevices": m93,
     "zolnitFeatureSpeed": m94,
@@ -2167,12 +2200,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitGreeting": m96,
     "zolnitGreetingSub": MessageLookupByLibrary.simpleMessage("查看套餐和可用线路。"),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("半年付"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "帮助与客服",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "帮助内容暂时无法加载，请检查网络后重试。",
     ),
     "zolnitHelpNoArticles": MessageLookupByLibrary.simpleMessage("暂无帮助文章。"),
     "zolnitHelpSupport": MessageLookupByLibrary.simpleMessage("帮助与支持"),
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage("应用内付款"),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("收件箱"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage("返现比例"),
     "zolnitInviteCode": MessageLookupByLibrary.simpleMessage("邀请码"),
     "zolnitInviteCodeCopied": MessageLookupByLibrary.simpleMessage("邀请码已复制"),
@@ -2199,6 +2236,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInviteNoData": MessageLookupByLibrary.simpleMessage("邀请好友，从这里开始。"),
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("人"),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage("已注册"),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage("邀请奖励"),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage("邀请规则"),
     "zolnitInviteShare": MessageLookupByLibrary.simpleMessage("你的专属邀请"),
     "zolnitInviteShareHint": MessageLookupByLibrary.simpleMessage(
@@ -2249,9 +2287,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitNoOrders": MessageLookupByLibrary.simpleMessage("暂无订单"),
     "zolnitNoPlan": MessageLookupByLibrary.simpleMessage("暂无有效套餐"),
     "zolnitNoRenewals": MessageLookupByLibrary.simpleMessage("暂无自动续费合约"),
-    "zolnitNodeMeasurementHint": MessageLookupByLibrary.simpleMessage(
-      "延迟以最近一次实际检测为准，未检测时显示 —。",
-    ),
     "zolnitNodeMultiplier": m98,
     "zolnitNodeName": MessageLookupByLibrary.simpleMessage("线路"),
     "zolnitNodeSyncHint": MessageLookupByLibrary.simpleMessage("可用线路会随套餐自动更新。"),
@@ -2281,7 +2316,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitNodesSubtitle": MessageLookupByLibrary.simpleMessage(
       "线路会随账号套餐自动更新。",
     ),
-    "zolnitNotConnected": MessageLookupByLibrary.simpleMessage("当前尚未连接"),
+    "zolnitNotConnected": MessageLookupByLibrary.simpleMessage("尚未连接"),
     "zolnitNotNow": MessageLookupByLibrary.simpleMessage("暂不"),
     "zolnitNotices": MessageLookupByLibrary.simpleMessage("公告"),
     "zolnitOldPassword": MessageLookupByLibrary.simpleMessage("当前密码"),
@@ -2291,9 +2326,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("订单详情"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("订单号"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("订单记录"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage("订单与续费"),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("已付权益"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("已付权益截止"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "已取消 Passkey 登录。",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "Passkey 登录失败。请重试或使用密码。",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "请输入当前密码，并使用至少八个字符的不同新密码。",
     ),
@@ -2351,6 +2393,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "暂时无法获取报价，请重试。",
     ),
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage("操作过于频繁，请稍后重试。"),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "阅读服务条款",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage("推荐线路"),
     "zolnitRecommendedNodesSub": MessageLookupByLibrary.simpleMessage(
       "套餐包含的线路",
@@ -2369,7 +2414,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage("无法打开注册页，请重试。"),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
-      "账号已创建，但自动登录链接已失效。请使用新账号登录。",
+      "账号已创建，但无法确认自动登录结果。请使用新账号登录。",
     ),
     "zolnitRegistrationWebsiteHint": MessageLookupByLibrary.simpleMessage(
       "在应用内完成官网注册后，将自动登录 ZolNit。",
@@ -2408,12 +2453,11 @@ class MessageLookup extends MessageLookupByLibrary {
       "线路切换未完成，请重试。",
     ),
     "zolnitRouteCurrent": m102,
-    "zolnitRouteManualUnverified": MessageLookupByLibrary.simpleMessage(
-      "测速不代表服务可用",
-    ),
     "zolnitRoutePreparing": MessageLookupByLibrary.simpleMessage("正在准备自动选线"),
     "zolnitRouteUnavailable": MessageLookupByLibrary.simpleMessage("暂无可用线路"),
-    "zolnitRouteUnverified": MessageLookupByLibrary.simpleMessage("尚未确认可用线路"),
+    "zolnitRouteUnverified": MessageLookupByLibrary.simpleMessage(
+      "暂未选定线路，可切换手动。",
+    ),
     "zolnitRoutingOptions": MessageLookupByLibrary.simpleMessage("智能分流选项"),
     "zolnitSafeMode": MessageLookupByLibrary.simpleMessage("安全模式"),
     "zolnitSafeModeConnect": MessageLookupByLibrary.simpleMessage(
@@ -2422,8 +2466,13 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSavePercent": m103,
     "zolnitScanToPay": MessageLookupByLibrary.simpleMessage("扫码付款"),
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("搜索线路或地区"),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage("验证码或恢复码"),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "验证码无效、已使用或已过期。请换一个验证码，或重新登录。",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("选择"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("选择线路"),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("发送验证码"),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("发送"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("创建时间"),
     "zolnitSessionExpired": MessageLookupByLibrary.simpleMessage(
@@ -2434,11 +2483,16 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZolNit 无法使用系统钥匙串保存登录信息。请解锁系统钥匙串（Linux 上为登录密钥环）后重试。",
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage("结算金额"),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage("显示检测失败的线路"),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("登录"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "邮箱或密码不正确，请重试。",
     ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "使用 Passkey 登录",
+    ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("退出登录"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage("单次购买"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage("开机时启动 ZolNit"),
     "zolnitStartOnBootHint": MessageLookupByLibrary.simpleMessage(
       "打开设备后，让 ZolNit 提前准备好。",
@@ -2449,6 +2503,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitStatusUnconfirmed": MessageLookupByLibrary.simpleMessage("状态待确认"),
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("选择套餐"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("客服咨询"),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("分享使用反馈"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("同步账号数据"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("账号数据已同步"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("正在同步账号数据…"),
@@ -2462,6 +2517,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeft": MessageLookupByLibrary.simpleMessage("剩余流量"),
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("剩余"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage("本期已用流量"),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage("两步验证"),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("两年付"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage("登录会话"),
     "zolnitUpdateAvailable": m104,
@@ -2472,7 +2528,11 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "更新已准备好，重启 ZolNit 后生效",
     ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage("使用应用内工单"),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage("查看包月报价"),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "暂时无法打开在线客服，请重试。",
+    ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage("打开 ZolNit 网站"),
     "zolnitWelcome": MessageLookupByLibrary.simpleMessage("欢迎回来"),
     "zolnitWorkspace": MessageLookupByLibrary.simpleMessage("我的空间"),

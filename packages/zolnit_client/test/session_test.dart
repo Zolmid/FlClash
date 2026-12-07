@@ -137,6 +137,8 @@ http.Response _data(dynamic data) =>
 class _Fixture {
   _Fixture({
     bool allowStripe = true,
+    String origin = 'https://panel.example',
+    String? clientPlatform,
     this.vault,
     Future<void> Function()? onAuthenticationInvalidated,
     Duration vaultTimeout = const Duration(seconds: 5),
@@ -203,8 +205,9 @@ class _Fixture {
       return _data([]);
     });
     api = XboardClient(
-      origin: Uri.parse('https://panel.example'),
+      origin: Uri.parse(origin),
       client: httpClient,
+      clientPlatform: clientPlatform,
     );
     session = ZolnitSessionController(
       api: api,
@@ -238,6 +241,159 @@ void main() {
 
   setUp(() => fixture = _Fixture());
   tearDown(() => fixture.session.dispose());
+
+  test(
+    'Passkey completes first-party login with an asserted credential',
+    () async {
+      final vault = _Vault();
+      final client = _Fixture(
+        origin: 'https://link.zolmid.com',
+        clientPlatform: 'android',
+        vault: vault,
+      );
+      addTearDown(client.session.dispose);
+      const flow = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+      const options = {
+        'rpId': 'link.zolmid.com',
+        'challenge': 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+        'userVerification': 'required',
+      };
+      const credential = {'type': 'public-key', 'id': 'fixture'};
+      client.override = (request) async {
+        if (!request.url.path.contains('/login/passkey/')) return null;
+        expect(request.headers.containsKey('Authorization'), isFalse);
+        if (request.url.path.endsWith('/app')) {
+          expect(request.headers['X-ZolNit-Platform'], 'android');
+          return _data({'available': true});
+        }
+        expect(request.headers['Origin'], 'https://link.zolmid.com');
+        if (request.url.path.endsWith('/start')) {
+          expect(jsonDecode(request.body), {'app_platform': 'android'});
+          return _data({'options': options, 'flow': flow});
+        }
+        expect(jsonDecode(request.body), {
+          'flow': flow,
+          'credential': credential,
+        });
+        return _data({'auth_data': 'Bearer passkey-verified'});
+      };
+      expect(await client.api.appPasskeyAvailable(), isTrue);
+      await client.session.loginWithPasskey((request) async {
+        expect(request, options);
+        return credential;
+      });
+      expect(client.session.authenticated, isTrue);
+      expect(vault.value, 'Bearer passkey-verified');
+    },
+  );
+
+  test(
+    'Passkey does not reach native selection for a mismatched relying party',
+    () async {
+      final client = _Fixture(
+        origin: 'https://link.zolmid.com',
+        clientPlatform: 'ios',
+      );
+      addTearDown(client.session.dispose);
+      var nativeRequests = 0;
+      client.override = (request) async {
+        if (!request.url.path.endsWith('/passkey/start')) return null;
+        return _data({
+          'flow': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          'options': {
+            'rpId': 'wrong.example.invalid',
+            'challenge': 'BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB',
+            'userVerification': 'required',
+          },
+        });
+      };
+      await client.session.loginWithPasskey((_) async {
+        nativeRequests++;
+        return {};
+      });
+      expect(nativeRequests, 0);
+      expect(client.session.authenticated, isFalse);
+      expect(client.count('/passkey/finish'), 0);
+    },
+  );
+
+  test(
+    'password challenge saves no session until a valid second factor',
+    () async {
+      final vault = _Vault();
+      final client = _Fixture(origin: 'https://link.zolmid.com', vault: vault);
+      addTearDown(client.session.dispose);
+      const flow = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
+      client.override = (request) async {
+        switch (request.url.path) {
+          case '/api/v1/passport/auth/login':
+            return _data({'two_factor_required': true, 'flow': flow});
+          case '/api/v1/zolnit-security/login/totp':
+            expect(request.method, 'POST');
+            expect(request.headers['Origin'], 'https://link.zolmid.com');
+            expect(request.headers.containsKey('Authorization'), isFalse);
+            final proof = jsonDecode(request.body) as Map;
+            expect(proof['flow'], flow);
+            if (proof['code'] == '123456') {
+              return http.Response('{"message":"invalid"}', 422);
+            }
+            expect(proof['code'], 'RECOVERY-TEST');
+            return _data({'auth_data': 'Bearer verified'});
+        }
+        return null;
+      };
+      await client.login();
+      expect(client.session.secondFactorRequired, isTrue);
+      expect(client.session.authenticated, isFalse);
+      expect(vault.value, isNull);
+      expect(client.count('/info'), 0);
+
+      await client.session.verifyLoginSecondFactor('123456');
+      expect(client.session.failure, 'second_factor_rejected');
+      expect(client.session.secondFactorRequired, isTrue);
+      expect(vault.value, isNull);
+
+      await client.session.verifyLoginSecondFactor(' RECOVERY-TEST ');
+      expect(client.session.secondFactorRequired, isFalse);
+      expect(client.session.authenticated, isTrue);
+      expect(vault.value, 'Bearer verified');
+      expect(client.count('/info'), 1);
+    },
+  );
+
+  test(
+    'cancelling a pending factor discards a late successful reply',
+    () async {
+      final vault = _Vault();
+      final client = _Fixture(origin: 'https://link.zolmid.com', vault: vault);
+      addTearDown(client.session.dispose);
+      final started = Completer<void>();
+      final response = Completer<http.Response>();
+      client.override = (request) async {
+        if (request.url.path.endsWith('/auth/login')) {
+          return _data({
+            'two_factor_required': true,
+            'flow': 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+          });
+        }
+        if (request.url.path.endsWith('/login/totp')) {
+          started.complete();
+          return response.future;
+        }
+        return null;
+      };
+      await client.login();
+      final verification = client.session.verifyLoginSecondFactor('123456');
+      await started.future;
+      client.session.cancelLoginSecondFactor();
+      response.complete(_data({'auth_data': 'Bearer ignored'}));
+      await verification;
+      expect(client.session.authenticated, isFalse);
+      expect(client.session.secondFactorRequired, isFalse);
+      expect(client.count('/info'), 0);
+      expect(vault.value, isNull);
+    },
+  );
 
   test(
     'constructor is offline; login accepts no account id and empty nodes',
@@ -452,6 +608,38 @@ void main() {
     expect(client.requests, isEmpty);
     expect(vault.value, isNull);
   });
+
+  test(
+    'native registration stores the new credential for later restore',
+    () async {
+      final vault = _Vault();
+      final fixture = _Fixture(vault: vault);
+      addTearDown(fixture.session.dispose);
+      fixture.override = (request) async {
+        if (!request.url.path.endsWith('/register')) return null;
+        expect(request.method, 'POST');
+        expect(request.headers['Authorization'], isNull);
+        expect(jsonDecode(request.body), {
+          'email': 'new@example.invalid',
+          'email_code': '123456',
+          'invite_code': 'invite',
+          'password': 'synthetic-password',
+        });
+        return http.Response(
+          '{"data":{"auth_data":"Bearer newly-registered"}}',
+          200,
+        );
+      };
+      await fixture.session.register({
+        'email': 'new@example.invalid',
+        'email_code': '123456',
+        'invite_code': 'invite',
+        'password': 'synthetic-password',
+      });
+      expect(fixture.session.authenticated, isTrue);
+      expect(vault.value, 'Bearer newly-registered');
+    },
+  );
 
   test('restores a saved authorization into a new controller', () async {
     final vault = _Vault()..value = 'Bearer restored';

@@ -49,6 +49,7 @@ type firstPartyHTTPService struct {
 	pending   map[firstPartyHTTPKey]context.CancelFunc
 	cancelled map[firstPartyHTTPKey]time.Time
 	transport func() *http.Transport
+	pools     map[firstPartyHTTPPoolKey]*firstPartyHTTPPool
 }
 
 func newFirstPartyHTTPService(transport func() *http.Transport) *firstPartyHTTPService {
@@ -102,7 +103,8 @@ func (s *firstPartyHTTPService) send(params FirstPartyHTTPParams) (result *First
 		parsed.User != nil || parsed.Fragment != "" || parsed.RawPath != "" ||
 		!firstPartyHTTPPath.MatchString(parsed.Path) || strings.Contains(parsed.Path, "//") ||
 		len(params.URL) > 8192 || (params.Method != http.MethodGet && params.Method != http.MethodPost) ||
-		!validFirstPartyHTTPHeaders(params.Headers) {
+		!validFirstPartyHTTPHeaders(params.Headers, params.Method == http.MethodPost &&
+			securityLoginPath(parsed.Path) && parsed.RawQuery == "" && !parsed.ForceQuery) {
 		return nil, firstPartyHTTPError("invalid_request")
 	}
 	if len(params.Body) > base64.StdEncoding.EncodedLen(firstPartyHTTPMaxRequest) {
@@ -123,24 +125,17 @@ func (s *firstPartyHTTPService) send(params FirstPartyHTTPParams) (result *First
 		return nil, firstPartyHTTPError("invalid_request")
 	}
 	request.GetBody = nil
+	if params.Method == http.MethodPost && len(body) == 0 {
+		request.Body = io.NopCloser(bytes.NewReader(body))
+	}
 	for name, value := range params.Headers {
 		request.Header.Set(name, value)
 	}
-	transport := s.transport()
-	if params.Addresses != nil {
-		ips, ipErr := validateOwnedAddresses(params.Addresses)
-		if ipErr != nil {
-			return nil, firstPartyHTTPError("invalid_request")
-		}
-		transport = firstPartyHTTPTransport(func(ctx context.Context, network, address string) (net.Conn, error) {
-			_, port, _ := net.SplitHostPort(address)
-			return dialOwnedAddresses(ctx, network, port, ips)
-		})
+	transport, transportErr := s.pooledTransport(params)
+	if transportErr != nil {
+		return nil, transportErr
 	}
-	if activeOwnedDNS.Load() != nil || params.Addresses != nil {
-		enableFirstPartyECH(transport)
-	}
-	defer transport.CloseIdleConnections()
+
 	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error {
 		return http.ErrUseLastResponse
 	}}
@@ -216,27 +211,13 @@ func (s *firstPartyHTTPService) pruneCancellations() {
 }
 
 func newFirstPartyHTTPTransport() *http.Transport {
-	if owned := activeOwnedDNS.Load(); owned != nil {
-		return firstPartyHTTPTransport(func(ctx context.Context, network, address string) (net.Conn, error) {
-			ips, err := owned.lookup(ctx, "link.zolmid.com")
-			if err != nil {
-				return nil, err
-			}
-			_, port, _ := net.SplitHostPort(address)
-			return dialOwnedAddresses(ctx, network, port, ips)
-		})
-	}
+	owned := activeOwnedDNS.Load()
 	return firstPartyHTTPTransport(func(ctx context.Context, network, address string) (net.Conn, error) {
-		answer, err := publicOwnedDNSBootstrap(ctx)
-		if err != nil {
-			return nil, err
-		}
-		ips, err := validateOwnedAddresses(answer.Addresses)
-		if err != nil {
-			return nil, err
-		}
 		_, port, _ := net.SplitHostPort(address)
-		return dialOwnedAddresses(ctx, network, port, ips)
+		if owned != nil {
+			return owned.dialOrigin(ctx, network, port)
+		}
+		return dialOwnedBootstrap(ctx, network, port, queryOwnedDNSBootstrap, dialOwnedAddresses)
 	})
 }
 
@@ -255,7 +236,8 @@ func firstPartyHTTPTransport(dial func(context.Context, string, string) (net.Con
 			return dial(ctx, network, address)
 		},
 		TLSClientConfig:     tlsConfig,
-		TLSHandshakeTimeout: 10 * time.Second, DisableKeepAlives: true,
+		TLSHandshakeTimeout: 10 * time.Second,
+		IdleConnTimeout:     30 * time.Second, MaxIdleConns: 16, MaxIdleConnsPerHost: 4,
 		MaxResponseHeaderBytes: 16384,
 	}
 }
@@ -272,11 +254,29 @@ func validFirstPartyHTTPHeaderValue(value string) bool {
 	return true
 }
 
-func validFirstPartyHTTPHeaders(headers map[string]string) bool {
+func securityLoginPath(path string) bool {
+	switch path {
+	case "/api/v1/zolnit-security/login/totp", "/api/v1/zolnit-security/login/passkey/start", "/api/v1/zolnit-security/login/passkey/finish":
+		return true
+	}
+	return false
+}
+
+func validFirstPartyHTTPHeaders(headers map[string]string, securityLogin bool) bool {
 	total := 0
+	seen := map[string]bool{}
 	for name, value := range headers {
+		lower := strings.ToLower(name)
+		if seen[lower] {
+			return false
+		}
+		seen[lower] = true
 		total += len(name) + len(value)
-		if _, ok := firstPartyHTTPHeaders[strings.ToLower(name)]; !ok || !validFirstPartyHTTPHeaderValue(value) {
+		_, allowed := firstPartyHTTPHeaders[lower]
+		if securityLogin && lower == "origin" && value == "https://link.zolmid.com" {
+			allowed = true
+		}
+		if !allowed || !validFirstPartyHTTPHeaderValue(value) {
 			return false
 		}
 	}

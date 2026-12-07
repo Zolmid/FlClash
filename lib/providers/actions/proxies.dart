@@ -16,14 +16,83 @@ typedef _DelayTestBatch = ({List<Proxy> proxies, String? testUrl, bool direct});
 
 enum NodeDelayBatchResult { unavailable, allFailed, observed }
 
+typedef NodeDelayBatchMetrics = ({
+  int targets,
+  int succeeded,
+  int timedOut,
+  int failed,
+  int unobserved,
+  int below100,
+  int from100To299,
+  int from300To999,
+  int atLeast1000,
+});
+typedef _DelayTestOutcome = ({
+  NodeDelayBatchResult result,
+  NodeDelayBatchMetrics? metrics,
+});
+const _unavailableDelay = (
+  result: NodeDelayBatchResult.unavailable,
+  metrics: null,
+);
+
 class _DelayTestJob {
   _DelayTestJob(Iterable<String> keys) : held = keys.toSet();
 
   final Set<String> held;
   final Set<String> startedOnDispatch = {};
+  final stopped = Completer<void>();
   bool cancelled = false;
   int observed = 0;
   int failed = 0;
+  int timedOut = 0;
+  int probeFailures = 0;
+  int below100 = 0;
+  int from100To299 = 0;
+  int from300To999 = 0;
+  int atLeast1000 = 0;
+
+  void recordMeasurement(int? value) {
+    if (value == null) return;
+    switch (value) {
+      case -1:
+        timedOut++;
+      case -2:
+        probeFailures++;
+      case < 1 || > 65535:
+        break;
+      case < 100:
+        below100++;
+      case < 300:
+        from100To299++;
+      case < 1000:
+        from300To999++;
+      default:
+        atLeast1000++;
+    }
+  }
+
+  NodeDelayBatchMetrics? metrics(int targets) {
+    final succeeded = below100 + from100To299 + from300To999 + atLeast1000;
+    final measured = succeeded + timedOut + probeFailures;
+    if (cancelled || measured == 0) return null;
+    return (
+      targets: targets,
+      succeeded: succeeded,
+      timedOut: timedOut,
+      failed: probeFailures,
+      unobserved: targets - measured,
+      below100: below100,
+      from100To299: from100To299,
+      from300To999: from300To999,
+      atLeast1000: atLeast1000,
+    );
+  }
+
+  void cancel() {
+    cancelled = true;
+    if (!stopped.isCompleted) stopped.complete();
+  }
 }
 
 @Riverpod(keepAlive: true)
@@ -33,6 +102,7 @@ class ProxiesAction extends _$ProxiesAction {
   final TaskPool _delayTestPool = TaskPool(maxConcurrentDelayTests);
 
   final List<_DelayTestJob> _delayTestJobs = [];
+  final Map<String, Future<_DelayTestOutcome>> _delayBatches = {};
 
   final List<Delay> _bufferedDelays = [];
 
@@ -50,7 +120,16 @@ class ProxiesAction extends _$ProxiesAction {
 
   @override
   void build() {
-    ref.onDispose(() => _delayFlushTimer?.cancel());
+    ref.onDispose(() {
+      for (final job in _delayTestJobs) {
+        job.cancel();
+        job.held.clear();
+      }
+      _delayFlushTimer?.cancel();
+    });
+    ref.listen(appVisibleProvider, (_, visible) {
+      if (!visible) cancelDelayTests();
+    });
     ref.listen(currentProfileIdProvider, (_, _) {
       cancelDelayTests();
       _groupsRequest++;
@@ -67,9 +146,10 @@ class ProxiesAction extends _$ProxiesAction {
 
   void cancelDelayTests() {
     for (final job in _delayTestJobs) {
-      job.cancelled = true;
+      job.cancel();
       job.held.clear();
     }
+    _delayBatches.clear();
     _delayFlushTimer?.cancel();
     _delayFlushTimer = null;
     _bufferedDelays.clear();
@@ -444,18 +524,22 @@ class ProxiesAction extends _$ProxiesAction {
 
   Future<void> delayTest(List<Proxy> proxies, [String? testUrl]) async {
     await _runDelayTests([(proxies: proxies, testUrl: testUrl, direct: false)]);
-    ref.read(sortNumProvider.notifier).add();
+    if (ref.mounted) ref.read(sortNumProvider.notifier).add();
   }
 
   Future<NodeDelayBatchResult> delayTestNodes(
     List<Proxy> proxies,
-    String testUrl,
-  ) async {
-    final result = await _runDelayTests([
+    String testUrl, {
+    void Function(NodeDelayBatchMetrics)? onMeasured,
+  }) async {
+    final outcome = await _runDelayTests([
       (proxies: proxies, testUrl: testUrl, direct: true),
     ]);
-    ref.read(sortNumProvider.notifier).add();
-    return result;
+    if (ref.mounted) {
+      ref.read(sortNumProvider.notifier).add();
+      if (outcome.metrics case final metrics?) onMeasured?.call(metrics);
+    }
+    return outcome.result;
   }
 
   Future<void> delayTestGroups(List<Group> groups) async {
@@ -463,7 +547,7 @@ class ProxiesAction extends _$ProxiesAction {
       for (final group in groups)
         (proxies: group.all, testUrl: group.testUrl, direct: false),
     ]);
-    ref.read(sortNumProvider.notifier).add();
+    if (ref.mounted) ref.read(sortNumProvider.notifier).add();
   }
 
   Future<void> delayTestPageGroup(
@@ -527,54 +611,90 @@ class ProxiesAction extends _$ProxiesAction {
         );
       }
     }
-    return targets;
+    final selected = selectedMap.values.toSet();
+    return [
+      ...targets.where((target) => selected.contains(target.proxyName)),
+      ...targets.where((target) => !selected.contains(target.proxyName)),
+    ];
   }
 
-  Future<NodeDelayBatchResult> _runDelayTests(
+  Future<_DelayTestOutcome> _runDelayTests(
     List<_DelayTestBatch> batches,
   ) async {
+    if (!ref.read(appVisibleProvider)) {
+      return _unavailableDelay;
+    }
     final targets = _resolveDelayTestTargets(batches);
     if (targets.isEmpty) {
-      return NodeDelayBatchResult.unavailable;
+      return _unavailableDelay;
     }
+    final keys = targets.map((target) => target.key).toList()..sort();
+    final key = jsonEncode(keys);
+    final existing = _delayBatches[key];
+    if (existing != null) {
+      return (result: (await existing).result, metrics: null);
+    }
+    final run = _dispatchDelayTests(targets);
+    _delayBatches[key] = run;
+    try {
+      return await run;
+    } finally {
+      if (identical(_delayBatches[key], run)) {
+        unawaited(_delayBatches.remove(key));
+      }
+    }
+  }
+
+  Future<_DelayTestOutcome> _dispatchDelayTests(
+    List<_DelayTestTarget> targets,
+  ) async {
     final pending = ref.read(pendingDelayTestsProvider.notifier);
     final job = _DelayTestJob(targets.map((target) => target.key));
     _delayTestJobs.add(job);
+    final deadline = Timer(delayTestBatchDuration, job.cancel);
     // TaskPool.run starts a task synchronously while it has an idle slot.
     job.startedOnDispatch.addAll(
       targets.take(_delayTestPool.idleSlots).map((target) => target.key),
     );
     pending.apply(acquired: job.held, started: job.startedOnDispatch);
     try {
-      await Future.wait(
-        targets.map(
-          (target) => _delayTestPool.run(() => _runDelayTest(job, target)),
+      await Future.any([
+        Future.wait(
+          targets.map(
+            (target) => _delayTestPool.run(() => _runDelayTest(job, target)),
+          ),
         ),
-      );
+        job.stopped.future,
+      ]);
     } finally {
+      deadline.cancel();
       _delayTestJobs.remove(job);
-      _flushDelayResults();
+      if (ref.mounted) _flushDelayResults();
       final abandoned = job.held.toList();
       job.held.clear();
-      pending.apply(
-        finished: abandoned.where(job.startedOnDispatch.contains),
-        released: abandoned.where(
-          (key) => !job.startedOnDispatch.contains(key),
-        ),
-      );
+      if (ref.mounted) {
+        pending.apply(
+          finished: abandoned.where(job.startedOnDispatch.contains),
+          released: abandoned.where(
+            (key) => !job.startedOnDispatch.contains(key),
+          ),
+        );
+      }
     }
-    if (job.observed == 0) return NodeDelayBatchResult.unavailable;
-    if (!job.cancelled && job.failed == targets.length) {
-      return NodeDelayBatchResult.allFailed;
-    }
-    return NodeDelayBatchResult.observed;
+    if (job.observed == 0) return _unavailableDelay;
+    return (
+      result: !job.cancelled && job.failed == targets.length
+          ? NodeDelayBatchResult.allFailed
+          : NodeDelayBatchResult.observed,
+      metrics: job.metrics(targets.length),
+    );
   }
 
   Future<void> _runDelayTest(_DelayTestJob job, _DelayTestTarget target) async {
     if (job.cancelled) {
       return;
     }
-    if (!job.startedOnDispatch.contains(target.key)) {
+    if (job.startedOnDispatch.add(target.key)) {
       _bufferedStarts.add(target.key);
       _scheduleDelayFlush();
     }
@@ -583,11 +703,14 @@ class ProxiesAction extends _$ProxiesAction {
       if (delay != null && !job.cancelled) {
         job.observed++;
         if ((delay.value ?? 0) < 0) job.failed++;
+        if (delay.name == target.proxyName && delay.url == target.testUrl) {
+          job.recordMeasurement(delay.value);
+        }
         setDelay(delay);
       }
     } catch (error) {
       if (error is CoreMethodException && error.isCoreUnavailable) {
-        job.cancelled = true;
+        job.cancel();
       }
       commonPrint.log(
         'Delay test failed for ${target.proxyName}: $error',

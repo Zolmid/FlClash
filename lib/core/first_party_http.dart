@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
 import 'package:zolnit_client/zolnit_client.dart'
-    show ClientFailure, ownedDnsBinding;
+    show ClientFailure, isZolnitSecurityLoginOrigin, ownedDnsBinding;
 
 import 'method.dart';
 
@@ -80,6 +80,13 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
         throw const FormatException('GET body is not allowed');
       }
       if (!_useCore()) return _fallback.send(_copyRequest(request, body));
+      final binding = ownedDnsBinding;
+      final generation = binding?.resolver.generation;
+      final addresses = await binding?.resolver.resolve(request.url.host);
+      _ensureOpen();
+      if (cancelled.isCompleted || generation != binding?.resolver.generation) {
+        throw const ClientFailure('superseded');
+      }
       dispatched = true;
       final value = await _invoke({
         'client-id': _clientId,
@@ -89,10 +96,8 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
         'headers': request.headers,
         'body': base64Encode(body),
         'timeout': requestTimeout.inMilliseconds,
-        if (ownedDnsBinding case final binding?)
-          'addresses': (await binding.resolver.resolve(
-            request.url.host,
-          )).map((ip) => ip.address).toList(),
+        if (addresses != null)
+          'addresses': addresses.map((ip) => ip.address).toList(),
       });
       _ensureOpen();
       if (value == null) throw const ClientFailure('network');
@@ -144,7 +149,16 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
     var total = 0;
     for (final entry in request.headers.entries) {
       total += entry.key.length + entry.value.length;
-      if (!_allowedHeaders.contains(entry.key.toLowerCase()) ||
+      final name = entry.key.toLowerCase();
+      final allowed =
+          _allowedHeaders.contains(name) ||
+          (name == 'origin' &&
+              isZolnitSecurityLoginOrigin(
+                request.url,
+                request.method,
+                entry.value,
+              ));
+      if (!allowed ||
           entry.value.length > 8192 ||
           entry.value.codeUnits.any((char) => char < 32 || char > 126)) {
         throw const FormatException('Invalid first-party request header');

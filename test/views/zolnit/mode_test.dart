@@ -129,12 +129,13 @@ void main() {
         container.read(runTimeProvider.notifier).value = 1;
         await mount(tester, syncing: state == ZolnitConnectionPhase.connecting);
         expect(find.text('已连接'), findsNothing);
-        final power = tester.widget<ZolnitButton>(
-          find.widgetWithText(ZolnitButton, '断开连接'),
+        final action = find.byKey(const ValueKey('zolnit-connect-action'));
+        expect(tester.widget<InkWell>(action).onTap, isNotNull);
+        expect(
+          find.descendant(of: action, matching: find.text('断开连接')),
+          findsOneWidget,
         );
-        expect(power.onPressed, isNotNull);
-        expect(power.label, '断开连接');
-        await tester.tap(find.widgetWithText(ZolnitButton, '断开连接'));
+        await tester.tap(action);
         await tester.pump();
         expect(connectionRequests, 1);
         expect(tester.takeException(), isNull);
@@ -150,11 +151,39 @@ void main() {
     await mount(tester);
     expect(find.text('已连接'), findsOneWidget);
     expect(
-      tester
-          .widget<ZolnitButton>(find.widgetWithText(ZolnitButton, '断开连接'))
-          .label,
-      '断开连接',
+      find.descendant(
+        of: find.byKey(const ValueKey('zolnit-connect-action')),
+        matching: find.text('断开连接'),
+      ),
+      findsOneWidget,
     );
+  });
+
+  testWidgets('connection button changes color only when the VPN is ready', (
+    tester,
+  ) async {
+    await mount(tester);
+    final action = find.byKey(const ValueKey('zolnit-connect-action'));
+    Color? buttonColor() => tester
+        .widget<Material>(
+          find.ancestor(of: action, matching: find.byType(Material)).first,
+        )
+        .color;
+    final disconnected = buttonColor();
+    container.read(runTimeProvider.notifier).value = 1;
+    phase = ZolnitConnectionPhase.connecting;
+    container.invalidate(zolnitConnectionPhaseProvider);
+    await tester.pumpAndSettle();
+    expect(buttonColor(), disconnected);
+    phase = ZolnitConnectionPhase.connected;
+    container.invalidate(zolnitConnectionPhaseProvider);
+    await tester.pumpAndSettle();
+    expect(buttonColor(), isNot(disconnected));
+    phase = ZolnitConnectionPhase.disconnected;
+    container.read(runTimeProvider.notifier).value = null;
+    container.invalidate(zolnitConnectionPhaseProvider);
+    await tester.pumpAndSettle();
+    expect(buttonColor(), disconnected);
   });
 
   for (final skin in ZolnitSkin.values) {
@@ -174,14 +203,17 @@ void main() {
             .read(zolnitBundleStatusProvider.notifier)
             .set(ZolnitBundleStatus.invalid);
         await mount(tester, skin: skin);
-        expect(find.text('当前尚未连接'), findsOneWidget);
+        expect(find.text('尚未连接'), findsOneWidget);
         expect(find.text('连接异常'), findsNothing);
         expect(find.text('VPN 配置未通过校验，点「连接」会重新获取。'), findsOneWidget);
-        final power = tester.widget<ZolnitButton>(
-          find.widgetWithText(ZolnitButton, '连接'),
+        final action = find.byKey(const ValueKey('zolnit-connect-action'));
+        expect(tester.widget<InkWell>(action).onTap, isNotNull);
+        expect(
+          find.descendant(of: action, matching: find.text('连接')),
+          findsOneWidget,
         );
-        expect(power.primary, isTrue);
-        await tester.tap(find.widgetWithText(ZolnitButton, '连接'));
+        expect(tester.getSize(action).shortestSide, greaterThanOrEqualTo(44));
+        await tester.tap(action);
         await tester.pump();
         expect(connectionRequests, 1);
       },

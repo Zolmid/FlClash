@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 
 import 'http_client.dart';
 import 'owned_dns.dart';
+import 'request_failure.dart';
+import 'security_login.dart';
 
 typedef Json = Map<String, dynamic>;
 
@@ -165,12 +167,18 @@ class XboardClient {
     final live = liveReads;
     if (live != null && live.supports(method)) {
       final generation = _generation;
-      final reply = await live.read(method, data, (v) => parse(v) != null);
+      T? parsed;
+      var parsedByValidator = false;
+      final reply = await live.read(method, data, (v) {
+        parsedByValidator = true;
+        parsed = parse(v);
+        return parsed != null;
+      });
       if (_closed || generation != _generation) {
         throw const ClientFailure('superseded');
       }
       if (reply != null) {
-        final value = parse(reply.result);
+        final value = parsedByValidator ? parsed : parse(reply.result);
         if (value != null) return value;
       }
     }
@@ -294,6 +302,8 @@ class XboardClient {
         throw const ClientFailure('superseded');
       }
       if (error is ClientFailure) rethrow;
+      if (error is RequestNotSent)
+        throw const ClientFailure('request_not_sent');
       if (error is TimeoutException) throw const ClientFailure('timeout');
       if (error is FormatException) {
         throw ClientFailure('invalid_response', statusCode: statusCode);
@@ -500,6 +510,18 @@ class XboardClient {
         statusCode == 400) {
       return const ClientFailure('registration_return_expired');
     }
+    if (path == zolnitTotpLoginPath) {
+      return ClientFailure(
+        statusCode == 429 ? 'rate_limited' : 'second_factor_rejected',
+        statusCode: statusCode,
+      );
+    }
+    if (path == zolnitPasskeyStartPath || path == zolnitPasskeyFinishPath) {
+      return ClientFailure(
+        statusCode == 429 ? 'rate_limited' : 'passkey_rejected',
+        statusCode: statusCode,
+      );
+    }
     final isPlugin = path.startsWith(_pluginPrefix);
     if (path.startsWith('/api/v1/zolnit/client/')) {
       String? code;
@@ -600,6 +622,79 @@ class XboardClient {
           )
           as Json;
 
+  Future<Json> verifyLoginSecondFactor(String flow, String code) async {
+    final value = code.trim();
+    if (origin.origin != zolnitSecurityOrigin ||
+        !isZolnitSecurityFlow(flow) ||
+        value.isEmpty ||
+        value.length > 32) {
+      throw const ClientFailure('second_factor_rejected');
+    }
+    final result = await request(
+      zolnitTotpLoginPath,
+      method: 'POST',
+      body: {'flow': flow, 'code': value},
+      authenticated: false,
+      extraHeaders: const {'Origin': zolnitSecurityOrigin},
+    );
+    if (result is! Json) throw const ClientFailure('invalid_response');
+    return result;
+  }
+
+  bool get _isPasskeyApp =>
+      origin.origin == zolnitSecurityOrigin &&
+      const {'ios', 'android'}.contains(clientPlatform);
+
+  Future<bool> appPasskeyAvailable() async {
+    if (!_isPasskeyApp) return false;
+    try {
+      final status = await request(zolnitPasskeyAppPath, authenticated: false);
+      return status is Json && status['available'] == true;
+    } on ClientFailure {
+      return false;
+    }
+  }
+
+  Future<Json> loginWithPasskey(
+    Future<Json> Function(Json options) authorize,
+  ) async {
+    if (!_isPasskeyApp) throw const ClientFailure('passkey_rejected');
+    final generation = _generation;
+    const headers = {'Origin': zolnitSecurityOrigin};
+    final start = await request(
+      zolnitPasskeyStartPath,
+      method: 'POST',
+      body: {'app_platform': clientPlatform},
+      authenticated: false,
+      extraHeaders: headers,
+    );
+    final flow = start is Json ? start['flow'] : null;
+    final options = start is Json ? start['options'] : null;
+    final challenge = options is Json ? options['challenge'] : null;
+    if (flow is! String ||
+        !isZolnitSecurityFlow(flow) ||
+        options is! Json ||
+        challenge is! String ||
+        !isZolnitSecurityFlow(challenge) ||
+        options['rpId'] != origin.host ||
+        options['userVerification'] != 'required') {
+      throw const ClientFailure('invalid_response');
+    }
+    final signature = await authorize(options);
+    if (_closed || _generation != generation) {
+      throw const ClientFailure('superseded');
+    }
+    final result = await request(
+      zolnitPasskeyFinishPath,
+      method: 'POST',
+      body: {'flow': flow, 'credential': signature},
+      authenticated: false,
+      extraHeaders: headers,
+    );
+    if (result is! Json) throw const ClientFailure('invalid_response');
+    return result;
+  }
+
   Future<Json> exchangeRegistration(String code, String codeVerifier) async {
     if (!RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(code) ||
         !RegExp(r'^[A-Za-z0-9_-]{43}$').hasMatch(codeVerifier)) {
@@ -613,6 +708,9 @@ class XboardClient {
         )
         as Json;
   }
+
+  Future<Json> registrationSettings() async =>
+      await request('/api/v1/guest/comm/config', authenticated: false) as Json;
 
   Future<dynamic> register(Json fields) => request(
     '/api/v1/passport/auth/register',

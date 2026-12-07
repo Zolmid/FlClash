@@ -8,11 +8,14 @@ import com.zolmid.zolnit.service.models.NotificationParams
 import com.zolmid.zolnit.service.models.VpnOptions
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -115,6 +118,7 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
     var setupCalls = 0
     var startCalls = 0
     var stopCalls = 0
+    var stopFails = false
     var stoppedNotifications = 0
     var lastInitParams: String? = null
     var lastSetupParams: String? = null
@@ -182,12 +186,154 @@ private class FakeHost(override val scope: CoroutineScope) : ServiceStateHost {
 
     override suspend fun stopService() {
         stopCalls++
+        if (stopFails) error("stop failed")
         runtime = null
     }
 }
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ServiceStateMachineTest {
+    @Test
+    fun `stop confirmation combines bound and system outcomes`() {
+        assertTrue(serviceStopConfirmed(false, true, listOf(true, false)))
+        assertTrue(serviceStopConfirmed(true, null, listOf(false)))
+        assertFalse(serviceStopConfirmed(true, null, listOf(null)))
+        assertFalse(serviceStopConfirmed(false, null, listOf(false)))
+        assertFalse(serviceStopConfirmed(false, false, listOf(false)))
+        assertFalse(serviceStopConfirmed(null, null, listOf(null, false)))
+    }
+
+    @Test
+    fun `failed restart stop prevents replacement start and remains retryable`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        host.stopFails = true
+        val (request, stopped) = machine.requestStopForRestart()
+        assertFalse(machine.requestStartAfterStop(request, stopped))
+        assertEquals(0, host.startCalls)
+        host.stopFails = false
+        val (_, retry) = machine.requestStopForRestart()
+        assertTrue(retry.await())
+    }
+
+    @Test
+    fun `restart stop clears an unbound core before a replacement start`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        val (_, stopped) = machine.requestStopForRestart()
+        assertTrue(stopped.await())
+        assertEquals(1, host.stopCalls)
+    }
+
+    @Test
+    fun `restart stop is superseded by later native stop`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (token, stopped) = machine.requestStopForRestart()
+        machine.handleStopAction()
+        assertFalse(machine.requestStartAfterStop(token, stopped))
+        assertFalse(machine.isRunRequested)
+        assertEquals(1, host.startCalls)
+    }
+
+    @Test
+    fun `native toggle during restart stops instead of reviving it`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (token, stopped) = machine.requestStopForRestart()
+        machine.handleToggleAction()
+        assertFalse(machine.requestStartAfterStop(token, stopped))
+        assertFalse(machine.isRunRequested)
+        assertEquals(1, host.startCalls)
+    }
+
+    @Test
+    fun `native toggle after restart stop still means stop`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (token, stopped) = machine.requestStopForRestart()
+        assertTrue(stopped.await())
+        machine.handleToggleAction()
+        assertFalse(machine.requestStartAfterStop(token, stopped))
+        assertFalse(machine.isRunRequested)
+        assertEquals(1, host.startCalls)
+    }
+
+    @Test
+    fun `abandoned restart marker expires before a later toggle`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (_, stopped) = machine.requestStopForRestart()
+        assertTrue(stopped.await())
+        runCurrent()
+        advanceTimeBy(20_001)
+        runCurrent()
+        machine.handleToggleAction()
+        assertTrue(machine.isRunRequested)
+        assertEquals(2, host.startCalls)
+    }
+
+    @Test
+    fun `restart completes when its stop remains the latest intent`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (token, stopped) = machine.requestStopForRestart()
+        assertTrue(machine.requestStartAfterStop(token, stopped))
+        assertTrue(machine.isRunRequested)
+        assertEquals(2, host.startCalls)
+    }
+
+    @Test
+    fun `native stop during restart start supersedes and cleans up`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (token, stopped) = machine.requestStopForRestart()
+        host.beforeStartService = { machine.requestStop() }
+        assertFalse(machine.requestStartAfterStop(token, stopped))
+        assertFalse(machine.isRunRequested)
+        assertEquals(2, host.startCalls)
+        assertEquals(null, host.runtime)
+    }
+
+    @Test
+    fun `native toggle during restart start supersedes and cleans up`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (token, stopped) = machine.requestStopForRestart()
+        host.beforeStartService = {
+            host.scope.launch(start = CoroutineStart.UNDISPATCHED) { machine.handleToggleAction() }
+        }
+        assertFalse(machine.requestStartAfterStop(token, stopped))
+        assertFalse(machine.isRunRequested)
+        assertEquals(null, host.runtime)
+    }
+
+    @Test
+    fun `older restart cannot consume or supersede a newer restart`() = runTest {
+        val host = FakeHost(backgroundScope)
+        val machine = ServiceStateMachine(host)
+        machine.syncSharedState(configuredState())
+        assertTrue(machine.requestStart().await())
+        val (oldToken, oldStop) = machine.requestStopForRestart()
+        val (newToken, newStop) = machine.requestStopForRestart()
+        assertFalse(machine.requestStartAfterStop(oldToken, oldStop))
+        assertTrue(machine.requestStartAfterStop(newToken, newStop))
+        assertTrue(machine.isRunRequested)
+    }
     @Test
     fun `only foreground permission failures offer help and later intent invalidates it`() = runTest {
         val host = FakeHost(backgroundScope)
@@ -699,6 +845,34 @@ class ServiceStateMachineTest {
             host.lastInitParams,
         )
         assertEquals(Gson().toJson(host.storedSharedState.setupParams), host.lastSetupParams)
+    }
+
+    @Test
+    fun `cold shortcut forwards signed context and refuses every core verification failure`() = runTest {
+        val gson = Gson()
+        val lease = gson.fromJson(
+            """{"accountId":"qa","signedDeviceId":"fixture","signedSerial":9007199254740993,"signedIntent":18446744073709551614}""",
+            com.google.gson.JsonObject::class.java,
+        )
+        for (code in listOf("", "subscription_expired", "subscription_tombstone",
+            "signed_subscription_stale_owner", "subscription_device_mismatch", "subscription_signature_invalid")) {
+            val host = FakeHost(backgroundScope)
+            host.storedSharedState = configuredState().copy(setupParams = configuredState().setupParams!!.copy(
+                base = gson.fromJson("""{"path":"/synthetic/profile","overlay":"rules: []"}""", com.google.gson.JsonObject::class.java),
+                routingLease = lease,
+            ))
+            host.setupResult = Result.success(code)
+            val machine = ServiceStateMachine(host)
+
+            machine.handleToggleAction()
+
+            val forwarded = gson.fromJson(host.lastSetupParams, com.google.gson.JsonObject::class.java)
+            assertEquals(lease, forwarded.get("routing-lease"))
+            assertEquals(host.storedSharedState.setupParams!!.base, forwarded.get("base"))
+            assertEquals(if (code.isEmpty()) 1 else 0, host.startCalls)
+            assertEquals(code.isEmpty(), machine.isRunRequested)
+            if (code.isNotEmpty()) assertTrue(host.toasts.contains(code))
+        }
     }
 
     @Test

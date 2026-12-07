@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="asset_statements" translatable="false">[{\"include\":\"https://link.zolmid.com/.well-known/assetlinks.json\"}]</string>
     <string name="start_vpn">Starting VPN...</string>
     <string name="vpn_start_failed">Couldn’t start the connection. Try again.</string>
     <string name="stop_vpn">Stopping VPN...</string>

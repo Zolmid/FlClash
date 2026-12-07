@@ -2,6 +2,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:zolnit_client/http_client.dart'
+    show FirstPartyNetworkObserver, notifyFirstPartyNetworkChanged;
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/window.dart';
 import 'package:fl_clash/bootstrap.dart';
@@ -19,6 +21,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:fl_clash/views/zolnit/home.dart';
+import 'package:fl_clash/views/zolnit/replay_frame.dart';
 
 Widget buildManagerStack({
   required bool isDesktop,
@@ -65,6 +68,7 @@ class ApplicationState extends ConsumerState<Application>
   Timer? _autoUpdateProfilesTaskTimer;
   late final ProfileAutoUpdater _profileAutoUpdater;
   bool _preHasVpn = false;
+  late final _replayNavigation = ZolnitReplayNavigationObserver();
   // Windows can only watch SIGINT and SIGHUP.
   final _terminateSignals = system.isDesktop && !system.isWindows
       ? ProcessSignal.sigterm.watch()
@@ -160,9 +164,14 @@ class ApplicationState extends ConsumerState<Application>
     });
   }
 
+  final _firstPartyNetwork = FirstPartyNetworkObserver(
+    notifyFirstPartyNetworkChanged,
+  );
+
   Future<void> _handleConnectivityChanged(
     List<ConnectivityResult> results,
   ) async {
+    _firstPartyNetwork.update(results.map((result) => result.name));
     commonPrint.log('connectivityChanged ${results.toString()}');
     unawaited(systemDnsCoordinator?.resync() ?? Future.value());
     unawaited(ref.read(systemActionProvider.notifier).updateLocalIp());
@@ -184,6 +193,7 @@ class ApplicationState extends ConsumerState<Application>
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           navigatorKey: globalState.navigatorKey,
+          navigatorObservers: [if (system.isMobile) _replayNavigation],
           onNavigationNotification: (_) => true,
           localizationsDelegates: const [
             AppLocalizations.delegate,

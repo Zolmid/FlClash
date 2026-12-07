@@ -346,12 +346,19 @@ class ZolnitHarness {
     Widget? child,
     bool includeNavigatorKey = false,
     bool settle = true,
+    bool glass = false,
   }) async {
     final (viewport, platform) = zolnitViewports[skin]!;
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = size ?? viewport;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    final content = child == null
+        ? ZolnitHomePage(skin: skin)
+        : ZolnitSkinScope(
+            skin: skin,
+            child: Material(child: child),
+          );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
@@ -366,12 +373,13 @@ class ZolnitHarness {
           ).withAppShapes.withAppTypography.withAppSurfaces,
           child: RepaintBoundary(
             key: const ValueKey('zolnit-capture'),
-            child: child == null
-                ? ZolnitHomePage(skin: skin)
-                : ZolnitSkinScope(
-                    skin: skin,
-                    child: Material(child: child),
-                  ),
+            child: glass
+                ? LiquidGlassScope(
+                    enabled: true,
+                    quality: LiquidGlassQuality.standard,
+                    child: LiquidGlassHost(enabled: true, child: content),
+                  )
+                : content,
           ),
         ),
       ),

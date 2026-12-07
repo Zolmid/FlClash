@@ -575,6 +575,13 @@ void main() {
         .read(authorizedTunEnableProvider.notifier)
         .update((_) => TunAuthorizationState.authorized);
 
+    if (system.isDesktop) {
+      expect(container.read(proxyStateProvider).isStart, isFalse);
+      expect(container.read(shouldPatchSystemDnsProvider), isFalse);
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+      container.read(desktopListenersReadyProvider.notifier).setReady(true);
+    }
+
     final proxy = container.read(proxyStateProvider);
     expect(proxy.isStart, isTrue);
     expect(proxy.systemProxy, isFalse);
@@ -594,6 +601,14 @@ void main() {
     expect(vpn.bypassDomain, ['localhost']);
 
     expect(container.read(shouldPatchSystemDnsProvider), isTrue);
+
+    if (system.isDesktop) {
+      container.read(coreStatusProvider.notifier).value =
+          CoreStatus.disconnected;
+      expect(container.read(proxyStateProvider).isStart, isFalse);
+      expect(container.read(shouldPatchSystemDnsProvider), isFalse);
+      container.read(coreStatusProvider.notifier).value = CoreStatus.connected;
+    }
 
     container
         .read(networkSettingProvider.notifier)
@@ -704,40 +719,6 @@ void main() {
       'Leaf',
     );
     expect(container.read(delayProvider(proxyName: 'Selector')), 42);
-  });
-
-  test('tray delays follow the listed groups and their test URLs', () {
-    const probeUrl = 'https://probe.example/204';
-    container
-        .read(groupsProvider.notifier)
-        .update(
-          (_) => const [
-            Group(
-              name: 'Selector',
-              type: GroupType.Selector,
-              hidden: false,
-              all: [
-                Proxy(name: 'Leaf', type: 'Direct'),
-                Proxy(name: 'Idle', type: 'Direct'),
-              ],
-            ),
-            Group(
-              name: 'Probe',
-              type: GroupType.URLTest,
-              hidden: false,
-              testUrl: probeUrl,
-              all: [Proxy(name: 'Leaf', type: 'Direct')],
-            ),
-          ],
-        );
-    container.read(delayDataSourceProvider.notifier)
-      ..setDelay(const Delay(name: 'Leaf', url: defaultTestUrl, value: 42))
-      ..setDelay(const Delay(name: 'Leaf', url: probeUrl, value: -1));
-
-    expect(container.read(trayDelaysProvider), {
-      'Selector': {'Leaf': 42},
-      'Probe': {'Leaf': -1},
-    });
   });
 
   test('tray hotkeys leave out bindings that cannot fire', () {

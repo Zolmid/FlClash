@@ -254,8 +254,14 @@ void main() {
         }
 
         expect(await upgrade('standard', 1), LiquidGlassMode.ultra);
-        expect(await upgrade('none', 1), LiquidGlassMode.none);
+        expect(await upgrade('none', 1), LiquidGlassMode.standard);
         expect(await upgrade('standard', 2), LiquidGlassMode.standard);
+        expect(await upgrade('ultra', 2), LiquidGlassMode.ultra);
+        expect(await upgrade('none', 2), LiquidGlassMode.standard);
+        expect(
+          await upgrade('none', Migration.upgradeVersion),
+          LiquidGlassMode.none,
+        );
       });
 
       test('a new install only records it', () async {

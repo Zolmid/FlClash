@@ -87,14 +87,20 @@ void main() {
       find.text(locale.languageCode == 'en' ? 'Account' : '账号').first,
     );
     await tester.pumpAndSettle();
-    final sessions = find.widgetWithText(
-      ExpansionTile,
-      locale.languageCode == 'en' ? 'Login sessions' : '登录会话',
-    );
-    if (sessions.evaluate().isNotEmpty) {
-      await tester.ensureVisible(sessions.first);
-      await tester.pumpAndSettle();
-      await tester.tap(sessions.first);
+  }
+
+  Future<void> showAccountDetails(
+    WidgetTester tester, {
+    bool sessions = false,
+  }) async {
+    final details = find.byKey(const ValueKey('zolnit-account-details'));
+    await tester.ensureVisible(details);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+    if (sessions) {
+      final devices = find.widgetWithText(ExpansionTile, '登录会话');
+      await tester.ensureVisible(devices);
+      await tester.tap(devices);
       await tester.pumpAndSettle();
     }
   }
@@ -120,9 +126,13 @@ void main() {
     ) async {
       await openAccount(tester, skin);
       expect(find.text('我的账户'), findsNothing);
-      expect(find.text('账号信息'), findsOneWidget);
-      expect(find.text('订单记录'), findsOneWidget);
-      expect(find.text('邀请有礼'), findsOneWidget);
+      expect(find.text('订单与续费'), findsOneWidget);
+      expect(find.text('邀请奖励'), findsOneWidget);
+      expect(find.text('帮助与客服'), findsOneWidget);
+      expect(find.text('偏好设置'), findsWidgets);
+      expect(find.text('lin@example.com'), findsNothing);
+      expect(find.text('登录会话'), findsNothing);
+      await showAccountDetails(tester, sessions: true);
       expect(find.text('lin@example.com'), findsOneWidget);
       expect(find.text('¥0.00'), findsOneWidget);
       await harness.capture(tester, 'account-${skin.name}');
@@ -157,6 +167,7 @@ void main() {
         return zolnitPanelFixture(request);
       };
       await openAccount(tester, ZolnitSkin.macos);
+      await showAccountDetails(tester, sessions: true);
       await tester.tap(find.byKey(const ValueKey('zolnit-revoke-41')));
       await tester.pumpAndSettle();
       expect(revoked, isFalse);
@@ -182,6 +193,7 @@ void main() {
           ? http.Response('{"message":"Server Error"}', 503)
           : zolnitPanelFixture(request);
       await openAccount(tester, ZolnitSkin.macos);
+      await showAccountDetails(tester, sessions: true);
       expect(find.text('lin@example.com'), findsOneWidget);
       expect(find.text('暂时无法获取登录会话，请重试。'), findsOneWidget);
       fail = false;
@@ -207,6 +219,7 @@ void main() {
         return zolnitPanelFixture(request);
       };
       await openAccount(tester, ZolnitSkin.macos);
+      await showAccountDetails(tester, sessions: true);
       await tester.tap(find.byKey(const ValueKey('zolnit-revoke-41')));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -228,8 +241,27 @@ void main() {
         ? zolnitJson(true)
         : zolnitPanelFixture(request);
     await openAccount(tester, ZolnitSkin.macos);
+    await showAccountDetails(tester);
     await tester.tap(find.text('修改密码'));
     await tester.pumpAndSettle();
+    final semantics = tester.ensureSemantics();
+    final fields = tester.widgetList<Semantics>(find.byType(Semantics));
+    expect(fields.any((item) => item.properties.label == '当前密码'), isTrue);
+    expect(fields.any((item) => item.properties.label == '新密码'), isTrue);
+    for (final (key, label) in [
+      ('zolnit-old-password', '当前密码'),
+      ('zolnit-new-password', '新密码'),
+    ]) {
+      final field = find.descendant(
+        of: find.byKey(ValueKey(key)),
+        matching: find.byType(TextField),
+      );
+      expect(
+        tester.getSemantics(field).getSemanticsData().label,
+        contains(label),
+      );
+    }
+    semantics.dispose();
     await password(tester, 'oldpass12', 'short');
     await tester.tap(find.byTooltip('保存'));
     await tester.pumpAndSettle();
@@ -302,6 +334,7 @@ void main() {
       return zolnitPanelFixture(request);
     };
     await openAccount(tester, ZolnitSkin.macos);
+    await showAccountDetails(tester, sessions: true);
     expect(find.text('查看登录记录，并退出不再使用的会话。'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('zolnit-revoke-41')));
     await tester.pumpAndSettle();
@@ -395,8 +428,11 @@ void main() {
 
   testWidgets('switching to orders tab shows the orders page', (tester) async {
     await openAccount(tester, ZolnitSkin.macos);
-    expect(find.text('账号信息'), findsOneWidget);
-    await tester.tap(find.text('订单记录'));
+    expect(
+      find.byKey(const ValueKey('zolnit-account-details')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('订单与续费'));
     await tester.pumpAndSettle();
     expect(find.text('暂无订单'), findsOneWidget);
   });
@@ -437,7 +473,7 @@ void main() {
     await harness.session.refreshBilling();
     await harness.session.refreshRecurringOptions();
     await openAccount(tester, ZolnitSkin.macos);
-    await tester.tap(find.text('订单记录'));
+    await tester.tap(find.text('订单与续费'));
     await tester.pumpAndSettle();
     expect(find.text('待付款'), findsOneWidget);
     expect(find.text('已取消'), findsOneWidget);
@@ -449,7 +485,7 @@ void main() {
 
   testWidgets('switching to invite tab shows invite data', (tester) async {
     await openAccount(tester, ZolnitSkin.macos);
-    await tester.tap(find.text('邀请有礼'));
+    await tester.tap(find.text('邀请奖励'));
     await tester.pumpAndSettle();
     expect(find.text('好体验，值得分享。'), findsOneWidget);
     expect(find.text('TESTINVITE'), findsOneWidget);

@@ -178,10 +178,16 @@ void main() {
       );
       await tester.tap(find.text('套餐').first);
       await tester.pumpAndSettle();
+      await tester.tap(find.text('自动续费'));
+      await tester.pumpAndSettle();
       expect(find.textContaining('自动续费已关闭'), findsOneWidget);
       expect(find.textContaining('请先在账号页'), findsNothing);
       expect(find.textContaining('Stripe'), findsNothing);
       await tester.tap(find.text('账号').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('订单与续费'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('自动续费'));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('自动续费已关闭'));
       expect(find.text('恢复自动续费'), findsOneWidget);

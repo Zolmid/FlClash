@@ -43,10 +43,6 @@ extension NEVPNStatus {
     }
   }
 
-  var isLifecycleActive: Bool {
-    tunnelState != .stopped
-  }
-
   var isTerminal: Bool {
     tunnelState == .stopped
   }
@@ -55,6 +51,8 @@ extension NEVPNStatus {
 final class TunnelRequest {
   let generation: UInt64
   let token: TunnelIntentAuthority.Token
+  let preserveForRestart: Bool
+  var restartStopDeadline: UInt64?
   var target: TunnelTarget?
   var description: String { target?.description ?? "toggle" }
   var preferenceRetryCount = 0
@@ -63,10 +61,12 @@ final class TunnelRequest {
   init(
     generation: UInt64,
     token: TunnelIntentAuthority.Token,
-    target: TunnelTarget?
+    target: TunnelTarget?,
+    preserveForRestart: Bool = false
   ) {
     self.generation = generation
     self.token = token
+    self.preserveForRestart = preserveForRestart
     self.target = target
   }
 }
@@ -98,7 +98,8 @@ final class TunnelWait {
   let purpose: TunnelWaitPurpose
   let manager: NETunnelProviderManager
   let continuation: CheckedContinuation<TunnelWaitResult, Never>
-  var hasObservedProgress = false
+  var acceptsTerminalStartStatus = false
+  var confirmation: Task<Void, Never>?
 
   init(
     request: TunnelRequest,

@@ -1148,6 +1148,11 @@ class ZolnitRouting with WidgetsBindingObserver {
     unawaited(run());
   }
 
+  Future<void> resumeAutomatic() async {
+    await _cycleDone?.future;
+    kick();
+  }
+
   bool _probeDemand() {
     final traffic = ref.read(totalTrafficProvider);
     final total = traffic.up + traffic.down;
@@ -1186,7 +1191,8 @@ class ZolnitRouting with WidgetsBindingObserver {
       Map<String, dynamic>? guard;
       if (_active!.expiresAt != null) {
         guard = await ref.read(coreHandlerProvider).getRoutingLease();
-        if (!_current(epoch, intent) || !_matchesCoreLease(guard, _active!)) {
+        if (!_current(epoch, intent)) return;
+        if (!_matchesCoreLease(guard, _active!)) {
           _leaseReady(false);
           return;
         }

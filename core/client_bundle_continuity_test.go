@@ -29,8 +29,14 @@ func TestClientBundleLeaseRenewalPreservesQualifiedCurrentButNotRevocation(t *te
 	next.ConfigurationDigest = "renewed-application"
 	next.ExpiresAt = fix.now.Add(200 * time.Second).UnixMilli()
 	configMu.Lock()
+	reusedStartup := reuseClientBundleConfigurationLocked(&SetupParams{
+		RoutingLease: &next, tunnelStartup: true,
+	})
 	reused := reuseClientBundleConfigurationLocked(&SetupParams{RoutingLease: &next})
 	configMu.Unlock()
+	if reusedStartup {
+		t.Fatal("tunnel restart skipped reapplying the saved selections")
+	}
 	if !reused || fix.auto.Adapter().(pickableGroup).Now() != "us-exit" {
 		t.Fatal("renewal reset a still-qualified selection")
 	}

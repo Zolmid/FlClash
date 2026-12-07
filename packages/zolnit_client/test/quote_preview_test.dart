@@ -239,6 +239,47 @@ void main() {
   );
 
   test(
+    'batch pricing outage with unavailable plans remains retryable',
+    () async {
+      responseOverride = {
+        'pricing_unavailable': true,
+        'plans': [
+          {
+            'id': 1,
+            'periods': [
+              {
+                'period': 'monthly',
+                'available': false,
+                'unavailable_reason': 'pricing temporarily unavailable',
+              },
+            ],
+          },
+        ],
+      };
+      await expectLater(
+        session.quotePlans(paymentId: 9, period: 'monthly'),
+        throwsA(
+          isA<ClientFailure>().having(
+            (error) => error.code,
+            'code',
+            'pricing_unavailable',
+          ),
+        ),
+      );
+      responseOverride = null;
+      final recovered = await session.quotePlans(
+        paymentId: 9,
+        period: 'monthly',
+      );
+      expect(recovered[1]!.quote, isNotNull);
+      expect(quoteRequests(), hasLength(2));
+      expect(writes(), isEmpty);
+      expect(confirmations, 0);
+      expect(platform.openings, 0);
+    },
+  );
+
+  test(
     'concurrent readers coalesce; fresh complete quotes are cached per period',
     () async {
       responseOverride = {

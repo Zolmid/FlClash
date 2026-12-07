@@ -3,12 +3,17 @@ import 'dart:collection';
 
 import 'package:fl_clash/common/context.dart';
 import 'package:fl_clash/common/inbox_coordinator.dart';
+import 'package:fl_clash/common/posthog_vpn.dart';
+import 'package:fl_clash/common/system.dart';
+import 'package:fl_clash/enum/enum.dart' show CoreStatus, MessageLevel;
+import 'package:fl_clash/plugins/service.dart' show TunnelState;
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_registration.dart';
 import 'package:fl_clash/providers/zolnit_web_session.dart';
 import 'package:fl_clash/providers/zolnit_realtime.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -19,14 +24,17 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import 'account.dart';
 import 'auth.dart';
+import 'native_registration.dart';
 import 'catalogue.dart';
 import 'connect.dart';
+import 'glass.dart';
 import 'notices.dart';
 import 'notes.dart';
 import 'preferences.dart';
 import 'rewards.dart';
 import 'plans.dart';
 import 'shell.dart';
+import 'replay_frame.dart';
 import 'skin.dart';
 import 'help.dart';
 import 'kit.dart';
@@ -50,6 +58,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   ZolnitPageDirection _pageDirection = ZolnitPageDirection.forward;
   ZolnitAccountTab _accountTab = ZolnitAccountTab.info;
   bool _showingPreferences = false;
+  bool _openingRegistration = false;
   bool _showingRewards = false;
   int _preferencesOrigin = 3;
   String? _cashierTradeNo;
@@ -67,6 +76,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   int? _observedGeneration;
   bool _foreground = true;
   late final ZolnitSessionController _session;
+  late final ZolnitPosthog _posthog;
   late final ZolnitRegistrationCoordinator _registration;
   ZolnitWebSessionCoordinator? _webSession;
   late final ZolnitInboxCoordinator _inbox;
@@ -81,6 +91,10 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   CommonAction? _cachedActions;
   bool _updateHintsHealthy = false;
   final _brandKey = GlobalKey();
+  PosthogVpnAttempt? _vpnAttempt;
+  int _vpnActionRevision = 0;
+  bool _vpnActionPending = false;
+  bool _openingSurvey = false;
 
   BuildContext get _brandContext => _brandKey.currentContext ?? context;
 
@@ -88,7 +102,11 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _foreground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
     _session = ref.read(zolnitSessionProvider)..addListener(_sessionChanged);
+    _posthog = ref.read(zolnitPosthogProvider)..addListener(_telemetryChanged);
+    _posthog.setForeground(_foreground);
     _registration = ref.read(zolnitRegistrationProvider);
     _inbox = ZolnitInboxCoordinator(
       api: () => _session.api,
@@ -113,8 +131,40 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     ref.listenManual(initProvider, (_, ready) {
       if (ready) unawaited(_refreshData(force: true));
     });
+    ref.listenManual(isStartProvider, (_, _) => _connectionChanged());
+    ref.listenManual(coreStatusProvider, (_, _) => _connectionChanged());
+    ref.listenManual(tunnelStateProvider, (_, _) => _connectionChanged());
+    ref.listenManual(
+      desktopListenersReadyProvider,
+      (_, _) => _connectionChanged(),
+    );
     _armRefresh();
     scheduleMicrotask(_sessionChanged);
+  }
+
+  void _telemetryChanged() {
+    if (mounted) {
+      if (_posthog.replayAccess == null) {
+        ZolnitReplayCanvas.revokeForTransition();
+      }
+      if (_openingSurvey && !_posthog.surveyAvailable) _webSession?.cancel();
+      _connectionChanged();
+      setState(() {});
+    }
+  }
+
+  bool _confirmedConnection() =>
+      !ref.read(safeModeProvider) &&
+      ref.read(isStartProvider) &&
+      ref.read(coreStatusProvider) == CoreStatus.connected &&
+      (system.isMobile
+          ? ref.read(tunnelStateProvider) == TunnelState.connected
+          : system.isDesktop && ref.read(desktopListenersReadyProvider));
+
+  void _connectionChanged() {
+    if (!mounted) return;
+    _posthog.connectionObserved(_confirmedConnection());
+    _prefetchConnectionNetwork();
   }
 
   DateTime get _now => ref.read(zolnitBundleClockProvider)();
@@ -144,6 +194,11 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   void _sessionChanged() {
+    if (!_session.authenticated ||
+        (_observedGeneration != null &&
+            _observedGeneration != _session.api.generation)) {
+      ZolnitReplayCanvas.revokeForTransition();
+    }
     if (!_session.authenticated) {
       if (_observedGeneration != null) _inbox.reset();
       _reportUpdateHints(false);
@@ -328,10 +383,15 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final wasForeground = _foreground;
     _foreground = state == AppLifecycleState.resumed;
+    if (wasForeground != _foreground && mounted) setState(() {});
+    _posthog.setForeground(_foreground);
+    if (_foreground) _connectionChanged();
+    if (!_foreground) _posthog.clearNetworkObservation();
     if (!_foreground) _reportUpdateHints(false);
     _armRefresh();
     _realtime?.setForeground(_foreground);
     if (!_foreground) return;
+    if (!wasForeground) unawaited(_posthog.refreshSurveyEligibility());
     if (_session.api.clientPlatform != 'ios') {
       unawaited(_refreshData(force: true));
       return;
@@ -350,6 +410,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
 
   @override
   void dispose() {
+    _vpnAttempt?.cancel();
     _refreshTimer?.cancel();
     _reportUpdateHints(false);
     unawaited(_realtime?.dispose() ?? Future<void>.value());
@@ -359,6 +420,8 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     _registration.cancel();
     _webSession?.cancel();
     _session.removeListener(_sessionChanged);
+    _posthog.removeListener(_telemetryChanged);
+    _posthog.clearNetworkObservation();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -532,6 +595,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
           ),
         ),
       );
+      ZolnitReplayCanvas.revokeForTransition();
       _popupRoute = route;
       _popupItemId = item.id;
       _popupContent.value = latest;
@@ -592,14 +656,82 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   Future<void> _register() async {
-    await _registration.start();
+    if (_openingRegistration) return;
+    _openingRegistration = true;
+    final generation = _session.accountGeneration;
+    try {
+      ZolnitRegistrationFields? fields;
+      try {
+        final config = await _session.api.registrationSettings().timeout(
+          const Duration(seconds: 5),
+        );
+        fields = ZolnitRegistrationFields.fromConfig(
+          _session.api.origin,
+          config,
+        );
+      } catch (_) {}
+      if (!mounted ||
+          _session.authenticated ||
+          generation != _session.accountGeneration) {
+        return;
+      }
+      if (fields == null) {
+        await _registration.start();
+        return;
+      }
+      final signedIn = await openZolnitPage<bool>(
+        _brandContext,
+        ZolnitNativeRegistrationPage(session: _session, fields: fields),
+      );
+      if (signedIn == true && mounted && _session.authenticated) {
+        await _signedIn();
+      }
+    } finally {
+      _openingRegistration = false;
+    }
+  }
+
+  Future<bool> _openWebSupport() {
+    final browser =
+        _webSession ??
+        ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
+    _webSession = browser;
+    return browser.open(Uri.parse('$zolnitWebOrigin$zolnitWebSupport'));
+  }
+
+  Future<void> _openSurvey() async {
+    if (_openingSurvey || !_posthog.surveyAvailable) return;
+    _openingSurvey = true;
+    try {
+      final browser =
+          _webSession ??
+          ref.read<ZolnitWebSessionCoordinator>(zolnitWebSessionProvider);
+      _webSession = browser;
+      final open = await browser.open(
+        Uri.parse('$zolnitWebOrigin$zolnitWebFeedback'),
+      );
+      if (!open && mounted && _posthog.surveyAvailable) {
+        context.showNotifier(
+          context.appLocalizations.zolnitFailure,
+          level: MessageLevel.error,
+        );
+      }
+    } finally {
+      _openingSurvey = false;
+    }
   }
 
   void _openHelp(BuildContext from) {
+    _posthog.helpOpened('support_entry');
     unawaited(
       openZolnitPage<void>(
         from,
-        ZolnitHelpPage(session: ref.read(zolnitSessionProvider)),
+        ZolnitHelpPage(
+          session: ref.read(zolnitSessionProvider),
+          openWebSupport: _session.api.distribution == 'direct'
+              ? _openWebSupport
+              : null,
+        ),
       ),
     );
   }
@@ -639,6 +771,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   Future<void> _signedIn() async {
+    _posthog.explicitSignIn();
     final session = ref.read(zolnitSessionProvider);
     await Future.wait([session.refreshBilling(), _sync()]);
   }
@@ -675,24 +808,124 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     }
   }
 
+  bool _canObserveNetwork() =>
+      mounted &&
+      _foreground &&
+      !ref.read(safeModeProvider) &&
+      !ref.read(isStartProvider) &&
+      (system.isMobile
+          ? ref.read(tunnelStateProvider) == TunnelState.disconnected
+          : system.isDesktop && !ref.read(desktopListenersReadyProvider));
+
+  bool _homeContentCurrent(BuildContext context) =>
+      !_showingRewards &&
+      !_showingPreferences &&
+      _cashierTradeNo == null &&
+      _popupRoute == null &&
+      (ModalRoute.isCurrentOf(context) ?? true);
+
+  bool _canPrefetchConnectionNetwork() =>
+      _canObserveNetwork() &&
+      _session.authenticated &&
+      _selected == 0 &&
+      _homeContentCurrent(_brandContext);
+
+  void _prefetchConnectionNetwork() {
+    if (_vpnActionPending || !_canPrefetchConnectionNetwork()) return;
+    unawaited(
+      _posthog.observeNetworkBeforeConnect(
+        disconnected: _canPrefetchConnectionNetwork,
+        refreshIfStale: false,
+      ),
+    );
+  }
+
   Future<void> _connect() async {
     final session = ref.read(zolnitSessionProvider);
     final generation = session.api.generation;
+    final running = !ref.read(isStartProvider);
+    final actionRevision = ++_vpnActionRevision;
+    _vpnActionPending = true;
+    _vpnAttempt?.cancel();
+    _vpnAttempt = null;
+    PosthogVpnAttempt? attempt;
+    var observationOpen = running;
+    if (running && session.authenticated && !ref.read(safeModeProvider)) {
+      ZolnitReplayCanvas.startForConnect();
+      try {
+        final telemetry = ref.read(zolnitPosthogProvider);
+        final analytics = telemetry.captureGeneration();
+        final diagnostic = telemetry.captureGeneration(diagnostic: true);
+        if (analytics != null || diagnostic != null) {
+          attempt = PosthogVpnAttempt(
+            capture: telemetry.capture,
+            analyticsGeneration: analytics,
+            diagnosticGeneration: diagnostic,
+            current: () =>
+                mounted &&
+                session.authenticated &&
+                session.api.generation == generation &&
+                identical(_vpnAttempt, attempt),
+            confirmed: _confirmedConnection,
+          );
+          final recorded = _vpnAttempt = attempt;
+          if (diagnostic != null) {
+            unawaited(
+              telemetry.observeNetworkBeforeConnect(
+                disconnected: () =>
+                    observationOpen &&
+                    identical(_vpnAttempt, recorded) &&
+                    _canObserveNetwork(),
+              ),
+            );
+          }
+        }
+      } catch (_) {
+        // Analytics must never prevent a connection.
+      }
+    }
     var applied = false;
     try {
-      applied = await _setConnection(!ref.read(isStartProvider));
+      applied = await _setConnection(
+        running,
+        beforeStart: () {
+          observationOpen = false;
+          try {
+            final observed = _posthog.takeNetworkObservation();
+            if (_canObserveNetwork() && identical(_vpnAttempt, attempt)) {
+              attempt?.networkContext = observed;
+            }
+          } catch (_) {
+            _posthog.clearNetworkObservation();
+          }
+        },
+      );
     } catch (_) {
       applied = false;
+    } finally {
+      observationOpen = false;
+      if (mounted && actionRevision == _vpnActionRevision) {
+        setState(() => _vpnActionPending = false);
+        if (!running) _prefetchConnectionNetwork();
+      }
     }
+    attempt?.completed(
+      applied,
+      failureReason: _syncFailed ? 'configuration' : 'platform_failure',
+    );
     if (mounted &&
         session.authenticated &&
         session.api.generation == generation &&
-        !applied) {
-      setState(() => _syncFailed = true);
+        !applied &&
+        !_syncFailed) {
+      context.showNotifier(
+        context.appLocalizations.zolnitConnectFailed,
+        level: MessageLevel.error,
+      );
     }
   }
 
-  Future<bool> _setConnection(bool running) async {
+  Future<bool> _setConnection(bool running, {VoidCallback? beforeStart}) async {
     if (ref.read(safeModeProvider)) return false;
     if (!running) {
       return ref.read(setupActionProvider.notifier).setRunning(false);
@@ -710,11 +943,15 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
       )?.id;
     }
     if (!mounted ||
-        id == null ||
         ref.read(zolnitSessionProvider).api.generation != generation ||
         !ref.read(zolnitSessionProvider).authenticated) {
       return false;
     }
+    if (id == null) {
+      setState(() => _syncFailed = true);
+      return false;
+    }
+    beforeStart?.call();
     ref.read(currentProfileIdProvider.notifier).value = id;
     return ref
         .read(setupActionProvider.notifier)
@@ -722,6 +959,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   void _select(int index) {
+    if (index != _selected) ZolnitReplayCanvas.revokeForTransition();
     setState(() {
       _movePage(index);
       _selected = index;
@@ -741,18 +979,22 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     }
   }
 
-  void _showOrders() {
+  void _showOrders({bool renewals = false}) {
     setState(() {
       _movePage(3);
       _selected = 3;
-      _accountTab = ZolnitAccountTab.orders;
+      _accountTab = renewals
+          ? ZolnitAccountTab.renewals
+          : ZolnitAccountTab.orders;
       _showingPreferences = false;
       _showingRewards = false;
       _cashierTradeNo = null;
     });
+    if (renewals) unawaited(_session.refreshBilling());
   }
 
   void _showInvitations() {
+    ZolnitReplayCanvas.revokeForTransition();
     if (!_session.authenticated) return;
     HapticFeedback.selectionClick();
     setState(() {
@@ -777,6 +1019,7 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
   }
 
   void _showPreferences() {
+    ZolnitReplayCanvas.revokeForTransition();
     setState(() {
       if (!_showingPreferences) _preferencesOrigin = _selected;
       _movePage(4);
@@ -801,7 +1044,6 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
     setState(() {
       _showingRewards = false;
       _selected = 3;
-      _accountTab = ZolnitAccountTab.info;
       _movePage(3);
     });
   }
@@ -812,6 +1054,14 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
       _showingRewards = false;
       _selected = _preferencesOrigin;
       _movePage(_preferencesOrigin);
+    });
+  }
+
+  void _returnFromAccountManagement() {
+    setState(() {
+      _accountTab = _accountTab == ZolnitAccountTab.renewals
+          ? ZolnitAccountTab.orders
+          : ZolnitAccountTab.info;
     });
   }
 
@@ -868,13 +1118,20 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
       child: Theme(
         data: theme,
         child: Builder(
-          builder: (context) => Material(
+          builder: (context) => ZolnitBackdrop(
             key: _brandKey,
-            color: brand.paper,
+            muted: _selected == 0 && !_showingPreferences,
             child: ListenableBuilder(
               listenable: session,
               builder: (context, _) {
                 if (!session.authenticated) {
+                  if (session.restoring) {
+                    return Center(
+                      child: Text(
+                        context.appLocalizations.zolnitRestoringSession,
+                      ),
+                    );
+                  }
                   return ZolnitLoginPage(
                     session: session,
                     banner: const ZolnitUpdateBanner(
@@ -886,6 +1143,45 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                     openRecovery: () => unawaited(_website('/forgetpassword')),
                   );
                 }
+                final safePage = _homeContentCurrent(context);
+                final eventRoute = safePage && _foreground
+                    ? const ['connect', 'nodes', 'plans', 'account'][_selected]
+                    : null;
+                final replay = eventRoute == 'connect'
+                    ? _posthog.replayAccess
+                    : null;
+                final connectPage = ZolnitConnectPage(
+                  key: const ValueKey('zolnit-connect'),
+                  session: session,
+                  compact: false,
+                  syncing: _syncing,
+                  syncFailed: _syncFailed,
+                  connect: _connect,
+                  openNodes: () => _select(1),
+                  openPlans: () => _select(2),
+                  footer: _HomeInvitationCard(
+                    onTap: _showInvitations,
+                    freePlan: session.usage?.freePlan != null,
+                    commissionRate:
+                        _inviteRateGeneration == _session.api.generation
+                        ? _inviteRate
+                        : null,
+                  ),
+                );
+                final frameRoute = _pageTransition;
+                final frameForeground = _foreground;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted ||
+                      frameRoute != _pageTransition ||
+                      frameForeground != _foreground) {
+                    return;
+                  }
+                  _posthog.screen(
+                    eventRoute,
+                    plansReady: session.planList.isNotEmpty,
+                  );
+                  if (eventRoute == 'connect') _prefetchConnectionNetwork();
+                });
                 final text = context.appLocalizations;
                 final labels = [
                   text.connection,
@@ -894,17 +1190,23 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                   text.account,
                 ];
                 final glyphs = [
-                  AppGlyphs.home,
+                  AppGlyphs.power,
                   AppGlyphs.proxies,
-                  AppGlyphs.layers,
+                  AppGlyphs.planCard,
                   AppGlyphs.account,
                 ];
+                final accountManagement =
+                    _selected == 3 && _accountTab.isManagement;
                 final title = _showingRewards
                     ? text.zolnitGiftCard
                     : _showingPreferences
                     ? text.zolnitPreferences
                     : _cashierTradeNo != null
                     ? text.zolnitCashierTitle
+                    : accountManagement
+                    ? (_accountTab == ZolnitAccountTab.details
+                          ? text.zolnitTabAccount
+                          : text.zolnitRenewals)
                     : labels[_selected];
                 final name = zolnitDisplayName(session.account, session.usage);
                 final page = _showingRewards
@@ -927,31 +1229,19 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                         onClose: _showOrders,
                       )
                     : switch (_selected) {
-                        0 => Column(
-                          children: [
-                            Expanded(
-                              child: ZolnitConnectPage(
-                                key: const ValueKey('zolnit-connect'),
-                                session: session,
-                                compact: false,
-                                syncing: _syncing,
-                                syncFailed: _syncFailed,
-                                connect: _connect,
-                                openNodes: () => _select(1),
-                                openPlans: () => _select(2),
-                              ),
-                            ),
-                            _HomeInvitationCard(
-                              onTap: _showInvitations,
-                              freePlan: session.usage?.freePlan != null,
-                              commissionRate:
-                                  _inviteRateGeneration ==
-                                      _session.api.generation
-                                  ? _inviteRate
-                                  : null,
-                            ),
-                          ],
-                        ),
+                        0 =>
+                          replay == null
+                              ? connectPage
+                              : ZolnitReplayCanvas(
+                                  key: ObjectKey(replay),
+                                  access: replay,
+                                  connectVisible: () =>
+                                      mounted &&
+                                      _foreground &&
+                                      _selected == 0 &&
+                                      _homeContentCurrent(_brandContext),
+                                  child: connectPage,
+                                ),
                         1 => ZolnitNodesPage(
                           key: const ValueKey('zolnit-nodes'),
                           session: session,
@@ -962,8 +1252,9 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                           key: const ValueKey('zolnit-plans'),
                           session: session,
                           onOrderCreated: _showCashier,
+                          posthog: _posthog,
                           onOrders: _showOrders,
-                          onManageRenewals: () => _select(3),
+                          onManageRenewals: () => _showOrders(renewals: true),
                           compact: false,
                         ),
                         _ => ZolnitAccountPage(
@@ -981,12 +1272,17 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                           logout: _logout,
                           onCheckout: _showCashier,
                           showRewards: _showRewards,
+                          openSurvey: _posthog.surveyAvailable
+                              ? _openSurvey
+                              : null,
+                          onRenewalCancelled: _posthog.refreshSurveyEligibility,
                         ),
                       };
                 return PopScope(
                   canPop:
                       !_showingRewards &&
                       !_showingPreferences &&
+                      !accountManagement &&
                       _cashierTradeNo == null,
                   onPopInvokedWithResult: (didPop, _) {
                     if (!didPop && _showingRewards) {
@@ -995,16 +1291,78 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                       _returnToAccount();
                     } else if (!didPop && _cashierTradeNo != null) {
                       _showOrders();
+                    } else if (!didPop && accountManagement) {
+                      _returnFromAccountManagement();
                     }
                   },
                   child: DisplayFeatureSubScreen(
                     child: LayoutBuilder(
                       builder: (context, constraints) {
                         final width = constraints.maxWidth;
-                        final layout = ZolnitLayout.fromWidth(width);
+                        final skin = ZolnitSkin.of(context);
+                        final phoneLandscape =
+                            !skin.desktop &&
+                            constraints.maxHeight < 600 &&
+                            width >= 600;
+                        final layout = phoneLandscape
+                            ? ZolnitLayout.compact
+                            : ZolnitLayout.fromWidth(width);
+                        final brandAboveTitle =
+                            !skin.desktop &&
+                            layout.useBottomNav &&
+                            !phoneLandscape &&
+                            _selected != 0 &&
+                            !_showingPreferences &&
+                            !_showingRewards &&
+                            !accountManagement &&
+                            _cashierTradeNo == null;
                         final gutter = zolnitPagePadding(
                           ZolnitSkin.of(context),
                           compact: !layout.useSidebar,
+                        );
+                        final dock = layout.useBottomNav
+                            ? NavigationDock(
+                                clearGlass: true,
+                                maxWidth: phoneLandscape ? 440 : null,
+                                selectedIndex: _selected,
+                                onSelected: _select,
+                                destinations: [
+                                  for (var i = 0; i < labels.length; i++)
+                                    NavigationDockDestination(
+                                      glyph: glyphs[i],
+                                      label: labels[i],
+                                    ),
+                                ],
+                              )
+                            : null;
+                        final floatDock =
+                            dock != null && LiquidGlassScope.of(context);
+                        final content = Align(
+                          alignment: Alignment.topCenter,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 1200),
+                            child: Column(
+                              children: [
+                                if (!_showingPreferences)
+                                  ZolnitUpdateBanner(
+                                    padding: EdgeInsets.fromLTRB(
+                                      gutter.left,
+                                      14,
+                                      gutter.right,
+                                      0,
+                                    ),
+                                  ),
+                                Expanded(
+                                  child: ZolnitPageSwitcher(
+                                    switchKey: _pageTransition,
+                                    direction: _pageDirection,
+                                    duration: zolnitStandard,
+                                    child: page,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         );
                         final body = ZolnitLayoutScope(
                           layout: layout,
@@ -1013,9 +1371,14 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                             children: [
                               ZolnitTopBar(
                                 compact: !layout.useSidebar,
+                                short: phoneLandscape,
                                 title: title,
                                 showBrand:
-                                    _selected == 0 && !_showingPreferences,
+                                    brandAboveTitle ||
+                                    (_selected == 0 && !_showingPreferences),
+                                showHelpOnPhone:
+                                    eventRoute == 'connect' &&
+                                    _posthog.helpShortcuts,
                                 initial: name.characters.first,
                                 unread: _inbox.unread,
                                 onNotices: () => unawaited(_openNotices()),
@@ -1027,53 +1390,61 @@ class _ZolnitHomePageState extends ConsumerState<ZolnitHomePage>
                                     ? _returnToAccount
                                     : _cashierTradeNo != null
                                     ? _showOrders
+                                    : accountManagement
+                                    ? _returnFromAccountManagement
                                     : null,
                               ),
-                              Expanded(
-                                child: Align(
-                                  alignment: Alignment.topCenter,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 1200,
-                                    ),
-                                    child: Column(
-                                      children: [
-                                        if (!_showingPreferences)
-                                          ZolnitUpdateBanner(
-                                            padding: EdgeInsets.fromLTRB(
-                                              gutter.left,
-                                              14,
-                                              gutter.right,
-                                              0,
-                                            ),
-                                          ),
-                                        Expanded(
-                                          child: ZolnitPageSwitcher(
-                                            switchKey: _pageTransition,
-                                            direction: _pageDirection,
-                                            child: page,
-                                          ),
+                              if (brandAboveTitle)
+                                Padding(
+                                  padding: EdgeInsets.fromLTRB(
+                                    gutter.left,
+                                    0,
+                                    gutter.right,
+                                    10,
+                                  ),
+                                  child: Align(
+                                    alignment: AlignmentDirectional.centerStart,
+                                    child: Semantics(
+                                      header: true,
+                                      child: Text(
+                                        title,
+                                        style: zolnitText(
+                                          context,
+                                          22,
+                                          weight: FontWeight.w600,
                                         ),
-                                      ],
+                                      ),
                                     ),
                                   ),
+                                ),
+                              Expanded(
+                                key: const ValueKey('zolnit-tab-body'),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        bottom: floatDock
+                                            ? NavigationDock.insetOf(
+                                                    context,
+                                                    compact: true,
+                                                  ) +
+                                                  (phoneLandscape ? 8 : -16)
+                                            : 0,
+                                      ),
+                                      child: content,
+                                    ),
+                                    if (dock != null && floatDock)
+                                      Positioned(
+                                        bottom: 0,
+                                        left: 0,
+                                        right: 0,
+                                        child: dock,
+                                      ),
+                                  ],
                                 ),
                               ),
-                              if (layout.useBottomNav)
-                                SafeArea(
-                                  top: false,
-                                  child: NavigationDock(
-                                    selectedIndex: _selected,
-                                    onSelected: _select,
-                                    destinations: [
-                                      for (var i = 0; i < labels.length; i++)
-                                        NavigationDockDestination(
-                                          glyph: glyphs[i],
-                                          label: labels[i],
-                                        ),
-                                    ],
-                                  ),
-                                ),
+                              if (dock != null && !floatDock) dock,
                             ],
                           ),
                         );
@@ -1127,82 +1498,57 @@ class _HomeInvitationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
     final text = context.appLocalizations;
-    final padding = zolnitPagePadding(
-      skin,
-      compact: !ZolnitLayoutScope.of(context).useSidebar,
-    );
-    return LayoutBuilder(
-      builder: (context, constraints) => Padding(
-        padding: EdgeInsets.fromLTRB(padding.left, 0, padding.right, 12),
-        child: Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: FractionallySizedBox(
-            widthFactor: constraints.maxWidth >= 740 ? 0.4 : 1,
-            child: Material(
-              color: Colors.transparent,
-              child: Semantics(
-                button: true,
-                child: InkWell(
-                  key: const ValueKey('home-invitation-card'),
-                  customBorder: AppShape.all(skin.tileCorner),
-                  onTap: onTap,
-                  child: ZolnitCard(
-                    corner: skin.tileCorner,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 18,
-                      vertical: 12,
-                    ),
-                    child: Row(
-                      children: [
-                        GlyphIcon(AppGlyphs.gift, color: colors.muted),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                text.zolnitInviteShare,
-                                style: zolnitText(
-                                  context,
-                                  14,
-                                  weight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                commissionRate == null
-                                    ? text.zolnitInviteNoData
-                                    : '${text.zolnitInviteCashbackRate} · $commissionRate%',
-                                style: zolnitText(
-                                  context,
-                                  12,
-                                  color: colors.muted,
-                                ),
-                              ),
-                              if (freePlan)
-                                Text(
-                                  text.zolnitFreeInviteShort,
-                                  style: zolnitText(
-                                    context,
-                                    12,
-                                    color: colors.muted,
-                                  ),
-                                ),
-                            ],
-                          ),
+    return Material(
+      color: Colors.transparent,
+      child: Semantics(
+        button: true,
+        child: InkWell(
+          key: const ValueKey('home-invitation-card'),
+          customBorder: AppShape.all(AppCorner.md),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+            child: Row(
+              spacing: 10,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        text.zolnitInviteShare,
+                        style: zolnitText(context, 13, weight: FontWeight.w600),
+                      ),
+                      if (freePlan)
+                        Text(
+                          text.zolnitFreeInviteShort,
+                          style: zolnitText(context, 12, color: colors.muted),
                         ),
-                        const SizedBox(width: 8),
-                        GlyphIcon(
-                          AppGlyphs.chevronForward,
-                          color: colors.muted,
-                        ),
-                      ],
-                    ),
+                    ],
                   ),
                 ),
-              ),
+                if (commissionRate case final rate?)
+                  Semantics(
+                    label: '${text.zolnitInviteCashbackRate} $rate%',
+                    excludeSemantics: true,
+                    child: Text(
+                      '$rate%',
+                      style: zolnitText(
+                        context,
+                        13,
+                        color: colors.accentStrong,
+                        weight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                GlyphIcon(
+                  AppGlyphs.chevronForward,
+                  size: 14,
+                  color: colors.muted,
+                ),
+              ],
             ),
           ),
         ),

@@ -60,7 +60,8 @@ class LiquidGlassScope extends InheritedWidget {
   final bool enabled;
   final LiquidGlassQuality quality;
 
-  static bool of(BuildContext context) => _of(context)?.enabled ?? false;
+  static bool of(BuildContext context) =>
+      (_of(context)?.enabled ?? false) && !MediaQuery.highContrastOf(context);
 
   static LiquidGlassQuality qualityOf(BuildContext context) =>
       _of(context)?.quality ?? LiquidGlassQuality.ultra;
@@ -615,21 +616,23 @@ class LiquidGlassGlow {
 }
 
 /// A pane of glass behind [child], after iOS's Liquid Glass, a pill unless
-/// [clipper] shapes it. It casts [shadows] only outside itself, as one
+/// [corner] or [clipper] shapes it. It casts [shadows] only outside itself, as one
 /// under it would show through. Without Impeller's shader filters it frosts
 /// but does not bend.
 class LiquidGlass extends StatelessWidget {
   const LiquidGlass({
     super.key,
     required this.style,
+    this.corner,
     this.clipper,
     this.shadows = const [],
     this.pressed = false,
     this.glow,
     this.child,
-  });
+  }) : assert(corner == null || clipper == null);
 
   final LiquidGlassStyle style;
+  final double? corner;
 
   /// Shapes the pane to its path in place of the pill. The glass bends
   /// to the path by how far it reaches from the pane's center in each
@@ -675,6 +678,7 @@ class LiquidGlass extends StatelessWidget {
     if (glow case final glow?) {
       return _LiquidGlassPane(
         style: style,
+        corner: corner,
         clipper: clipper,
         shadows: shadows,
         press: 0,
@@ -689,6 +693,7 @@ class LiquidGlass extends StatelessWidget {
       curve: Curves.easeOut,
       builder: (context, press, child) => _LiquidGlassPane(
         style: style,
+        corner: corner,
         clipper: clipper,
         shadows: shadows,
         press: press,
@@ -704,6 +709,7 @@ class LiquidGlass extends StatelessWidget {
 class _LiquidGlassPane extends SingleChildRenderObjectWidget {
   const _LiquidGlassPane({
     required this.style,
+    required this.corner,
     required this.clipper,
     required this.shadows,
     required this.press,
@@ -713,6 +719,7 @@ class _LiquidGlassPane extends SingleChildRenderObjectWidget {
   });
 
   final LiquidGlassStyle style;
+  final double? corner;
   final CustomClipper<Path>? clipper;
   final List<BoxShadow> shadows;
   final double press;
@@ -723,6 +730,7 @@ class _LiquidGlassPane extends SingleChildRenderObjectWidget {
   _RenderLiquidGlass createRenderObject(BuildContext context) {
     return _RenderLiquidGlass(
       style: style,
+      corner: corner,
       clipper: clipper,
       shadows: shadows,
       press: press,
@@ -738,6 +746,7 @@ class _LiquidGlassPane extends SingleChildRenderObjectWidget {
   ) {
     renderObject
       ..style = style
+      ..corner = corner
       ..clipper = clipper
       ..shadows = shadows
       ..press = press
@@ -749,12 +758,14 @@ class _LiquidGlassPane extends SingleChildRenderObjectWidget {
 class _RenderLiquidGlass extends RenderProxyBox {
   _RenderLiquidGlass({
     required LiquidGlassStyle style,
+    required double? corner,
     required CustomClipper<Path>? clipper,
     required List<BoxShadow> shadows,
     required double press,
     required bool fading,
     required LiquidGlassGlow? glow,
   }) : _style = style,
+       _corner = corner,
        _clipper = clipper,
        _shadows = shadows,
        _press = press,
@@ -769,6 +780,13 @@ class _RenderLiquidGlass extends RenderProxyBox {
       return;
     }
     _style = value;
+    markNeedsPaint();
+  }
+
+  double? _corner;
+  set corner(double? value) {
+    if (value == _corner) return;
+    _corner = value;
     markNeedsPaint();
   }
 
@@ -898,7 +916,7 @@ class _RenderLiquidGlass extends RenderProxyBox {
         offset & size,
         shape: outline != null
             ? LiquidGlassOutline(outline)
-            : LiquidGlassCorners(BorderRadius.circular(size.shortestSide / 2)),
+            : LiquidGlassCorners(AppRadius.all(_corner ?? AppCorner.full)),
         style: _style,
         shadows: _shadows,
         glow:

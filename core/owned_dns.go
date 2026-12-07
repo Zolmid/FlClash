@@ -2,9 +2,11 @@ package core
 
 import (
 	"context"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -19,6 +21,7 @@ import (
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/config"
 	D "github.com/miekg/dns"
+	"golang.org/x/sync/singleflight"
 )
 
 var activeOwnedDNS atomic.Pointer[ownedDNSResolver]
@@ -40,14 +43,26 @@ type ownedDNSCache struct {
 	until time.Time
 }
 
+type ownedDNSBootstrapCache struct {
+	answer ownedDNSAnswer
+	until  time.Time
+}
+
 type ownedDNSResolver struct {
 	revoked atomic.Bool
 	resolver.Resolver
-	config     OwnedDNSConfig
-	hosts      map[string]bool
-	mu         sync.Mutex
-	cache      map[string]ownedDNSCache
-	generation uint64
+	config           OwnedDNSConfig
+	hosts            map[string]bool
+	mu               sync.Mutex
+	cache            map[string]ownedDNSCache
+	generation       uint64
+	inflight         map[context.Context]context.CancelFunc
+	flights          singleflight.Group
+	bootstrapFlights singleflight.Group
+	bootstrapCache   map[uint16]ownedDNSBootstrapCache
+	bootstrapQuery   ownedDNSBootstrapQuery
+	query            func(context.Context, string) (ownedDNSAnswer, error)
+	relayClient      *http.Client
 }
 
 func newOwnedDNSResolver(config *OwnedDNSConfig, fallback resolver.Resolver) (*ownedDNSResolver, error) {
@@ -90,28 +105,120 @@ func validateOwnedAddresses(values []string) ([]netip.Addr, error) {
 }
 
 func dialOwnedAddresses(ctx context.Context, network, port string, ips []netip.Addr) (net.Conn, error) {
-	var failure error
+	return raceOwnedAddresses(ctx, network, port, ips, dialer.DialContext)
+}
+
+func raceOwnedAddresses(ctx context.Context, network, port string, ips []netip.Addr,
+	dial func(context.Context, string, string, ...dialer.Option) (net.Conn, error)) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	ordered := make([]netip.Addr, 0, len(ips))
 	for _, ip := range ips {
-		attempt, cancel := context.WithTimeout(ctx, 4*time.Second)
-		familyNetwork := network
-		if strings.HasPrefix(network, "tcp") {
-			if ip.Is6() {
-				familyNetwork = "tcp6"
-			} else {
-				familyNetwork = "tcp4"
+		if !ip.IsValid() || network == "tcp4" && !ip.Is4() || network == "tcp6" && !ip.Is6() {
+			continue
+		}
+		ordered = append(ordered, ip)
+	}
+	if len(ordered) == 0 {
+		return nil, errors.New("no eligible owned DNS address")
+	}
+	for i := 1; i < len(ordered); i++ {
+		if ordered[i].Is4() != ordered[0].Is4() {
+			opposite := ordered[i]
+			copy(ordered[2:i+1], ordered[1:i])
+			ordered[1] = opposite
+			break
+		}
+	}
+	type result struct {
+		conn net.Conn
+		err  error
+	}
+	results := make(chan result)
+	launch := func(ip netip.Addr) {
+		go func() {
+			family := network
+			if strings.HasPrefix(network, "tcp") {
+				family = "tcp4"
+				if ip.Is6() {
+					family = "tcp6"
+				}
+			}
+			conn, err := dial(ctx, family, net.JoinHostPort(ip.String(), port))
+			select {
+			case results <- result{conn, err}:
+			case <-ctx.Done():
+				if conn != nil {
+					_ = conn.Close()
+				}
+			}
+		}()
+	}
+	launch(ordered[0])
+	next, active := 1, 1
+	timer := time.NewTimer(250 * time.Millisecond)
+	defer timer.Stop()
+	failure := errors.New("owned DNS dial failed")
+	for active > 0 {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+			if next < len(ordered) {
+				launch(ordered[next])
+				next++
+				active++
+				timer.Reset(250 * time.Millisecond)
+			}
+		case value := <-results:
+			active--
+			if value.err == nil && value.conn != nil {
+				if ctx.Err() != nil {
+					_ = value.conn.Close()
+					return nil, ctx.Err()
+				}
+				return value.conn, nil
+			}
+			if value.conn != nil {
+				_ = value.conn.Close()
+			}
+			if value.err != nil {
+				failure = value.err
+			}
+			if active == 0 && next < len(ordered) {
+				launch(ordered[next])
+				next++
+				active++
+				timer.Reset(250 * time.Millisecond)
 			}
 		}
-		conn, err := dialer.DialContext(attempt, familyNetwork, net.JoinHostPort(ip.String(), port))
-		cancel()
-		if err == nil {
-			return conn, nil
-		}
-		failure = err
 	}
 	return nil, failure
 }
 
+func (r *ownedDNSResolver) track(ctx context.Context) (context.Context, func()) {
+	ctx, cancel := context.WithCancel(ctx)
+	r.mu.Lock()
+	if r.inflight == nil {
+		r.inflight = make(map[context.Context]context.CancelFunc)
+	}
+	r.inflight[ctx] = cancel
+	if r.revoked.Load() {
+		cancel()
+	}
+	r.mu.Unlock()
+	return ctx, func() {
+		r.mu.Lock()
+		delete(r.inflight, ctx)
+		r.mu.Unlock()
+		cancel()
+	}
+}
+
 func (r *ownedDNSResolver) lookup(ctx context.Context, host string) ([]netip.Addr, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	host = strings.TrimSuffix(strings.ToLower(host), ".")
 	if r.hosts[host] && r.revoked.Load() {
 		return nil, errors.New("owned DNS session revoked")
@@ -119,22 +226,65 @@ func (r *ownedDNSResolver) lookup(ctx context.Context, host string) ([]netip.Add
 	if !r.hosts[host] {
 		return r.fallback(ctx, host)
 	}
+	ctx, finish := r.track(ctx)
+	defer finish()
 	r.mu.Lock()
 	generation := r.generation
 	cached, ok := r.cache[host]
 	r.mu.Unlock()
 	if ok && time.Now().Before(cached.until) {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		return append([]netip.Addr(nil), cached.ips...), nil
+	}
+	result := r.flights.DoChan(fmt.Sprintf("%d:%s", generation, host), func() (any, error) {
+		shared, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		defer cancel()
+		shared, finish := r.track(shared)
+		defer finish()
+		return r.load(shared, host, generation)
+	})
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case value := <-result:
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if generation != r.generation || r.revoked.Load() || ctx.Err() != nil {
+			return nil, errors.New("owned DNS lookup superseded")
+		}
+		if value.Err != nil {
+			return nil, value.Err
+		}
+		return append([]netip.Addr(nil), value.Val.([]netip.Addr)...), nil
+	}
+}
+
+func (r *ownedDNSResolver) load(ctx context.Context, host string, generation uint64) ([]netip.Addr, error) {
+	r.mu.Lock()
+	cached, ok := r.cache[host]
+	current := generation == r.generation && !r.revoked.Load() && ctx.Err() == nil
+	r.mu.Unlock()
+	if !current {
+		return nil, errors.New("owned DNS lookup superseded")
+	}
+	if ok && time.Now().Before(cached.until) {
 		return append([]netip.Addr(nil), cached.ips...), nil
 	}
 	var answer ownedDNSAnswer
 	var err error
-	if host == "link.zolmid.com" {
-		answer, err = publicOwnedDNSBootstrap(ctx)
+	if r.query != nil {
+		answer, err = r.query(ctx, host)
+	} else if host == "link.zolmid.com" {
+		answer, err = collectOwnedDNSBootstrap(ctx, func(ctx context.Context, family uint16) (ownedDNSAnswer, error) {
+			return r.lookupBootstrap(ctx, generation, family)
+		})
 	} else {
-		answer, err = r.relay(ctx, host)
+		answer, err = r.relay(ctx, host, generation)
 	}
 	if err != nil {
-		if !r.config.Strict {
+		if !r.config.Strict && ctx.Err() == nil {
 			return r.fallback(ctx, host)
 		}
 		return nil, err
@@ -148,7 +298,7 @@ func (r *ownedDNSResolver) lookup(ctx context.Context, host string) ([]netip.Add
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if generation != r.generation || r.revoked.Load() {
+	if generation != r.generation || r.revoked.Load() || ctx.Err() != nil {
 		return nil, errors.New("owned DNS lookup superseded")
 	}
 	if answer.TTL > 0 {
@@ -164,27 +314,43 @@ func (r *ownedDNSResolver) fallback(ctx context.Context, host string) ([]netip.A
 	return resolver.SystemResolver.LookupIP(ctx, host)
 }
 
-func (r *ownedDNSResolver) relay(ctx context.Context, host string) (ownedDNSAnswer, error) {
+func (r *ownedDNSResolver) relayFor(generation uint64) *http.Client {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if generation != r.generation || r.revoked.Load() {
+		return nil
+	}
+	if r.relayClient == nil {
+		transport := &http.Transport{
+			DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
+				h, port, err := net.SplitHostPort(address)
+				if err != nil || h != firstPartyECHHost || port != "443" {
+					return nil, errors.New("owned DNS relay origin")
+				}
+				return r.dialOrigin(ctx, network, port)
+			},
+			TLSHandshakeTimeout: 5 * time.Second,
+			IdleConnTimeout:     30 * time.Second,
+			MaxIdleConns:        4,
+			MaxIdleConnsPerHost: 4,
+		}
+		enableFirstPartyECH(transport)
+		r.relayClient = &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	}
+	return r.relayClient
+}
+
+func (r *ownedDNSResolver) relay(ctx context.Context, host string, generation uint64) (ownedDNSAnswer, error) {
 	var answer ownedDNSAnswer
 	if !strings.HasPrefix(r.config.Authorization, "Bearer ") {
 		return answer, errors.New("owned DNS unauthenticated")
 	}
+	client := r.relayFor(generation)
+	if client == nil {
+		return answer, context.Canceled
+	}
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	ips, err := r.lookup(ctx, "link.zolmid.com")
-	if err != nil {
-		return answer, err
-	}
-	transport := &http.Transport{Proxy: nil, DialContext: func(ctx context.Context, network, address string) (net.Conn, error) {
-		h, port, err := net.SplitHostPort(address)
-		if err != nil || h != "link.zolmid.com" || port != "443" {
-			return nil, errors.New("owned DNS relay origin")
-		}
-		return dialOwnedAddresses(ctx, network, port, ips)
-	}, TLSHandshakeTimeout: 5 * time.Second}
-	enableFirstPartyECH(transport)
-	defer transport.CloseIdleConnections()
-	client := &http.Client{Transport: transport, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	req, _ := http.NewRequestWithContext(ctx, "GET", r.config.Relay+"?host="+url.QueryEscape(host), nil)
 	req.Header.Set("Authorization", r.config.Authorization)
 	req.Header.Set("Accept", "application/json")
@@ -248,6 +414,222 @@ func collectOwnedDNSBootstrap(ctx context.Context, query ownedDNSBootstrapQuery)
 		return ownedDNSAnswer{}, errors.New("owned DNS bootstrap unavailable")
 	}
 	return combined, nil
+}
+
+func dialOwnedBootstrap(ctx context.Context, network, port string, query ownedDNSBootstrapQuery,
+	dial func(context.Context, string, string, []netip.Addr) (net.Conn, error)) (net.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, 4*time.Second)
+	defer cancel()
+	type result struct {
+		answer ownedDNSAnswer
+		err    error
+	}
+	type dialResult struct {
+		conn net.Conn
+		err  error
+	}
+	results := make(chan result, 2)
+	dials := make(chan dialResult)
+	for _, family := range []uint16{D.TypeA, D.TypeAAAA} {
+		go func(family uint16) { a, err := query(ctx, family); results <- result{a, err} }(family)
+	}
+	remaining, active := 2, 0
+	var ips []netip.Addr
+	var grace <-chan time.Time
+	timer := time.NewTimer(50 * time.Millisecond)
+	timer.Stop()
+	defer timer.Stop()
+	started := false
+	failure := errors.New("owned DNS bootstrap unavailable")
+	launch := func() {
+		batch := ips
+		ips = nil
+		active++
+		started = true
+		go func() {
+			conn, err := dial(ctx, network, port, batch)
+			select {
+			case dials <- dialResult{conn, err}:
+			case <-ctx.Done():
+				if conn != nil {
+					_ = conn.Close()
+				}
+			}
+		}()
+	}
+	for remaining > 0 || active > 0 || len(ips) > 0 {
+		if len(ips) > 0 && (started || remaining == 0 || grace == nil) {
+			launch()
+		}
+		if remaining == 0 && active == 0 {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-grace:
+			grace = nil
+		case value := <-dials:
+			active--
+			if value.err == nil && value.conn != nil && ctx.Err() == nil {
+				return value.conn, nil
+			}
+			if value.conn != nil {
+				_ = value.conn.Close()
+			}
+			if value.err != nil {
+				failure = value.err
+			}
+		case value := <-results:
+			remaining--
+			addresses, err := validateOwnedAddresses(value.answer.Addresses)
+			if value.err == nil && err == nil && value.answer.TTL >= 0 && value.answer.TTL <= 86400 {
+				ips = append(ips, addresses...)
+				if !started && grace == nil {
+					timer.Reset(50 * time.Millisecond)
+					grace = timer.C
+				}
+			}
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	return nil, failure
+}
+
+func (r *ownedDNSResolver) lookupBootstrap(ctx context.Context, generation uint64, family uint16) (ownedDNSAnswer, error) {
+	if err := ctx.Err(); err != nil {
+		return ownedDNSAnswer{}, err
+	}
+	r.mu.Lock()
+	cached, ok := r.bootstrapCache[family]
+	current := generation == r.generation && !r.revoked.Load()
+	r.mu.Unlock()
+	if !current {
+		return ownedDNSAnswer{}, errors.New("owned DNS lookup superseded")
+	}
+	if ok && time.Now().Before(cached.until) {
+		if err := ctx.Err(); err != nil {
+			return ownedDNSAnswer{}, err
+		}
+		answer := cached.answer
+		answer.TTL = max(0, int(time.Until(cached.until)/time.Second))
+		return answer, nil
+	}
+	result := r.bootstrapFlights.DoChan(fmt.Sprintf("%d:%d", generation, family), func() (any, error) {
+		r.mu.Lock()
+		cached, ok := r.bootstrapCache[family]
+		current := generation == r.generation && !r.revoked.Load()
+		r.mu.Unlock()
+		if !current {
+			return ownedDNSAnswer{}, errors.New("owned DNS lookup superseded")
+		}
+		if ok && time.Now().Before(cached.until) {
+			answer := cached.answer
+			answer.TTL = max(0, int(time.Until(cached.until)/time.Second))
+			return answer, nil
+		}
+		shared, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+		defer cancel()
+		shared, finish := r.track(shared)
+		defer finish()
+		r.mu.Lock()
+		current = generation == r.generation && !r.revoked.Load()
+		r.mu.Unlock()
+		if !current {
+			return ownedDNSAnswer{}, errors.New("owned DNS lookup superseded")
+		}
+		query := r.bootstrapQuery
+		if query == nil {
+			query = queryOwnedDNSBootstrap
+		}
+		started := time.Now()
+		answer, err := query(shared, family)
+		if err != nil {
+			return ownedDNSAnswer{}, err
+		}
+		if _, err = validateOwnedAddresses(answer.Addresses); err != nil || answer.TTL < 0 || answer.TTL > 86400 {
+			return ownedDNSAnswer{}, errors.New("invalid owned DNS answer")
+		}
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		if generation != r.generation || r.revoked.Load() || shared.Err() != nil {
+			return ownedDNSAnswer{}, errors.New("owned DNS lookup superseded")
+		}
+		if answer.TTL > 0 {
+			if r.bootstrapCache == nil {
+				r.bootstrapCache = make(map[uint16]ownedDNSBootstrapCache)
+			}
+			r.bootstrapCache[family] = ownedDNSBootstrapCache{answer: answer, until: started.Add(time.Duration(answer.TTL) * time.Second)}
+		}
+		return answer, nil
+	})
+	select {
+	case <-ctx.Done():
+		return ownedDNSAnswer{}, ctx.Err()
+	case value := <-result:
+		if value.Err != nil {
+			return ownedDNSAnswer{}, value.Err
+		}
+		r.mu.Lock()
+		current = generation == r.generation && !r.revoked.Load() && ctx.Err() == nil
+		r.mu.Unlock()
+		if !current {
+			return ownedDNSAnswer{}, errors.New("owned DNS lookup superseded")
+		}
+		return value.Val.(ownedDNSAnswer), nil
+	}
+}
+
+func (r *ownedDNSResolver) dialOrigin(ctx context.Context, network, port string) (net.Conn, error) {
+	return r.dialOriginWith(ctx, network, port, dialOwnedAddresses)
+}
+
+func (r *ownedDNSResolver) dialOriginWith(ctx context.Context, network, port string,
+	dial func(context.Context, string, string, []netip.Addr) (net.Conn, error)) (net.Conn, error) {
+	ctx, finish := r.track(ctx)
+	defer finish()
+	r.mu.Lock()
+	generation := r.generation
+	cached, ok := r.cache["link.zolmid.com"]
+	r.mu.Unlock()
+	var conn net.Conn
+	var err error
+	if ok && time.Now().Before(cached.until) {
+		conn, err = dial(ctx, network, port, cached.ips)
+	} else if r.query != nil {
+		var ips []netip.Addr
+		ips, err = r.lookup(ctx, "link.zolmid.com")
+		if err == nil {
+			conn, err = dial(ctx, network, port, ips)
+		}
+	} else {
+		conn, err = dialOwnedBootstrap(ctx, network, port, func(ctx context.Context, family uint16) (ownedDNSAnswer, error) {
+			return r.lookupBootstrap(ctx, generation, family)
+		}, dial)
+	}
+	r.mu.Lock()
+	current := generation == r.generation && !r.revoked.Load() && ctx.Err() == nil
+	r.mu.Unlock()
+	if !current {
+		if conn != nil {
+			_ = conn.Close()
+		}
+		return nil, context.Canceled
+	}
+	return conn, err
+}
+
+func ownedHTTPSDial(config *tls.Config, timeout time.Duration, ech []byte,
+	dial func(context.Context, string, string, ...dialer.Option) (net.Conn, error)) func(context.Context, string, string, []netip.Addr) (net.Conn, error) {
+	return func(ctx context.Context, network, port string, ips []netip.Addr) (net.Conn, error) {
+		return raceOwnedAddresses(ctx, network, port, ips, func(ctx context.Context, network, address string, options ...dialer.Option) (net.Conn, error) {
+			return dialFirstPartyTLS(ctx, config, timeout, ech, func() (net.Conn, error) {
+				return dial(ctx, network, address, options...)
+			})
+		})
+	}
 }
 
 var ownedDNSBootstrapLiterals = []string{"223.5.5.5", "2400:3200::1", "223.6.6.6", "2400:3200:baba::1"}
@@ -384,8 +766,18 @@ func (r *ownedDNSResolver) ExchangeContext(ctx context.Context, msg *D.Msg) (*D.
 func (r *ownedDNSResolver) invalidateCache() {
 	r.mu.Lock()
 	r.generation++
+	for _, cancel := range r.inflight {
+		cancel()
+	}
 	r.cache = map[string]ownedDNSCache{}
+	r.bootstrapCache = nil
+	relay := r.relayClient
+	r.relayClient = nil
 	r.mu.Unlock()
+	if relay != nil {
+		relay.CloseIdleConnections()
+	}
+	firstPartyHTTP.resetIdle()
 }
 
 func (r *ownedDNSResolver) ClearCache() {

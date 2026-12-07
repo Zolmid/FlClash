@@ -7,6 +7,7 @@ import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/proxies/card.dart' show selectGroupProxy;
@@ -14,6 +15,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
+import 'glass.dart';
 import 'kit.dart';
 import 'data.dart';
 import 'node_groups.dart';
@@ -46,9 +48,13 @@ class ZolnitNodesPage extends ConsumerStatefulWidget {
 class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   String _region = '';
   String _routingService = 'ai';
+  int _selectionRequest = 0;
   String _query = '';
+  bool _showFailed = false;
   Object? _measurementKey;
+  int _measurementRevision = 0;
   Timer? _measurementRetry;
+  Timer? _failedNodeRecovery;
   late int _generation = widget.session.api.generation;
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
@@ -66,16 +72,21 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
       _region = '';
       _routingService = 'ai';
       _query = '';
+      _showFailed = false;
       _searchController.clear();
       _measurementKey = null;
       _measurementRetry?.cancel();
       _measurementRetry = null;
+      _failedNodeRecovery?.cancel();
+      _failedNodeRecovery = null;
+      _scheduleFailedNodeRecovery();
     }
   }
 
   @override
   void dispose() {
     _measurementRetry?.cancel();
+    _failedNodeRecovery?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -85,11 +96,25 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   void initState() {
     super.initState();
     ref.listenManual(groupsProvider, (_, _) => _autoMeasure());
+    ref.listenManual(delayDataSourceProvider, (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
+    ref.listenManual(realTestUrlProvider(), (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
+    ref.listenManual(coreStatusProvider, (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
+    ref.listenManual(safeModeProvider, (_, _) {
+      _scheduleFailedNodeRecovery();
+    });
     ref.listenManual(appVisibleProvider, (_, visible) {
       if (visible) _autoMeasure();
+      _scheduleFailedNodeRecovery();
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      _scheduleFailedNodeRecovery();
       if (ref.read(initProvider) && ref.read(currentProfileProvider) == null) {
         unawaited(
           widget.sync().then((_) => _autoMeasure(), onError: (Object _) {}),
@@ -100,14 +125,46 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     });
   }
 
-  void _autoMeasure() {
-    if (!mounted ||
-        !ref.read(appVisibleProvider) ||
-        ref.read(safeModeProvider) ||
-        ref.read(coreStatusProvider) != CoreStatus.connected) {
+  bool _canMeasure() =>
+      mounted &&
+      ref.read(appVisibleProvider) &&
+      !ref.read(safeModeProvider) &&
+      ref.read(coreStatusProvider) == CoreStatus.connected &&
+      _isCurrentAccount(ref, watch: false);
+
+  List<ZolnitNode> _failedNodes() {
+    final delays = ref.read(
+      delayDataSourceProvider,
+    )[ref.read(realTestUrlProvider())];
+    return [
+      for (final node in widget.session.nodeList)
+        if ((delays?[node.proxyName] ?? 0) < 0) node,
+    ];
+  }
+
+  void _scheduleFailedNodeRecovery() {
+    if (!_canMeasure()) {
+      _failedNodeRecovery?.cancel();
+      _failedNodeRecovery = null;
       return;
     }
-    if (!_isCurrentAccount(ref, watch: false)) return;
+    if (_failedNodeRecovery != null || _failedNodes().isEmpty) return;
+    late final Timer recovery;
+    recovery = Timer(const Duration(minutes: 1), () async {
+      if (_canMeasure()) {
+        final failed = _failedNodes();
+        if (failed.isNotEmpty) await _measureNodes(retryNodes: failed);
+      }
+      if (identical(_failedNodeRecovery, recovery)) {
+        _failedNodeRecovery = null;
+        _scheduleFailedNodeRecovery();
+      }
+    });
+    _failedNodeRecovery = recovery;
+  }
+
+  void _autoMeasure() {
+    if (!_canMeasure()) return;
     final key = (
       widget.session.api.generation,
       widget.session.clientBundle?.bundleId,
@@ -211,24 +268,35 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     }).toList();
   }
 
-  String? _activeProxy(_SelectorMatch match, {bool watch = true}) {
+  List<String> _activePath(_SelectorMatch match, {bool watch = true}) {
     final group = match.groupName;
-    if (group == null) return null;
-    final live = watch
+    if (group == null) return const [];
+    final core = watch
         ? ref.watch(coreStatusProvider)
         : ref.read(coreStatusProvider);
     final safe = watch
         ? ref.watch(safeModeProvider)
         : ref.read(safeModeProvider);
-    if (live == CoreStatus.connected && !safe) {
-      final provider = groupsProvider.select(
-        (groups) => groups.getGroup(group)?.realNow,
-      );
-      return watch ? ref.watch(provider) : ref.read(provider);
+    final live = core == CoreStatus.connected && !safe;
+    final groups = watch ? ref.watch(groupsProvider) : ref.read(groupsProvider);
+    final saved = watch
+        ? ref.watch(selectedMapProvider)
+        : ref.read(selectedMapProvider);
+    var next = group;
+    final visited = <String>{group};
+    final path = <String>[];
+    while (true) {
+      final choice = live ? groups.getGroup(next)?.realNow : saved[next];
+      if (choice == null || choice.isEmpty || !visited.add(choice)) return path;
+      path.add(choice);
+      if (match.members.contains(choice)) return path;
+      next = choice;
     }
-    final provider = selectedMapProvider.select((map) => map[group]);
-    final saved = watch ? ref.watch(provider) : ref.read(provider);
-    return match.members.contains(saved) ? saved : null;
+  }
+
+  String? _activeProxy(_SelectorMatch match, {bool watch = true}) {
+    final leaf = _activePath(match, watch: watch).lastOrNull;
+    return match.members.contains(leaf) ? leaf : null;
   }
 
   _SelectorMatch _findSelector(WidgetRef ref, {bool watch = true}) {
@@ -264,11 +332,56 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             .mode,
       );
       if (group == null) return const _SelectorMatch(null, null);
+      final allGroups = watch
+          ? ref.watch(groupsProvider)
+          : ref.read(groupsProvider);
+      final nodes = widget.session.nodeList
+          .map((node) => node.proxyName)
+          .toSet();
+      final computed = {
+        for (final candidate in allGroups)
+          if (candidate.type.isComputedSelected &&
+              candidate.all.any((proxy) => nodes.contains(proxy.name)))
+            candidate.name,
+      };
+      final paths = zolnitSelectorPaths(group, allGroups, {
+        ...nodes,
+        ...computed,
+      });
+      final defaultGroup = metadata.defaultGroup;
+      List<ZolnitSelectorHop>? automaticPath;
+      if (group.name == GroupName.GLOBAL.name) {
+        final defaultPolicy = allGroups.getGroup(defaultGroup ?? '');
+        if (defaultPolicy != null &&
+            group.all.any((proxy) => proxy.name == defaultPolicy.name)) {
+          final nested = computed.contains(defaultPolicy.name)
+              ? const <ZolnitSelectorHop>[]
+              : zolnitSelectorPaths(
+                  defaultPolicy,
+                  allGroups,
+                  computed,
+                ).values.firstOrNull;
+          if (nested != null) {
+            automaticPath = [
+              (group: group.name, member: defaultPolicy.name),
+              ...nested,
+            ];
+          }
+        }
+      } else {
+        automaticPath = paths.values
+            .where((path) => computed.contains(path.last.member))
+            .firstOrNull;
+      }
       return _SelectorMatch(
         group.name,
         group.testUrl,
-        group.all.map((proxy) => proxy.name).toSet(),
+        group.type == GroupType.Selector
+            ? paths.keys.where(nodes.contains).toSet()
+            : group.all.map((proxy) => proxy.name).toSet(),
         group.type == GroupType.Selector,
+        paths,
+        automaticPath,
       );
     }
     final names = widget.session.nodeList.map((node) => node.proxyName).toSet();
@@ -302,27 +415,75 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     );
   }
 
-  void _selectEntry(String groupName, ZolnitRouteEntry entry) {
+  Future<void> _selectEntry(String groupName, ZolnitRouteEntry entry) async {
     final match = _findSelector(ref, watch: false);
     if (!match.manual || match.groupName != groupName) return;
-    if (entry.contains(_activeProxy(match, watch: false))) return;
+    final active = _activeProxy(match, watch: false);
     final target = zolnitPreferredMember(
       entry,
       (node) => ref.read(
         delayProvider(proxyName: node.proxyName, testUrl: match.testUrl),
       ),
+      active: active,
       eligible: (node) => match.members.contains(node.proxyName),
     );
-    if (target != null) _selectNode(groupName, target.proxyName);
+    if (target == null) return;
+    final path = match.paths[target.proxyName];
+    if (path == null) {
+      if (!entry.contains(active)) _selectNode(groupName, target.proxyName);
+      return;
+    }
+    await _selectPath(path);
   }
 
-  Future<NodeDelayBatchResult> _measureNodes() async {
-    if (!mounted ||
-        ref.read(safeModeProvider) ||
-        ref.read(coreStatusProvider) != CoreStatus.connected ||
-        !_isCurrentAccount(ref, watch: false)) {
-      return NodeDelayBatchResult.unavailable;
+  Future<void> _selectPath(List<ZolnitSelectorHop> path) async {
+    final request = ++_selectionRequest;
+    final session = widget.session;
+    final generation = session.api.generation;
+    final profile = ref.read(currentProfileProvider);
+    final mode = ref.read(patchClashConfigProvider).mode;
+    bool current() =>
+        mounted &&
+        _selectionRequest == request &&
+        identical(widget.session, session) &&
+        session.api.generation == generation &&
+        session.clientBundle?.isFresh(ref.read(zolnitBundleClockProvider)()) ==
+            true &&
+        ref.read(currentProfileProvider)?.id == profile?.id &&
+        ref.read(currentProfileProvider)?.zolnitBundleId ==
+            profile?.zolnitBundleId &&
+        ref.read(patchClashConfigProvider).mode == mode &&
+        !ref.read(safeModeProvider) &&
+        ref.read(coreStatusProvider) == CoreStatus.connected;
+    final actions = ref.read(proxiesActionProvider.notifier);
+    for (final hop in path.reversed) {
+      if (!current()) return;
+      final group = ref.read(groupsProvider).getGroup(hop.group);
+      if (group?.type != GroupType.Selector ||
+          !group!.all.any((proxy) => proxy.name == hop.member)) {
+        return;
+      }
+      if (group.realNow == hop.member) continue;
+      if (!await actions.changeProxyIfCurrent(
+        groupName: hop.group,
+        proxyName: hop.member,
+        isCurrent: current,
+      )) {
+        return;
+      }
     }
+  }
+
+  Future<void> _selectAutomatic() async {
+    final path = _findSelector(ref, watch: false).automaticPath;
+    if (path != null) await _selectPath(path);
+  }
+
+  Future<NodeDelayBatchResult> _measureNodes({
+    bool manual = false,
+    List<ZolnitNode>? retryNodes,
+  }) async {
+    if (!_canMeasure()) return NodeDelayBatchResult.unavailable;
     final url = ref.read(realTestUrlProvider());
     final uri = Uri.tryParse(url);
     if (uri == null ||
@@ -330,19 +491,92 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         (uri.scheme != 'http' && uri.scheme != 'https')) {
       return NodeDelayBatchResult.unavailable;
     }
+    final nodes = retryNodes ?? _orderedProbeNodes();
     final proxies = [
-      for (final node in widget.session.nodeList)
+      for (final node in nodes)
         if (node.proxyName.trim().isNotEmpty)
           Proxy(name: node.proxyName, type: 'ss'),
     ];
     if (proxies.isEmpty) return NodeDelayBatchResult.unavailable;
+    return _runNodeBatch(proxies, url, manual: manual);
+  }
+
+  List<ZolnitNode> _orderedProbeNodes() {
+    final selector = _findSelector(ref, watch: false);
+    final active = _activeProxy(selector, watch: false);
+    final bundle = widget.session.clientBundle;
+    final metadata = bundle == null ? null : _serverHosts(bundle);
+    final visible = metadata == null
+        ? <String>{}
+        : {
+            for (final entry in _filtered(
+              _routeEntries(
+                widget.session.nodeList,
+                metadata,
+                bundle?.exitIds ?? const <String, String>{},
+              ),
+            ))
+              for (final node in entry.members) node.proxyName,
+          };
+    return [
+      ...widget.session.nodeList.where((node) => node.proxyName == active),
+      ...widget.session.nodeList.where(
+        (node) => node.proxyName != active && visible.contains(node.proxyName),
+      ),
+      ...widget.session.nodeList.where(
+        (node) => node.proxyName != active && !visible.contains(node.proxyName),
+      ),
+    ];
+  }
+
+  Future<NodeDelayBatchResult> _runNodeBatch(
+    List<Proxy> proxies,
+    String url, {
+    required bool manual,
+  }) async {
     final group = 'zolnit-nodes-${widget.session.api.generation}';
     final testing = ref.read(delayTestingGroupsProvider.notifier);
     if (!testing.start(group)) return NodeDelayBatchResult.unavailable;
+    final revision = ++_measurementRevision;
     try {
+      final telemetry = manual ? ref.read(zolnitPosthogProvider) : null;
+      if (telemetry != null) {
+        telemetry.featureUsed('latency_test', telemetry.captureGeneration());
+      }
+      final generation = telemetry?.captureGeneration(diagnostic: true);
+      final session = widget.session;
       return await ref
           .read(proxiesActionProvider.notifier)
-          .delayTestNodes(proxies, url);
+          .delayTestNodes(
+            proxies,
+            url,
+            onMeasured: generation == null || telemetry == null
+                ? null
+                : (metrics) {
+                    if (!mounted ||
+                        revision != _measurementRevision ||
+                        !identical(session, widget.session)) {
+                      return;
+                    }
+                    telemetry.capture(
+                      'node_latency_batch_completed',
+                      {
+                        'measurement': 'core_proxy_url_test',
+                        'target_count': metrics.targets,
+                        'succeeded': metrics.succeeded,
+                        'timed_out': metrics.timedOut,
+                        'failed': metrics.failed,
+                        'unobserved': metrics.unobserved,
+                        'latency_lt_100_ms': metrics.below100,
+                        'latency_100_299_ms': metrics.from100To299,
+                        'latency_300_999_ms': metrics.from300To999,
+                        'latency_ge_1000_ms': metrics.atLeast1000,
+                      },
+                      generation: generation,
+                      diagnostic: true,
+                    );
+                  },
+          );
     } catch (_) {
       return NodeDelayBatchResult.unavailable;
     } finally {
@@ -375,7 +609,9 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     final regions = _regions(entries);
     final selector = _findSelector(ref);
     final selectorReady = selector.groupName != null;
-    final active = _activeProxy(selector);
+    final activePath = _activePath(selector);
+    final leaf = activePath.lastOrNull;
+    final active = selector.members.contains(leaf) ? leaf : null;
     final testUrl = ref.watch(realTestUrlProvider());
     final delays = ref.watch(delayDataSourceProvider);
     final currentAccount = _isCurrentAccount(ref, watch: true);
@@ -390,30 +626,51 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
               active: active,
               eligible: (node) => selector.members.contains(node.proxyName),
             ) ??
+            zolnitPreferredMember(entry, delayOf) ??
             entry.primary,
     };
+    final matching = _filtered(entries);
+    final failed = {
+      for (final entry in matching)
+        if (entry.members.every((node) => (delayOf(node) ?? 0) < 0)) entry.key,
+    };
     final filtered = sortZolnitRoutesByLatency(
-      _filtered(entries),
+      matching
+          .where((entry) => _showFailed || !failed.contains(entry.key))
+          .toList(),
       (entry) => shown[entry.key]!,
       delayOf,
     );
     final mode = ref.watch(patchClashConfigProvider).mode;
     final safe = ref.watch(safeModeProvider);
     final core = ref.watch(coreStatusProvider);
-    final liveChoice = !safe && core == CoreStatus.connected;
+    final groups = ref.watch(groupsProvider);
     final automatic =
         !selector.manual ||
-        (active != null &&
-            ref
-                    .watch(groupsProvider)
-                    .getGroup(active)
-                    ?.type
-                    .isComputedSelected ==
-                true);
+        activePath.any(
+          (name) => groups.getGroup(name)?.type.isComputedSelected == true,
+        );
     final canTest = currentAccount && !safe && core == CoreStatus.connected;
     if (canTest) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _autoMeasure());
     }
+    final currentEntry = active == null
+        ? null
+        : entries.where((entry) => entry.contains(active)).firstOrNull;
+    final scopeMessage = switch (mode) {
+      Mode.global => l10n.zolnitNodesScopeGlobal,
+      Mode.direct => l10n.zolnitNodesScopeDirect,
+      Mode.rule => l10n.zolnitNodesScopeRule,
+    };
+    final selectionNote = !selectorReady
+        ? null
+        : mode == Mode.direct
+        ? scopeMessage
+        : !selector.manual
+        ? l10n.zolnitNodesAutomaticPolicy
+        : !canTest
+        ? l10n.zolnitNodesSavedChoice
+        : null;
     final bundleMessage = zolnitConfigurationMessage(
       context,
       widget.session,
@@ -429,92 +686,203 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(bundleMessage),
           ),
-        _Toolbar(
-          skin: skin,
-          colors: colors,
-          regions: regions,
-          selectedRegion: _region,
-          onRegionChanged: (region) => setState(() => _region = region),
-          searchController: _searchController,
-          searchFocus: _searchFocus,
-          onQueryChanged: (value) => setState(() => _query = value),
-          allLabel: l10n.zolnitAllRegions,
-          searchHint: l10n.zolnitSearchNodes,
-        ),
-        SizedBox(height: skin.desktop ? 8 : 10),
-        Wrap(
-          spacing: 16,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            if (!privateTransport || bundle != null) ...[
-              Text(
-                l10n.zolnitNodesCount(filtered.length),
-                style: zolnitText(context, 11, color: colors.muted),
-              ),
-              if (filtered.length > 1)
-                Text(
-                  l10n.zolnitNodesSortedByLatency,
-                  style: zolnitText(context, 11, color: colors.muted),
-                ),
-            ],
-            if (canTest)
-              _DelayTestButton(
-                groupName: 'zolnit-nodes-${widget.session.api.generation}',
-                onPressed: _measureNodes,
-              ),
-          ],
-        ),
-        if (selectorReady) ...[
-          SizedBox(height: skin.desktop ? 6 : 8),
-          Text(switch (mode) {
-            Mode.global => l10n.zolnitNodesScopeGlobal,
-            Mode.direct => l10n.zolnitNodesScopeDirect,
-            Mode.rule => l10n.zolnitNodesScopeRule,
-          }, style: zolnitText(context, 11, color: colors.muted)),
-        ],
-        if (selectorReady) ...[
-          const SizedBox(height: 6),
-          Text(
-            automatic
-                ? l10n.zolnitNodesAutomaticPolicy
-                : liveChoice
-                ? l10n.zolnitNodesCurrentChoice
-                : l10n.zolnitNodesSavedChoice,
-            style: zolnitText(context, 11, color: colors.muted),
-          ),
-        ],
-        SizedBox(height: skin.desktop ? 12 : 14),
-        if (hosts == null)
-          _EmptyState(message: l10n.loading, colors: colors)
-        else if (filtered.isEmpty)
-          _EmptyState(
-            message: nodes.isEmpty
-                ? bundleMessage ?? l10n.zolnitNoNodes
-                : l10n.zolnitNoMatchingNodes,
-            colors: colors,
-          )
-        else
-          Column(
+        ZolnitGlassSurface(
+          key: const ValueKey('zolnit-nodes-controls'),
+          corner: skin.panelCorner,
+          floating: false,
+          refract: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              for (final entry in filtered)
-                _RouteTile(
-                  key: ValueKey('zolnit-route-${entry.key}'),
-                  entry: entry,
-                  shown: shown[entry.key]!,
-                  delay: delayOf(shown[entry.key]!),
-                  selected: entry.contains(active),
-                  skin: skin,
-                  onSelect:
-                      canTest &&
-                          entry.members.any(
-                            (node) => selector.members.contains(node.proxyName),
-                          )
-                      ? () => _selectEntry(selector.groupName!, entry)
-                      : null,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (selector.automaticPath != null && mode != Mode.direct)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: TextButton(
+                          key: const ValueKey('zolnit-nodes-auto'),
+                          onPressed: canTest && !automatic
+                              ? _selectAutomatic
+                              : null,
+                          child: Text(l10n.auto),
+                        ),
+                      ),
+                    if (currentEntry != null) ...[
+                      _CurrentRoute(
+                        entry: currentEntry,
+                        status: automatic
+                            ? l10n.auto
+                            : l10n.zolnitCurrentSelection,
+                        delay: delayOf(shown[currentEntry.key]!),
+                      ),
+                      Divider(height: 13, color: colors.line(.12)),
+                    ],
+                    _Toolbar(
+                      skin: skin,
+                      colors: colors,
+                      regions: regions,
+                      selectedRegion: _region,
+                      onRegionChanged: (region) =>
+                          setState(() => _region = region),
+                      searchController: _searchController,
+                      searchFocus: _searchFocus,
+                      onQueryChanged: (value) => setState(() => _query = value),
+                      allLabel: l10n.zolnitAllRegions,
+                      searchHint: l10n.zolnitSearchNodes,
+                      action: canTest
+                          ? _DelayTestButton(
+                              groupName:
+                                  'zolnit-nodes-${widget.session.api.generation}',
+                              onPressed: () => _measureNodes(manual: true),
+                            )
+                          : null,
+                    ),
+                  ],
                 ),
+              ),
+              Material(
+                color: LiquidGlassScope.of(context)
+                    ? colors.solid.withValues(alpha: colors.isDark ? .55 : .83)
+                    : colors.solid,
+                shape: AppShape.of(
+                  AppRadius.vertical(bottom: skin.panelCorner),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 7, 14, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        spacing: 8,
+                        children: [
+                          if (!privateTransport || bundle != null)
+                            Expanded(
+                              child: Wrap(
+                                spacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    _showFailed
+                                        ? l10n.zolnitAllNodes
+                                        : l10n.zolnitAvailableRoutes,
+                                    style: zolnitText(
+                                      context,
+                                      13,
+                                      weight: FontWeight.w600,
+                                    ),
+                                  ),
+                                  Text(
+                                    l10n.zolnitNodesCount(filtered.length),
+                                    style: zolnitText(
+                                      context,
+                                      11,
+                                      color: colors.muted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )
+                          else
+                            const Spacer(),
+                          if (selectorReady)
+                            Tooltip(
+                              triggerMode: TooltipTriggerMode.tap,
+                              message: scopeMessage,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: GlyphIcon(
+                                  AppGlyphs.info,
+                                  size: 16,
+                                  color: colors.muted,
+                                ),
+                              ),
+                            ),
+                          if (filtered.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsetsDirectional.only(
+                                end: 24,
+                              ),
+                              child: Text(
+                                l10n.delay,
+                                style: zolnitText(
+                                  context,
+                                  11,
+                                  color: colors.muted,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      if (failed.isNotEmpty || _showFailed)
+                        Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: FilterChip(
+                            label: Text(l10n.zolnitShowFailedNodes),
+                            selected: _showFailed,
+                            onSelected: (value) =>
+                                setState(() => _showFailed = value),
+                          ),
+                        ),
+                      if (selectionNote != null)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Text(
+                            selectionNote,
+                            style: zolnitText(context, 11, color: colors.muted),
+                          ),
+                        ),
+                      if (hosts == null)
+                        _EmptyState(message: l10n.loading, colors: colors)
+                      else if (filtered.isEmpty)
+                        _EmptyState(
+                          message: nodes.isEmpty
+                              ? bundleMessage ?? l10n.zolnitNoNodes
+                              : failed.isNotEmpty && !_showFailed
+                              ? l10n.zolnitFailedNodesHidden
+                              : l10n.zolnitNoMatchingNodes,
+                          colors: colors,
+                        )
+                      else
+                        Column(
+                          key: const ValueKey('zolnit-route-list'),
+                          children: [
+                            for (final entry in filtered)
+                              _RouteTile(
+                                key: ValueKey('zolnit-route-${entry.key}'),
+                                entry: entry,
+                                shown: shown[entry.key]!,
+                                delay: delayOf(shown[entry.key]!),
+                                selected: entry.contains(active),
+                                skin: skin,
+                                onSelect:
+                                    canTest &&
+                                        selector.manual &&
+                                        entry.members.any(
+                                          (node) => selector.members.contains(
+                                            node.proxyName,
+                                          ),
+                                        )
+                                    ? () => unawaited(
+                                        _selectEntry(
+                                          selector.groupName!,
+                                          entry,
+                                        ),
+                                      )
+                                    : null,
+                              ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
+        ),
         const SizedBox(height: 12),
         if (privateTransport &&
             mode == Mode.rule &&
@@ -535,13 +903,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
               ),
             ],
           ),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text(
-            l10n.zolnitNodeMeasurementHint,
-            style: zolnitText(context, 10, color: colors.muted),
-          ),
-        ),
       ],
     );
   }
@@ -553,12 +914,16 @@ class _SelectorMatch {
     this.testUrl, [
     this.members = const {},
     this.manual = true,
+    this.paths = const {},
+    this.automaticPath,
   ]);
   final bool manual;
 
   final String? groupName;
   final String? testUrl;
   final Set<String> members;
+  final Map<String, List<ZolnitSelectorHop>> paths;
+  final List<ZolnitSelectorHop>? automaticPath;
 }
 
 class _DelayTestButton extends ConsumerWidget {
@@ -593,6 +958,7 @@ class _Toolbar extends StatelessWidget {
     required this.onQueryChanged,
     required this.allLabel,
     required this.searchHint,
+    this.action,
   });
 
   final ZolnitSkin skin;
@@ -605,6 +971,7 @@ class _Toolbar extends StatelessWidget {
   final ValueChanged<String> onQueryChanged;
   final String allLabel;
   final String searchHint;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -646,24 +1013,81 @@ class _Toolbar extends StatelessWidget {
     );
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (skin.desktop && constraints.maxWidth >= 750) {
-          return Row(
-            children: [
-              Expanded(child: filters),
-              const SizedBox(width: 24),
-              SizedBox(width: 240, child: search),
-            ],
-          );
-        }
+        final inlineAction =
+            action != null &&
+            constraints.maxWidth >= 320 &&
+            scale.scale(13) <= 17;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 3,
           children: [
+            if (inlineAction)
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(child: search),
+                  action!,
+                ],
+              )
+            else ...[
+              search,
+              if (action case final button?)
+                Align(alignment: AlignmentDirectional.centerEnd, child: button),
+            ],
             filters,
-            SizedBox(height: skin.desktop ? 14 : 12),
-            search,
           ],
         );
       },
+    );
+  }
+}
+
+class _CurrentRoute extends StatelessWidget {
+  const _CurrentRoute({required this.entry, required this.status, this.delay});
+
+  final ZolnitRouteEntry entry;
+  final String status;
+  final int? delay;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ZolnitColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        spacing: 10,
+        children: [
+          Flexible(
+            flex: 2,
+            child: Text(
+              context.appLocalizations.zolnitCurrentRouteHeading,
+              style: zolnitText(context, 12, color: colors.muted),
+            ),
+          ),
+          ZolnitFlagBadge(flag: entry.flag, label: entry.region, size: 32),
+          Expanded(
+            flex: 5,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  status,
+                  style: zolnitText(context, 11, color: colors.muted),
+                ),
+                Text(
+                  entry.title,
+                  style: zolnitText(context, 15, weight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+          if (delay case final measured? when measured > 0)
+            Text(
+              '$measured ms',
+              style: zolnitText(context, 12, color: colors.muted),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -686,36 +1110,54 @@ class _RegionChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final glass = LiquidGlassScope.of(context);
     final corner = skin.controlCorner;
     final shape = RoundedSuperellipseBorder(
       borderRadius: AppRadius.all(corner),
-      side: active ? BorderSide.none : BorderSide(color: colors.line()),
+      side: active || glass
+          ? BorderSide.none
+          : BorderSide(color: colors.line()),
     );
-    return Material(
-      color: active ? colors.accent : Colors.transparent,
-      shape: shape,
-      child: InkWell(
-        customBorder: shape,
-        onTap: onTap,
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: skin.desktop ? 12 : 14,
-            vertical: skin.desktop ? 6 : 10,
-          ),
-          child: Center(
-            widthFactor: 1,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: zolnitText(
-                context,
-                skin.desktop ? 12 : 13,
-                weight: active ? FontWeight.w600 : FontWeight.w400,
-                color: active
-                    ? (Theme.of(context).brightness == Brightness.dark
-                          ? colors.paper
-                          : Colors.white)
-                    : colors.ink,
+    return Semantics(
+      selected: active,
+      child: Material(
+        color: !active || glass ? Colors.transparent : colors.accent,
+        shape: shape,
+        child: InkWell(
+          customBorder: shape,
+          onTap: onTap,
+          child: Container(
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: active && glass
+                      ? colors.accentStrong
+                      : Colors.transparent,
+                  width: 2,
+                ),
+              ),
+            ),
+            padding: EdgeInsets.symmetric(
+              horizontal: skin.desktop ? 12 : 14,
+              vertical: skin.desktop ? 6 : 10,
+            ),
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: zolnitText(
+                  context,
+                  skin.desktop ? 12 : 13,
+                  weight: active ? FontWeight.w600 : FontWeight.w400,
+                  color: active && glass
+                      ? colors.accentStrong
+                      : active
+                      ? (Theme.of(context).brightness == Brightness.dark
+                            ? colors.paper
+                            : Colors.white)
+                      : colors.ink,
+                ),
               ),
             ),
           ),
@@ -746,7 +1188,9 @@ class _SearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     return DecoratedBox(
       decoration: ShapeDecoration(
-        color: colors.soft,
+        color: LiquidGlassScope.of(context)
+            ? colors.solid.withValues(alpha: colors.isDark ? .60 : .89)
+            : colors.soft,
         shape: AppShape.all(skin.controlCorner),
       ),
       child: SizedBox(
@@ -893,28 +1337,20 @@ class _RouteTile extends StatelessWidget {
                             weight: FontWeight.w500,
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          regionLabel,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: zolnitText(
-                            context,
-                            skin.desktop ? 10 : 11,
-                            color: colors.muted,
+                        if (shown.rateKnown && shown.rate != 1) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            l10n.zolnitNodeMultiplier(shown.rateText),
+                            style: zolnitText(context, 11, color: colors.muted),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
-                  if (shown.rateKnown && shown.rate != 1) ...[
-                    ZolnitPill(
-                      label: l10n.zolnitNodeMultiplier(shown.rateText),
-                    ),
-                    const SizedBox(width: 8),
-                  ],
                   SizedBox(
-                    width: 56,
+                    width: MediaQuery.textScalerOf(
+                      context,
+                    ).scale(58).clamp(58, 102),
                     child: Text(
                       delayLabel,
                       textAlign: TextAlign.end,
@@ -926,10 +1362,17 @@ class _RouteTile extends StatelessWidget {
                       ),
                     ),
                   ),
-                  if (selected) ...[
-                    const SizedBox(width: 8),
-                    GlyphIcon(AppGlyphs.check, size: 16, color: colors.accent),
-                  ],
+                  const SizedBox(width: 8),
+                  SizedBox.square(
+                    dimension: 16,
+                    child: selected
+                        ? GlyphIcon(
+                            AppGlyphs.check,
+                            size: 16,
+                            color: colors.accent,
+                          )
+                        : null,
+                  ),
                 ],
               ),
             ),

@@ -13,6 +13,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 
+import 'ios_setup_handoff.dart';
+import 'zolnit_bundle.dart';
+
 import 'app.dart';
 import 'config.dart';
 import 'core.dart';
@@ -26,3 +29,16 @@ part 'state/theme.dart';
 part 'state/profile.dart';
 part 'state/custom.dart';
 part 'state/custom_import.dart';
+
+final desktopListenersReadyProvider =
+    NotifierProvider<DesktopListenersReady, bool>(DesktopListenersReady.new);
+
+class DesktopListenersReady extends Notifier<bool> {
+  @override
+  bool build() {
+    ref.listen(coreStatusProvider, (_, _) => state = false);
+    return false;
+  }
+
+  void setReady(bool ready) => state = ready;
+}

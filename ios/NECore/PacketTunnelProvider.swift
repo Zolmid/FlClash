@@ -7,6 +7,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
   private let sharedStateStore = PacketTunnelSharedStateStore()
   private let networkConfiguration = PacketTunnelNetworkConfiguration()
   private let bundleRenewal = NEClientBundleRenewal()
+  private let transportPath = NETransportPathMonitor(reset: { NECoreBridge.resetNetwork() })
   private lazy var eventQueue = NECoreEventQueue(
     sharedStateStore: sharedStateStore
   )
@@ -26,7 +27,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     }
     sharedStateStore.clearRunTime()
     reloadWidgets()
-    guard let snapshot = sharedStateStore.loadVPNOptionsSnapshot() else {
+    guard let snapshot = sharedStateStore.loadStartSnapshot() else {
       logger.error("startTunnel failed: missing vpn options")
       completionHandler(PacketTunnelProviderError.missingVPNOptions)
       return
@@ -36,9 +37,14 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
       "startTunnel options stack=\(vpnOptions.stack, privacy: .public) ipv6=\(vpnOptions.ipv6, privacy: .public) captureDns=\(vpnOptions.captureDns, privacy: .public) systemProxy=\(vpnOptions.systemProxy, privacy: .public)"
     )
 
+    let lifetime = transportPath.begin()
     setTunnelNetworkSettings(
       networkConfiguration.makeSettings(for: vpnOptions)
     ) { error in
+      guard self.transportPath.isCurrent(lifetime) else {
+        completionHandler(PacketTunnelProviderError.couldNotStartCoreTun)
+        return
+      }
       if let error {
         self.logger.error(
           "setTunnelNetworkSettings failed: \(error.localizedDescription, privacy: .public)"
@@ -63,56 +69,74 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
         "startTunnel fileDescriptor=\(tunnelFileDescriptor, privacy: .public)"
       )
       self.eventQueue.start()
-      let initParams = self.sharedStateStore.makeInitParams()
-      let setupParams = self.sharedStateStore.loadSetupParams()
-      self.logger.info(
-        "quickSetup initParams=\(initParams, privacy: .public)"
-      )
-      NECoreBridge.quickSetup(
-        withInitParams: initParams,
-        setupParams: setupParams
-      ) { result in
-        if let result,
-          !result.isEmpty
-        {
-          let message = String(data: result, encoding: .utf8) ?? "unknown core error"
-          self.logger.error(
-            "quickSetup failed: \(message, privacy: .public)"
-          )
+      let initParams = self.sharedStateStore.makeInitParams(setupParams: snapshot.setup)
+      Task {
+        let setupParams: Data
+        do {
+          setupParams = try await self.sharedStateStore.loadRuntimeSetupParams(snapshot: snapshot)
+        } catch {
           completionHandler(PacketTunnelProviderError.couldNotStartCoreTun)
           return
         }
-        self.logger.info("quickSetup completed")
-        let coreTunOptions = CoreTunOptions(
-          stack: vpnOptions.stack,
-          address: self.networkConfiguration.tunAddress(for: vpnOptions),
-          dns: self.networkConfiguration.tunDNS(for: vpnOptions),
-          mtu: vpnOptions.mtu,
-          disableIcmpForwarding: vpnOptions.disableIcmpForwarding,
-          endpointIndependentNat: vpnOptions.endpointIndependentNat,
-          congestionController: vpnOptions.congestionController,
-          recvMsgX: vpnOptions.recvMsgX,
-          sendMsgX: vpnOptions.sendMsgX
-        )
-        guard let coreTunOptionsData = try? JSONEncoder().encode(coreTunOptions)
-        else {
+        guard self.transportPath.isCurrent(lifetime) else {
           completionHandler(PacketTunnelProviderError.couldNotStartCoreTun)
           return
         }
-        let started = NECoreBridge.startTun(
-          withFileDescriptor: tunnelFileDescriptor,
-          options: coreTunOptionsData
-        )
         self.logger.info(
-          "NECoreBridge.startTun result=\(started, privacy: .public)"
+          "quickSetup initParams=\(initParams, privacy: .public)"
         )
-        if started {
-          self.sharedStateStore.saveRunTime(vpnOptions: snapshot.data)
-          Task { await self.bundleRenewal.start() }
+        NECoreBridge.quickSetup(
+          withInitParams: initParams,
+          setupParams: setupParams
+        ) { result in
+          guard self.transportPath.isCurrent(lifetime) else {
+            completionHandler(PacketTunnelProviderError.couldNotStartCoreTun)
+            return
+          }
+          if let result,
+            !result.isEmpty
+          {
+            let message = String(data: result, encoding: .utf8) ?? "unknown core error"
+            self.logger.error(
+              "quickSetup failed: \(message, privacy: .public)"
+            )
+            completionHandler(PacketTunnelProviderError.couldNotStartCoreTun)
+            return
+          }
+          self.logger.info("quickSetup completed")
+          let coreTunOptions = CoreTunOptions(
+            stack: vpnOptions.stack,
+            address: self.networkConfiguration.tunAddress(for: vpnOptions),
+            dns: self.networkConfiguration.tunDNS(for: vpnOptions),
+            mtu: vpnOptions.mtu,
+            disableIcmpForwarding: vpnOptions.disableIcmpForwarding,
+            endpointIndependentNat: vpnOptions.endpointIndependentNat,
+            congestionController: vpnOptions.congestionController,
+            recvMsgX: vpnOptions.recvMsgX,
+            sendMsgX: vpnOptions.sendMsgX
+          )
+          guard let coreTunOptionsData = try? JSONEncoder().encode(coreTunOptions)
+          else {
+            completionHandler(PacketTunnelProviderError.couldNotStartCoreTun)
+            return
+          }
+          let started = self.transportPath.start(lifetime) {
+            NECoreBridge.startTun(
+              withFileDescriptor: tunnelFileDescriptor,
+              options: coreTunOptionsData
+            )
+          }
+          self.logger.info(
+            "NECoreBridge.startTun result=\(started, privacy: .public)"
+          )
+          if started {
+            self.sharedStateStore.saveRunTime(vpnOptions: snapshot.data)
+            Task { await self.bundleRenewal.start() }
+          }
+          completionHandler(
+            started ? nil : PacketTunnelProviderError.couldNotStartCoreTun
+          )
         }
-        completionHandler(
-          started ? nil : PacketTunnelProviderError.couldNotStartCoreTun
-        )
       }
     }
   }
@@ -121,6 +145,7 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     with reason: NEProviderStopReason,
     completionHandler: @escaping () -> Void
   ) {
+    transportPath.stop()
     logger.info("stopTunnel reason=\(reason.rawValue, privacy: .public)")
     Task {
       try? await bundleRenewal.stop(sessionEpoch: nil, invalidatingSession: false)

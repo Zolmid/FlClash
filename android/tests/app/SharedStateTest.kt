@@ -16,6 +16,18 @@ class SharedStateTest {
     private val gson = Gson()
 
     @Test
+    fun `cold setup preserves signed profile handoff without rounding owner integers`() {
+        val payload = """{"base":{"path":"/synthetic/profile","overlay":"rules: []"},"routing-lease":{"accountId":"qa","signedDeviceId":"fixture","signedSerial":9007199254740993,"signedIntent":18446744073709551614,"connectionDigest":"fixture-digest","renewalOverlay":"rules: []"},"routing-observation":true,"test-url":"https://example.test","selected-map":{}}"""
+        val expected = gson.fromJson(payload, com.google.gson.JsonObject::class.java)
+        val state = gson.fromJson("""{"setupParams":$payload}""", SharedState::class.java)
+        val actual = gson.toJsonTree(state.setupParams).asJsonObject
+
+        assertEquals(expected.get("base"), actual.get("base"))
+        assertEquals(expected.get("routing-lease"), actual.get("routing-lease"))
+        assertEquals(expected.get("routing-observation"), actual.get("routing-observation"))
+    }
+
+    @Test
     fun `setup params use the kebab-case spelling Flutter writes`() {
         val json = """{"test-url":"https://example.test/204","selected-map":{"GLOBAL":"auto"},"skip-cert-verify":true}"""
 

@@ -322,11 +322,15 @@ void main() {
       await harness.mount(tester, ZolnitSkin.macos);
       await tester.tap(find.text('账号').first);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('zolnit-account-details')));
+      await tester.pumpAndSettle();
       expect(find.text('礼品卡'), findsNothing);
       available = true;
       await harness.relogin();
       await tester.pumpAndSettle();
       await tester.tap(find.text('账号').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('zolnit-account-details')));
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('礼品卡'));
       await tester.tap(find.text('礼品卡'));

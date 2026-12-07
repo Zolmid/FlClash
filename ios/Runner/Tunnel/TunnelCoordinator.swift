@@ -28,6 +28,8 @@ final class TunnelCoordinator {
   private let managerStore: any TunnelManagerAccess
   private let authority: TunnelIntentAuthority
   private let isSafeMode: () -> Bool
+  private let waitForStartConfirmation: @MainActor () async throws -> Void
+  private let restartHoldDuration: UInt64
   private var intentMonitor: Task<Void, Never>?
   private let onTunnelStateChanged: (TunnelTarget) -> Void
   private let onConnectionStateChanged: (String) -> Void
@@ -41,9 +43,11 @@ final class TunnelCoordinator {
   private var observedTunnelStatus: NEVPNStatus?
   private var reportedTunnelState: TunnelTarget?
   private var publishedTunnelState: TunnelTarget?
+  private var startupFailed = false
 
   private var requestGeneration: UInt64 = 0
   private var tunnelRequest: TunnelRequest?
+  private var heldRestartStop: TunnelIntentAuthority.Token?
   private var tunnelWait: TunnelWait?
   private var isCoordinatorRunning = false
 
@@ -58,11 +62,18 @@ final class TunnelCoordinator {
     onTunnelStateChanged: @escaping (TunnelTarget) -> Void,
     onConnectionStateChanged: @escaping (String) -> Void,
     onExternalStart: @escaping () -> Void,
-    onExternalStop: @escaping () -> Void
+    onExternalStop: @escaping () -> Void,
+    startConfirmationDelay: UInt64 = 5_000_000_000,
+    restartHoldDuration: UInt64 = 20_000_000_000,
+    waitForStartConfirmation: (@MainActor () async throws -> Void)? = nil
   ) {
     self.managerStore = managerStore
     self.authority = authority
     self.isSafeMode = isSafeMode
+    self.waitForStartConfirmation = waitForStartConfirmation ?? {
+      try await Task.sleep(nanoseconds: startConfirmationDelay)
+    }
+    self.restartHoldDuration = restartHoldDuration
     self.onTunnelStateChanged = onTunnelStateChanged
     self.onConnectionStateChanged = onConnectionStateChanged
     self.onExternalStart = onExternalStart
@@ -78,6 +89,46 @@ final class TunnelCoordinator {
   func toggleTunnelRequest() async -> Bool { await submit(.toggle) != nil }
 
   func startForFlutter() async -> String? { await submit(.start)?.id.uuidString }
+
+  func stopForFlutterRestart() async -> String? { await submit(.restartStop)?.id.uuidString }
+
+  func startForFlutter(afterStop handle: String, prepare: () -> Bool = { true }) async -> String? {
+    guard !isSafeMode(), let id = UUID(uuidString: handle) else { return nil }
+    let stopped = TunnelIntentAuthority.Token(id: id)
+    for _ in 0..<400 {
+      do {
+        guard try authority.isLatest(stopped) else { return nil }
+        if tunnelRequest == nil {
+          let manager = try await managerStore.loadManager(createIfNeeded: false)
+          if let manager {
+            guard managerStore.isManagedConnection(manager.connection),
+              manager.connection.status.tunnelState == .stopped else { return nil }
+          }
+          let token = try authority.register(.start, replacing: stopped)
+          heldRestartStop = nil
+          do {
+            guard try authority.perform(token, running: true, prepare) else {
+              try? authority.finish(token)
+              return nil
+            }
+          } catch {
+            authority.cancel(token)
+            return nil
+          }
+          guard accept(token, target: .running, checkCurrent: true) else {
+            authority.cancel(token)
+            return nil
+          }
+          return token.id.uuidString
+        }
+      } catch TunnelIntentError.busy {
+      } catch {
+        return nil
+      }
+      do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return nil }
+    }
+    return nil
+  }
 
   /// A failed start's cleanup must not replace a Widget or Shortcut intent registered after it.
   func abandonStart(_ startHandle: String?) async -> StartAbandonment {
@@ -110,13 +161,15 @@ final class TunnelCoordinator {
       switch command {
       case .start: target = .running
       case .stop: target = .stopped
+      case .restartStop: target = .stopped
       case .toggle: target = nil
       }
     } catch {
       log("intent registration failed")
       return nil
     }
-    return accept(token, target: target, checkCurrent: false) ? token : nil
+    return accept(token, target: target, checkCurrent: false,
+      preserveForRestart: command == .restartStop) ? token : nil
   }
 
   @discardableResult
@@ -125,7 +178,8 @@ final class TunnelCoordinator {
   }
 
   private func accept(
-    _ token: TunnelIntentAuthority.Token, target: TunnelTarget?, checkCurrent: Bool
+    _ token: TunnelIntentAuthority.Token, target: TunnelTarget?, checkCurrent: Bool,
+    preserveForRestart: Bool = false
   ) -> Bool {
     guard !isSafeMode() else {
       do { try authority.finish(token) } catch { authority.cancel(token) }
@@ -139,7 +193,10 @@ final class TunnelCoordinator {
       }
     }
     requestGeneration &+= 1
-    let request = TunnelRequest(generation: requestGeneration, token: token, target: target)
+    heldRestartStop = nil
+    startupFailed = false
+    let request = TunnelRequest(generation: requestGeneration, token: token, target: target,
+      preserveForRestart: preserveForRestart)
     tunnelRequest?.cancelOperation?()
     tunnelRequest = request
     if let target { publishedTunnelState = target }
@@ -178,6 +235,8 @@ final class TunnelCoordinator {
     let state: String
     if tunnelRequest != nil {
       state = "pending"
+    } else if startupFailed && (observedTunnelStatus == nil || observedTunnelStatus?.isTerminal == true) {
+      state = "failed"
     } else {
       switch observedTunnelStatus {
       case .connected:
@@ -267,6 +326,10 @@ final class TunnelCoordinator {
 
   private func reconcileTunnel(_ request: TunnelRequest) async {
     while isCurrent(request) {
+      if request.restartStopDeadline != nil {
+        finishTunnelRequest(request, actualState: .stopped)
+        return
+      }
       do {
         if request.target == nil {
           let manager = try await awaitRequestOperation(request) {
@@ -473,7 +536,7 @@ final class TunnelCoordinator {
       })
     else {
       recordObservedTunnelStatus(.invalid, notifyExternal: false)
-      finishTunnelRequest(request, actualState: .stopped)
+      finishStoppedRequest(request)
       return
     }
     guard isCurrent(request) else {
@@ -490,7 +553,7 @@ final class TunnelCoordinator {
     }
     log("stop command issued to Network Extension")
     if manager.connection.status.isTerminal {
-      finishTunnelRequest(request, actualState: manager.connection.status.tunnelState)
+      finishStoppedRequest(request)
       return
     }
     let result = await waitForTunnelStatus(
@@ -502,11 +565,8 @@ final class TunnelCoordinator {
       return
     }
     switch result {
-    case .status(let status):
-      finishTunnelRequest(
-        request,
-        actualState: status.tunnelState
-      )
+    case .status:
+      finishStoppedRequest(request)
     case .superseded:
       return
     }
@@ -526,6 +586,24 @@ final class TunnelCoordinator {
       )
       tunnelWait = wait
       consumeWaitStatus(manager.connection.status)
+      if purpose == .starting, tunnelWait === wait {
+        let waitForStartConfirmation = self.waitForStartConfirmation
+        wait.confirmation = Task { [weak self, weak wait] in
+          do { try await waitForStartConfirmation() } catch { return }
+          guard let self, let wait else { return }
+          while self.tunnelWait === wait && self.isCurrent(request) {
+            do {
+              guard try self.authority.isCurrent(request.token) else { return }
+              break
+            } catch TunnelIntentError.busy {
+              do { try await Task.sleep(nanoseconds: 50_000_000) } catch { return }
+            } catch { return }
+          }
+          guard self.tunnelWait === wait, self.isCurrent(request) else { return }
+          wait.acceptsTerminalStartStatus = true
+          self.recordObservedTunnelStatus(manager.connection.status, notifyExternal: false)
+        }
+      }
     }
   }
 
@@ -541,14 +619,15 @@ final class TunnelCoordinator {
         resolveTunnelWait(wait, result: .status(status))
         return
       }
-      if status.isLifecycleActive {
-        wait.hasObservedProgress = true
+      if status == .connecting {
+        wait.acceptsTerminalStartStatus = true
       }
-      if status.isTerminal && wait.hasObservedProgress {
+      if status.isTerminal && wait.acceptsTerminalStartStatus {
         resolveTunnelWait(wait, result: .status(status))
       }
     case .stopping:
       if status.isTerminal {
+        if wait.request.preserveForRestart { finishStoppedRequest(wait.request) }
         resolveTunnelWait(wait, result: .status(status))
       }
     case .settleThenStart:
@@ -566,6 +645,8 @@ final class TunnelCoordinator {
       return
     }
     tunnelWait = nil
+    wait.confirmation?.cancel()
+    wait.confirmation = nil
     wait.continuation.resume(returning: result)
   }
 
@@ -589,6 +670,17 @@ final class TunnelCoordinator {
     return true
   }
 
+  private func recordRestartStopDeadline(_ request: TunnelRequest) {
+    if request.preserveForRestart && request.restartStopDeadline == nil {
+      request.restartStopDeadline = authority.restartStopDeadline(after: restartHoldDuration)
+    }
+  }
+
+  private func finishStoppedRequest(_ request: TunnelRequest) {
+    recordRestartStopDeadline(request)
+    finishTunnelRequest(request, actualState: .stopped)
+  }
+
   private func finishTunnelRequest(
     _ request: TunnelRequest,
     actualState: TunnelTarget?
@@ -596,13 +688,21 @@ final class TunnelCoordinator {
     guard isCurrent(request) else {
       return
     }
-    do { try authority.finish(request.token) }
-    catch TunnelIntentError.busy { return }
-    catch {
+    do {
+      if let deadline = request.restartStopDeadline {
+        try authority.completeRestartStop(request.token, deadline: deadline)
+        heldRestartStop = request.token
+      } else {
+        try authority.finish(request.token)
+      }
+    } catch TunnelIntentError.busy {
+      return
+    } catch {
       discard(request)
       return
     }
     tunnelRequest = nil
+    startupFailed = request.target == .running && actualState != .running
     intentMonitor?.cancel()
     intentMonitor = nil
     defer { publishConnectionState() }
@@ -617,6 +717,8 @@ final class TunnelCoordinator {
     log(
       "\(request.description) completed actual=\(actualState.description) generation=\(request.generation)"
     )
+
+    if request.restartStopDeadline != nil { return }
 
     Task { @MainActor [weak self] in
       guard let self,
@@ -717,6 +819,7 @@ final class TunnelCoordinator {
   ) {
     let previousStatus = observedTunnelStatus
     observedTunnelStatus = status
+    if status == .connected { startupFailed = false }
     defer { publishConnectionState() }
     if previousStatus != status {
       log(
@@ -763,6 +866,10 @@ final class TunnelCoordinator {
       log("sync running tunnel state")
       onExternalStart()
     case .stopped:
+      if let token = heldRestartStop {
+        guard (try? authority.isLatest(token)) == false else { return }
+        heldRestartStop = nil
+      }
       log("sync stopped tunnel state")
       onExternalStop()
     }

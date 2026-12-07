@@ -6,6 +6,23 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 abstract final class AppGlyphs {
+  static const inbox = Glyph([
+    GlyphBox(3.5, 6, 20.5, 18, 2.5),
+    GlyphPolyline([
+      GlyphVertex(5.2, 8.1),
+      GlyphVertex(12, 13, 1),
+      GlyphVertex(18.8, 8.1),
+    ], role: GlyphRole.line),
+  ]);
+
+  static const planCard = Glyph([
+    GlyphBox(3.5, 6, 20.5, 18, 2.5),
+    GlyphPolyline([
+      GlyphVertex(4, 11),
+      GlyphVertex(20, 11),
+    ], role: GlyphRole.detail),
+  ]);
+
   static const dashboard = Glyph([
     GlyphBox(3.5, 3.5, 10.5, 11.5, 2),
     GlyphBox(13.5, 3.5, 20.5, 9.5, 2),
@@ -1928,7 +1945,14 @@ abstract final class AppGlyphs {
   ]);
 
   static const power = Glyph([
-    GlyphArc(12, 12.6, 7.6, -math.pi / 3, math.pi * 5 / 3),
+    GlyphArc(
+      12,
+      12.6,
+      7.6,
+      -math.pi / 3,
+      math.pi * 5 / 3,
+      role: GlyphRole.line,
+    ),
     GlyphPolyline([
       GlyphVertex(12, 3.4),
       GlyphVertex(12, 11.6),

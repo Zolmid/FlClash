@@ -6,9 +6,11 @@ import Shared
 
 @MainActor final class TestManagerStore {
   let manager: NETunnelProviderManager
+  var loadError: Error?
   init(_ manager: NETunnelProviderManager) { self.manager = manager }
   func loadManager(createIfNeeded: Bool = true) async throws -> NETunnelProviderManager? {
-    try await NETunnelProviderManager.loadAllFromPreferences().first
+    if let loadError { throw loadError }
+    return try await NETunnelProviderManager.loadAllFromPreferences().first
   }
   func invalidateCachedManager(forPreferenceError error: Error) -> Bool {
     let error = error as NSError
@@ -25,6 +27,21 @@ typealias TunnelManagerStore = TestManagerStore
 #else
 extension TestManagerStore: TunnelManagerAccess {}
 #endif
+
+@MainActor private final class HeldStartConfirmation {
+  private var continuation: CheckedContinuation<Void, Never>?
+  var isWaiting: Bool { continuation != nil }
+
+  func wait() async {
+    await withCheckedContinuation { continuation = $0 }
+  }
+
+  func release() {
+    let waiting = continuation
+    continuation = nil
+    waiting?.resume()
+  }
+}
 
 @main struct CrossEntry {
   static func check(_ value: Bool) { precondition(value) }
@@ -179,6 +196,102 @@ extension CrossEntry {
   }
 
   @MainActor static func moreRunnerTests(_ root: URL) async throws {
+    do {
+      let manager = NETunnelProviderManager()
+      let config = NETunnelProviderProtocol()
+      config.providerBundleIdentifier = NEHelper.providerBundleIdentifier
+      manager.protocolConfiguration = config
+      manager.pauseSave = false
+      manager.connection.startError = NSError(domain: "fixture", code: 1)
+      NETunnelProviderManager.manager = manager
+      let store = TestManagerStore(manager)
+      var states: [String] = []
+      let runner = TunnelCoordinator(managerStore: store,
+        authority: TunnelIntentAuthority(directory: root.appendingPathComponent("startup-failure")),
+        isSafeMode: { false }, onTunnelStateChanged: { _ in },
+        onConnectionStateChanged: { states.append($0) }, onExternalStart: {}, onExternalStop: {})
+      check(await runner.submitTunnelRequest(target: .running))
+      try await until { !runner.hasPendingWork }
+      precondition(states.last == "failed")
+      manager.connection.status = .connected
+      runner.handleTunnelStatusNotification(Notification(name: .init("fixture-status"), object: manager.connection))
+      precondition(states.last == "connected")
+      manager.connection.status = .disconnected
+      runner.handleTunnelStatusNotification(Notification(name: .init("fixture-status"), object: manager.connection))
+      precondition(states.last == "disconnected")
+      check(await runner.submitTunnelRequest(target: .stopped))
+      try await until { !runner.hasPendingWork }
+      precondition(states.last == "disconnected")
+      print("PASS: failed startup clears on recovery; a later drop is not a startup failure")
+    }
+    for scenario in ["terminal", "residual-stop", "delayed-connecting", "unnotified-connected", "superseded", "load-error"] {
+      let manager = NETunnelProviderManager()
+      let config = NETunnelProviderProtocol()
+      config.providerBundleIdentifier = NEHelper.providerBundleIdentifier
+      manager.protocolConfiguration = config
+      manager.pauseSave = false
+      manager.connection.startUpdatesStatus = false
+      NETunnelProviderManager.manager = manager
+      let store = TestManagerStore(manager)
+      if scenario == "load-error" { store.loadError = NSError(domain: "fixture", code: 1) }
+      var states: [String] = []
+      let confirmation = scenario == "delayed-connecting" ? HeldStartConfirmation() : nil
+      defer { confirmation?.release() }
+      let runner = TunnelCoordinator(managerStore: store,
+        authority: TunnelIntentAuthority(directory: root.appendingPathComponent("bounded-" + scenario)),
+        isSafeMode: { false }, onTunnelStateChanged: { _ in },
+        onConnectionStateChanged: { states.append($0) }, onExternalStart: {}, onExternalStop: {},
+        startConfirmationDelay: 100_000_000,
+        waitForStartConfirmation: confirmation.map { gate in { await gate.wait() } })
+      check(await runner.submitTunnelRequest(target: .running))
+      if scenario == "load-error" {
+        try await until { !runner.hasPendingWork }
+        precondition(states.last == "failed" && manager.connection.starts == 0)
+      } else {
+        try await until { manager.connection.starts == 1 }
+        precondition(states.last == "pending")
+        if scenario == "residual-stop" {
+          for status in [NEVPNStatus.disconnecting, .disconnected] {
+            manager.connection.status = status
+            runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
+          }
+          await Task.yield()
+          precondition(runner.hasPendingWork && !states.contains("failed"))
+          manager.connection.status = .connected
+          runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
+          try await until { !runner.hasPendingWork }
+          precondition(states.last == "connected" && !states.contains("failed") && manager.connection.starts == 1)
+        } else if let confirmation {
+          try await until { confirmation.isWaiting }
+          manager.connection.status = .connecting
+          runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
+          let published = states.count
+          confirmation.release()
+          try await until { states.count > published }
+          precondition(runner.hasPendingWork && states.last == "pending" && manager.connection.stops == 0)
+          manager.connection.status = .connected
+          runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
+          try await until { !runner.hasPendingWork }
+          precondition(states.last == "connected")
+        } else if scenario == "unnotified-connected" {
+          manager.connection.status = .connected
+          try await until { !runner.hasPendingWork }
+          precondition(states.last == "connected" && manager.connection.stops == 0)
+        } else if scenario == "superseded" {
+          check(await runner.submitTunnelRequest(target: .stopped))
+          try await until { !runner.hasPendingWork }
+          try await Task.sleep(nanoseconds: 130_000_000)
+          precondition(states.last == "disconnected" && manager.connection.stops == 1)
+        } else {
+          try await until { !runner.hasPendingWork }
+          precondition(states.last == "failed" && manager.connection.stops == 0)
+          manager.connection.status = .connected
+          runner.handleTunnelStatusNotification(Notification(name: .init("fixture"), object: manager.connection))
+          precondition(states.last == "connected" && manager.connection.stops == 0)
+        }
+      }
+      print("PASS: bounded start confirmation \(scenario)")
+    }
     do {
       let directory = root.appendingPathComponent("temporary-contention")
       let authority = TunnelIntentAuthority(directory: directory)

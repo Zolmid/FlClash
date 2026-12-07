@@ -3,18 +3,25 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:fl_clash/common/posthog_replay.dart';
+import 'package:fl_clash/common/posthog_sdk.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/state.dart';
+import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/zolnit/brand.dart';
 import 'package:fl_clash/views/zolnit/account.dart';
 import 'package:fl_clash/views/zolnit/catalogue.dart';
 import 'package:fl_clash/views/zolnit/connect.dart';
+import 'package:fl_clash/views/zolnit/glass.dart';
 import 'package:fl_clash/views/zolnit/home.dart';
 import 'package:fl_clash/views/zolnit/kit.dart';
+import 'package:fl_clash/views/zolnit/native_registration.dart';
+import 'package:fl_clash/views/zolnit/replay_frame.dart';
 import 'package:fl_clash/views/zolnit/shell.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
 import 'package:fl_clash/views/zolnit/native_home.dart';
@@ -53,6 +60,36 @@ class _Backend implements CheckoutBackend {
 
   @override
   Future<int> status(String tradeNo) async => 0;
+}
+
+class _NetworkObservationPosthog extends ZolnitPosthog {
+  _NetworkObservationPosthog(ZolnitSessionController session)
+    : super(session: session, sdk: ZolnitPosthogSdk());
+
+  int reads = 0;
+
+  @override
+  Future<void> observeNetworkBeforeConnect({
+    required bool Function() disconnected,
+    bool refreshIfStale = true,
+  }) async {
+    if (disconnected()) reads++;
+  }
+}
+
+class _ReplayPosthog extends ZolnitPosthog {
+  _ReplayPosthog(ZolnitSessionController session)
+    : super(session: session, sdk: ZolnitPosthogSdk());
+
+  int reservations = 0;
+
+  @override
+  late final replayAccess = ZolnitReplayAccess(
+    projectToken: 'phc_SyntheticReplay0123456789',
+    subject: 'synthetic_replay_subject',
+    isCurrent: () => session.authenticated,
+    reserve: () => ++reservations == 1,
+  );
 }
 
 enum _MockFixture { empty, populated }
@@ -242,6 +279,13 @@ MockClient _buildMockClient({
 }
 
 void main() {
+  Future<void> expandAccountDetails(WidgetTester tester) async {
+    final details = find.byKey(const ValueKey('zolnit-account-details'));
+    await tester.ensureVisible(details);
+    await tester.tap(details);
+    await tester.pumpAndSettle();
+  }
+
   late ZolnitSessionController session;
   late ProviderContainer container;
   late List<http.Request> requests;
@@ -263,6 +307,11 @@ void main() {
       final loader = FontLoader('ZolNitCJK')
         ..addFont(File(cjk).readAsBytes().then(ByteData.sublistView));
       await loader.load();
+    }
+    if (Platform.environment.containsKey('ZOLNIT_CAPTURE_DIR')) {
+      final emoji = FontLoader('Twemoji')
+        ..addFont(rootBundle.load('assets/fonts/Twemoji.Mozilla.ttf'));
+      await emoji.load();
     }
   });
 
@@ -404,6 +453,8 @@ void main() {
     WidgetTester tester, {
     bool phone = false,
     bool dark = false,
+    bool glass = false,
+    bool highContrast = false,
     Locale locale = const Locale('en'),
     ZolnitSkin? skin,
   }) async {
@@ -426,7 +477,22 @@ void main() {
           ).withAppShapes.withAppTypography.withAppSurfaces,
           child: RepaintBoundary(
             key: const ValueKey('zolnit-capture'),
-            child: ZolnitHomePage(skin: skin),
+            child: Builder(
+              builder: (context) {
+                final home = ZolnitHomePage(skin: skin);
+                if (!glass) return home;
+                return MediaQuery(
+                  data: MediaQuery.of(
+                    context,
+                  ).copyWith(highContrast: highContrast),
+                  child: LiquidGlassScope(
+                    enabled: true,
+                    quality: LiquidGlassQuality.standard,
+                    child: LiquidGlassHost(enabled: !highContrast, child: home),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -500,10 +566,193 @@ void main() {
     }),
   );
 
+  testWidgets('connection page primes network after confirmed teardown', (
+    tester,
+  ) async {
+    final telemetry = _NetworkObservationPosthog(session);
+    addTearDown(telemetry.dispose);
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        zolnitSessionProvider.overrideWithValue(session),
+        zolnitSyncProfileProvider.overrideWithValue(() async => null),
+        zolnitClientBundleTransportProvider.overrideWithValue(false),
+        zolnitPosthogProvider.overrideWithValue(telemetry),
+        safeModeProvider.overrideWithValue(false),
+      ],
+    );
+    globalState.container = container;
+    final listeners = container.read(desktopListenersReadyProvider.notifier);
+    listeners.setReady(true);
+    await session.login('client@example.com', 'password123');
+    await mount(tester);
+
+    expect(telemetry.reads, 0);
+    listeners.setReady(false);
+    expect(telemetry.reads, greaterThan(0));
+
+    await tester.tap(find.text('Plans').first);
+    await tester.pumpAndSettle();
+    final readsOnPlan = telemetry.reads;
+    listeners.setReady(true);
+    listeners.setReady(false);
+    expect(telemetry.reads, readsOnPlan);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('replay stays idle until the actual home Connect action', (
+    tester,
+  ) async {
+    final telemetry = _ReplayPosthog(session);
+    addTearDown(telemetry.dispose);
+    var checks = 0;
+    const channel = MethodChannel('com.zolmid.zolnit/replay_visibility');
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'visible') return null;
+      checks++;
+      return true;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    container.dispose();
+    container = ProviderContainer(
+      overrides: [
+        zolnitSessionProvider.overrideWithValue(session),
+        zolnitSyncProfileProvider.overrideWithValue(() async => null),
+        zolnitClientBundleTransportProvider.overrideWithValue(true),
+        zolnitPosthogProvider.overrideWithValue(telemetry),
+        safeModeProvider.overrideWithValue(false),
+      ],
+    );
+    globalState.container = container;
+    await session.login('client@example.com', 'password123');
+    await mount(tester, phone: true, skin: ZolnitSkin.android);
+    expect(find.byType(ZolnitReplayCanvas), findsOneWidget);
+    await tester.pump(const Duration(seconds: 12));
+    expect(checks, 0);
+    expect(telemetry.reservations, 0);
+
+    await tester.tap(find.text('Connect'));
+    await tester.pump();
+    expect(checks, greaterThan(0));
+    expect(telemetry.reservations, 1);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  test('native registration requires verified first-party settings', () {
+    final origin = Uri.parse('https://panel.example');
+    const eligible = <String, dynamic>{
+      'is_captcha': 0,
+      'is_email_verify': 1,
+      'is_invite_force': 1,
+      'tos_url': '/terms',
+    };
+    final fields = ZolnitRegistrationFields.fromConfig(origin, eligible);
+    expect(fields?.terms, origin.resolve('/terms'));
+    expect(fields?.emailCode, isTrue);
+    expect(fields?.inviteRequired, isTrue);
+    for (final blocked in [
+      {...eligible, 'is_captcha': 1},
+      {...eligible, 'is_recaptcha': 1},
+      {...eligible, 'tos_url': 'https://outside.example/legal'},
+      {...eligible, 'tos_url': 'mailto:bad@example.com'},
+      {...eligible, 'tos_url': null},
+      {...eligible, 'is_email_verify': null},
+    ]) {
+      expect(ZolnitRegistrationFields.fromConfig(origin, blocked), isNull);
+    }
+  });
+
+  for (final (skin, dark, contrast) in [
+    (ZolnitSkin.ios, false, false),
+    (ZolnitSkin.ios, true, false),
+    (ZolnitSkin.macos, false, false),
+    (ZolnitSkin.ios, false, true),
+  ]) {
+    testWidgets('glass shell for ${skin.name}, dark=$dark contrast=$contrast', (
+      tester,
+    ) async {
+      await session.login('client@example.com', 'password123');
+      await mount(
+        tester,
+        phone: !skin.desktop,
+        skin: skin,
+        dark: dark,
+        glass: true,
+        highContrast: contrast,
+      );
+      final toolbar = find.byKey(const ValueKey('zolnit-toolbar-glass'));
+      expect(toolbar, contrast ? findsNothing : findsOneWidget);
+      if (!contrast) {
+        expect(
+          find.descendant(of: toolbar, matching: find.byType(LiquidGlass)),
+          findsOneWidget,
+        );
+      }
+      expect(find.byType(ZolnitBackdrop), findsOneWidget);
+      expect(find.byType(ZolnitConnectPage), findsOneWidget);
+      await capture(
+        tester,
+        'glass-${skin.name}-${dark ? "dark" : "light"}-contrast-$contrast',
+      );
+      await tester.tap(find.text('All servers').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(ZolnitNodesPage), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('signed-out desktop dark shows brand panel', (tester) async {
     await mount(tester, dark: true);
     expect(find.byKey(const ValueKey('zolnit-brand-panel')), findsOneWidget);
     await capture(tester, 'login-desktop-dark');
+  });
+
+  testWidgets('ambient lighting drifts and respects reduced motion', (
+    tester,
+  ) async {
+    Future<void> showLights({required bool reducedMotion}) async {
+      await tester.pumpWidget(
+        TestApp(
+          child: Builder(
+            builder: (context) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(disableAnimations: reducedMotion),
+              child: const LiquidGlassScope(
+                enabled: true,
+                child: ZolnitBackdrop(child: SizedBox.expand()),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Future<Uint8List> pixels() async {
+      final layer = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const ValueKey('zolnit-backdrop-lights')),
+      );
+      return (await tester.runAsync(() async {
+        final image = await layer.toImage(pixelRatio: .1);
+        try {
+          return (await image.toByteData())!.buffer.asUint8List();
+        } finally {
+          image.dispose();
+        }
+      }))!;
+    }
+
+    await showLights(reducedMotion: false);
+    final moving = await pixels();
+    await tester.pump(const Duration(seconds: 4));
+    expect(listEquals(moving, await pixels()), isFalse);
+
+    await showLights(reducedMotion: true);
+    final still = await pixels();
+    await tester.pump(const Duration(seconds: 4));
+    expect(listEquals(still, await pixels()), isTrue);
   });
 
   testWidgets('mode controls wait for a successfully applied bundle', (
@@ -584,7 +833,14 @@ void main() {
       await capture(tester, 'plans-desktop-light');
       await tester.tap(find.text('Account').first);
       await tester.pumpAndSettle();
+      await expandAccountDetails(tester);
       expect(find.text('client@example.com'), findsOneWidget);
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Orders and renewals'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Automatic renewal'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Existing Plan'),
         250,
@@ -636,6 +892,9 @@ void main() {
       await mount(tester, phone: true, locale: const Locale('zh', 'CN'));
       await tester.tap(find.text('套餐').first);
       await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('zolnit-plan-option-1')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('选择套餐').first);
       await tester.tap(find.text('选择套餐').first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('创建订单').last);
@@ -660,6 +919,10 @@ void main() {
       await session.refreshBilling();
       await mount(tester);
       await tester.tap(find.text('Account').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Orders and renewals'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Automatic renewal'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Cancel automatic renewal'),
@@ -807,6 +1070,7 @@ void main() {
       WidgetTester tester, {
       bool phone = false,
       bool dark = false,
+      bool glass = false,
       Locale locale = const Locale('zh', 'CN'),
     }) async {
       tester.view.devicePixelRatio = 1;
@@ -823,17 +1087,90 @@ void main() {
             locale: locale,
             theme: ThemeData(
               brightness: dark ? Brightness.dark : Brightness.light,
+              fontFamily: glass ? 'Roboto' : null,
               fontFamilyFallback: const ['ZolNitCJK'],
             ).withAppShapes.withAppTypography.withAppSurfaces,
-            child: const RepaintBoundary(
-              key: ValueKey('zolnit-capture'),
-              child: ZolnitHomePage(),
+            child: RepaintBoundary(
+              key: const ValueKey('zolnit-capture'),
+              child: glass
+                  ? const LiquidGlassScope(
+                      enabled: true,
+                      quality: LiquidGlassQuality.standard,
+                      child: LiquidGlassHost(
+                        enabled: true,
+                        child: ZolnitHomePage(skin: ZolnitSkin.android),
+                      ),
+                    )
+                  : const ZolnitHomePage(),
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
     }
+
+    testWidgets(
+      'Android upgrade look fits the home and reaches all four tabs',
+      (tester) async {
+        await signInPopulated();
+        populatedContainer.updateOverrides([
+          zolnitSessionProvider.overrideWithValue(populatedSession),
+          zolnitSyncProfileProvider.overrideWithValue(() async => null),
+          safeModeProvider.overrideWithValue(false),
+        ]);
+        await mountPopulated(tester, phone: true, dark: true, glass: true);
+
+        final dock = find.byType(NavigationDock);
+        final dockGlyphs = tester.widgetList<GlyphIcon>(
+          find.descendant(of: dock, matching: find.byType(GlyphIcon)),
+        );
+        expect(dockGlyphs.first.glyph, same(AppGlyphs.power));
+        expect(
+          AppGlyphs.power.shapes.every((shape) => shape.role == GlyphRole.line),
+          isTrue,
+        );
+
+        final viewport = find.byKey(const ValueKey('zolnit-connect-viewport'));
+        final scrollable = tester.state<ScrollableState>(
+          find
+              .descendant(of: viewport, matching: find.byType(Scrollable))
+              .first,
+        );
+        expect(scrollable.position.maxScrollExtent, 0);
+        await tester.drag(viewport, const Offset(0, -100));
+        await tester.pumpAndSettle();
+        expect(scrollable.position.pixels, 0);
+        expect(
+          find.byKey(const ValueKey('home-invitation-card')).hitTestable(),
+          findsOneWidget,
+        );
+        await capture(tester, 'android-2-home-dark');
+
+        expect(
+          find.descendant(of: dock, matching: find.byType(LiquidGlass)),
+          findsWidgets,
+        );
+        for (final (label, surface, captureName, refract) in [
+          ('全部线路', 'zolnit-nodes-controls', 'android-2-routes-dark', false),
+          ('套餐', 'zolnit-selected-plan-surface', 'android-2-plans-dark', false),
+          ('账号', 'zolnit-account-profile', 'android-2-account-dark', true),
+        ]) {
+          await tester.tap(
+            find.descendant(of: dock, matching: find.text(label)),
+          );
+          await tester.pumpAndSettle();
+          final panel = find.byKey(ValueKey(surface));
+          expect(LiquidGlassScope.of(tester.element(panel)), isTrue);
+          expect(tester.widget<ZolnitGlassSurface>(panel).refract, refract);
+          await capture(tester, captureName);
+          expect(tester.takeException(), isNull);
+        }
+        await mountPopulated(tester, phone: true, glass: true);
+        await tester.tap(find.descendant(of: dock, matching: find.text('连接')));
+        await tester.pumpAndSettle();
+        await capture(tester, 'android-2-home-light');
+      },
+    );
 
     testWidgets('populated dashboard shows plan name and traffic in zh-CN', (
       tester,
@@ -958,8 +1295,9 @@ void main() {
       await mountPopulated(tester);
       await tester.tap(find.text('\u8d26\u53f7').first);
       await tester.pumpAndSettle();
-      expect(find.text('client@example.com'), findsOneWidget);
       expect(find.text('\u5168\u7403\u7545\u8054'), findsWidgets);
+      await expandAccountDetails(tester);
+      expect(find.text('client@example.com'), findsOneWidget);
       expect(find.textContaining('UUID_DO_NOT_RENDER'), findsNothing);
       await capture(tester, 'account-populated-zh-light');
     });
@@ -969,10 +1307,10 @@ void main() {
       (tester) async {
         await signInPopulated();
         await mountPopulated(tester);
-        final button = tester.widget<ZolnitButton>(
-          find.widgetWithText(ZolnitButton, '连接').first,
+        final button = tester.widget<InkWell>(
+          find.byKey(const ValueKey('zolnit-connect-action')),
         );
-        expect(button.onPressed, isNull);
+        expect(button.onTap, isNull);
       },
     );
 

@@ -152,34 +152,40 @@ func enableFirstPartyECH(transport *http.Transport) {
 		if err != nil || host != firstPartyECHHost || port != "443" {
 			return nil, firstPartyHTTPError("invalid_request")
 		}
-		ech := firstPartyECHConfig(ctx)
-		handshake := func(ech []byte) (net.Conn, bool, error) {
-			conn, err := dial(ctx, network, address)
-			if err != nil {
-				return nil, false, err
-			}
-			c := config.Clone()
-			c.EncryptedClientHelloConfigList = ech
-			if len(ech) > 0 {
-				c.MinVersion = tls.VersionTLS13
-			}
-			tracked := &firstPartyECHConn{Conn: conn}
-			tlsConn := tls.Client(tracked, c)
-			handshakeCtx, cancel := context.WithTimeout(ctx, transport.TLSHandshakeTimeout)
-			defer cancel()
-			if err = tlsConn.HandshakeContext(handshakeCtx); err != nil {
-				conn.Close()
-				return nil, !tracked.wrote, err
-			}
-			return tlsConn, false, nil
-		}
-		conn, beforeClientHello, err := handshake(ech)
-		var rejected *tls.ECHRejectionError
-		if len(ech) > 0 && err != nil && ctx.Err() == nil && (errors.As(err, &rejected) || beforeClientHello) {
-			conn, _, err = handshake(nil)
-		}
-		return conn, err
+		return dialFirstPartyTLS(ctx, config, transport.TLSHandshakeTimeout, firstPartyECHConfig(ctx), func() (net.Conn, error) {
+			return dial(ctx, network, address)
+		})
 	}
+}
+
+func dialFirstPartyTLS(ctx context.Context, config *tls.Config, timeout time.Duration, ech []byte,
+	dial func() (net.Conn, error)) (net.Conn, error) {
+	handshake := func(ech []byte) (net.Conn, bool, error) {
+		conn, err := dial()
+		if err != nil {
+			return nil, false, err
+		}
+		c := config.Clone()
+		c.EncryptedClientHelloConfigList = ech
+		if len(ech) > 0 {
+			c.MinVersion = tls.VersionTLS13
+		}
+		tracked := &firstPartyECHConn{Conn: conn}
+		tlsConn := tls.Client(tracked, c)
+		handshakeCtx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		if err = tlsConn.HandshakeContext(handshakeCtx); err != nil {
+			conn.Close()
+			return nil, !tracked.wrote, err
+		}
+		return tlsConn, false, nil
+	}
+	conn, beforeClientHello, err := handshake(ech)
+	var rejected *tls.ECHRejectionError
+	if len(ech) > 0 && err != nil && ctx.Err() == nil && (errors.As(err, &rejected) || beforeClientHello) {
+		conn, _, err = handshake(nil)
+	}
+	return conn, err
 }
 
 type firstPartyECHConn struct {

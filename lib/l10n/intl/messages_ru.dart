@@ -2556,8 +2556,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "system": MessageLookupByLibrary.simpleMessage("Система"),
     "systemApp": MessageLookupByLibrary.simpleMessage("Системные приложения"),
     "systemProxy": MessageLookupByLibrary.simpleMessage("Системный прокси"),
+    "systemProxyApplyFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось полностью применить системный прокси. Проверьте настройки прокси в разделе «Системные настройки → Сеть».",
+    ),
     "systemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "Настроить системный HTTP-прокси",
+    ),
+    "systemProxyRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось восстановить некоторые настройки системного прокси. Повторите попытку или проверьте настройки сети.",
     ),
     "tab": MessageLookupByLibrary.simpleMessage("Вкладки"),
     "tabAnimation": MessageLookupByLibrary.simpleMessage("Анимация вкладок"),
@@ -2661,6 +2667,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunDnsModeNative": MessageLookupByLibrary.simpleMessage("Нативный"),
     "tunOverrideDesc": MessageLookupByLibrary.simpleMessage(
       "Добавленные здесь параметры заменяют настройки TUN всех профилей; остальные остаются такими, как в профиле. Параметры, добавленные в самом пользовательском профиле, имеют приоритет.",
+    ),
+    "tunRequiresInstalledApp": MessageLookupByLibrary.simpleMessage(
+      "Переместите ZolNit в папку «Программы» и откройте его снова, прежде чем включать виртуальный сетевой адаптер.",
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("Выключить"),
     "turnOn": MessageLookupByLibrary.simpleMessage("Включить"),
@@ -2790,6 +2799,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("Да"),
     "zhCN": MessageLookupByLibrary.simpleMessage("Упрощённый китайский"),
     "zhTW": MessageLookupByLibrary.simpleMessage("Традиционный китайский"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "Я принимаю условия обслуживания",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage(
       "Получить помощь",
     ),
@@ -2814,6 +2826,12 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("Все серверы"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("Все регионы"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("К оплате"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Аналитика использования",
+    ),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Отправлять отдельные события использования приложения в PostHog в США.",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "Автопродляемая подписка App Store",
     ),
@@ -2837,6 +2855,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage(
       "Разрешить ежемесячную оплату",
+    ),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage(
+      "Доступные маршруты",
     ),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("Баланс аккаунта"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage(
@@ -2865,7 +2886,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Не удалось проверить конфигурацию VPN. Нажмите «Подключиться», чтобы загрузить её снова.",
     ),
     "zolnitBundleNoCandidates": MessageLookupByLibrary.simpleMessage(
-      "Пока нет подтверждённых серверов для автовыбора. Выберите сервер вручную или используйте прямое подключение.",
+      "Нет маршрутов для автоматического выбора.",
     ),
     "zolnitBundleRefreshFailed": MessageLookupByLibrary.simpleMessage(
       "Сейчас не удаётся обновить данные подключения.",
@@ -2925,8 +2946,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage(
       "Проблема с подключением",
     ),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage(
+      "Режим подключения",
+    ),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "Страница подключения недоступна. Повторите попытку.",
+    ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "Не удалось подтвердить отправку. Проверьте переписку перед повторной отправкой.",
     ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("Копировать код"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("Копировать ссылку"),
@@ -2937,6 +2964,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Текущий тариф",
     ),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage(
+      "Текущий маршрут",
+    ),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("Выбрано"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("полгода"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("квартал"),
@@ -2952,13 +2982,25 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "Сейчас не удаётся загрузить сеансы входа. Повторите попытку.",
     ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage(
+      "Диагностика подключения",
+    ),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "Отправлять результаты и время подключения в PostHog в США.",
+    ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage(
       "Отключиться",
     ),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("Отключение…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("Электронная почта"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage(
+      "Код отправлен",
+    ),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
       "Введите действительный адрес электронной почты.",
+    ),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "Код подтверждения из письма",
     ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage(
       "Привычный интерфейс на каждом экране",
@@ -2967,6 +3009,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Отмените автопродление текущего тарифа в разделе аккаунта, прежде чем подключать ежемесячную оплату другого тарифа.",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "Серверы, не прошедшие проверку, скрыты.",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "Не удалось завершить запрос. Проверьте данные и соединение и повторите попытку.",
     ),
@@ -3052,6 +3097,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "Просмотрите тариф и доступные серверы.",
     ),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("Раз в полгода"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "Помощь и поддержка",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "Не удалось загрузить справку. Проверьте подключение и повторите попытку.",
     ),
@@ -3064,6 +3112,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage(
       "Оплатить в приложении",
     ),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("Входящие"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage(
       "Процент возврата",
     ),
@@ -3107,6 +3156,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("чел."),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage(
       "Зарегистрировано",
+    ),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage(
+      "Награды за приглашения",
     ),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage(
       "Правила приглашений",
@@ -3192,9 +3244,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitNoRenewals": MessageLookupByLibrary.simpleMessage(
       "Нет договоров автопродления",
     ),
-    "zolnitNodeMeasurementHint": MessageLookupByLibrary.simpleMessage(
-      "Задержка показывает результат последней реальной проверки; если проверки не было, отображается —.",
-    ),
     "zolnitNodeMultiplier": m98,
     "zolnitNodeName": MessageLookupByLibrary.simpleMessage("Сервер"),
     "zolnitNodeSyncHint": MessageLookupByLibrary.simpleMessage(
@@ -3242,9 +3291,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("Детали заказа"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("Номер заказа"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("Заказы"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage(
+      "Заказы и продления",
+    ),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("Оплаченный доступ"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("Оплачено до"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "Вход с ключом доступа отменён.",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "Не удалось войти с ключом доступа. Повторите попытку или используйте пароль.",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "Введите текущий пароль и другой новый пароль не короче восьми символов.",
     ),
@@ -3318,6 +3376,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage(
       "Слишком много попыток. Повторите чуть позже.",
     ),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "Прочитать условия обслуживания",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage(
       "Рекомендуемые серверы",
     ),
@@ -3346,7 +3407,7 @@ class MessageLookup extends MessageLookupByLibrary {
           "Не удалось открыть страницу регистрации. Попробуйте ещё раз.",
         ),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
-      "Аккаунт создан, но ссылка для автоматического входа истекла. Войдите в новый аккаунт.",
+      "Аккаунт создан, но подтвердить автоматический вход не удалось. Войдите в новый аккаунт.",
     ),
     "zolnitRegistrationWebsiteHint": MessageLookupByLibrary.simpleMessage(
       "Зарегистрируйтесь на сайте внутри приложения. После регистрации вход произойдёт автоматически.",
@@ -3421,9 +3482,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "Не удалось переключить маршрут. Повторите попытку.",
     ),
     "zolnitRouteCurrent": m102,
-    "zolnitRouteManualUnverified": MessageLookupByLibrary.simpleMessage(
-      "Задержка не подтверждает доступ к сервису",
-    ),
     "zolnitRoutePreparing": MessageLookupByLibrary.simpleMessage(
       "Подготовка автоматической маршрутизации",
     ),
@@ -3431,7 +3489,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "Нет доступного маршрута",
     ),
     "zolnitRouteUnverified": MessageLookupByLibrary.simpleMessage(
-      "Доступный маршрут пока не подтверждён",
+      "Маршрут не выбран. Попробуйте ручной режим.",
     ),
     "zolnitRoutingOptions": MessageLookupByLibrary.simpleMessage(
       "Настройки умной маршрутизации",
@@ -3447,9 +3505,18 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage(
       "Поиск серверов или регионов",
     ),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "Код подтверждения или восстановления",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "Код неверен, уже использован или просрочен. Введите другой код или войдите снова.",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("Выбор"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage(
       "Выбрать сервер",
+    ),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage(
+      "Отправить код",
     ),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("Отправить"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("Создан"),
@@ -3465,11 +3532,20 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage(
       "Сумма списания",
     ),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "Показать серверы, не прошедшие проверку",
+    ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("Войти"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "Неверная почта или пароль. Попробуйте снова.",
     ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "Войти с ключом доступа",
+    ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("Выйти"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage(
+      "Разовая покупка",
+    ),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
       "Запускать ZolNit при старте системы",
     ),
@@ -3487,6 +3563,9 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage(
       "Обращения в поддержку",
+    ),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage(
+      "Поделиться отзывом",
     ),
     "zolnitSync": MessageLookupByLibrary.simpleMessage(
       "Синхронизировать данные аккаунта",
@@ -3515,6 +3594,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage(
       "Использовано за период",
     ),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage(
+      "Двухэтапная проверка",
+    ),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("Раз в два года"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage("Сеанс входа"),
     "zolnitUpdateAvailable": m104,
@@ -3527,8 +3609,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "Обновление готово. Оно вступит в силу после перезапуска ZolNit",
     ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage(
+      "Открыть форму обращения в приложении",
+    ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "Посмотреть месячный расчёт",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "Не удалось открыть онлайн-поддержку. Попробуйте ещё раз.",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage(
       "Открыть сайт ZolNit",

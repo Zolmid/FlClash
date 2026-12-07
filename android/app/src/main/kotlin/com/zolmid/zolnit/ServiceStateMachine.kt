@@ -12,6 +12,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -49,6 +50,8 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     private val startPreparationLock = Mutex()
     private val mutableRunState = MutableStateFlow(RunState.STOPPED)
     private val arbiter = RunIntentArbiter()
+    private val restartIntentLock = Any()
+    @Volatile private var restartStop: RunRequest? = null
 
     @Volatile
     private var sharedState = SharedState()
@@ -58,6 +61,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     @Volatile
     private var transition: RunState? = null
+    private var stopUnconfirmed = false
 
     val runState = mutableRunState.asStateFlow()
 
@@ -65,7 +69,10 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         get() = arbiter.isRunningRequested
 
     suspend fun handleToggleAction() {
-        if (isRunRequested) {
+        val shouldStop = synchronized(restartIntentLock) {
+            isRunRequested || (restartStop?.let(arbiter::isCurrent) == true)
+        }
+        if (shouldStop) {
             handleStopAction()
         } else {
             handleStartAction()
@@ -116,13 +123,15 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
 
     suspend fun handleStopAction() {
         if (!isRunRequested) {
+            requestStop()
             return
         }
         if (sharedState.collapseQuickSettingsPanel) {
             host.showToast(sharedState.stopTip)
         }
-        requestStop().await()
-        host.notifyStopped()
+        if (requestStop().await()) {
+            host.notifyStopped()
+        }
     }
 
     suspend fun handleVpnRevokeAction() {
@@ -143,6 +152,31 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     fun requestStop(): Deferred<Boolean> {
         val request = createRequest(running = false)
         return host.scope.async { stop(request) }
+    }
+
+    fun requestStopForRestart(): Pair<RunRequest, Deferred<Boolean>> {
+        val request = synchronized(restartIntentLock) {
+            createRequest(running = false).also { restartStop = it }
+        }
+        val stopped = host.scope.async { stop(request, cleanupUnbound = true) }
+        host.scope.launch {
+            stopped.await()
+            delay(20_000)
+            synchronized(restartIntentLock) {
+                if (restartStop === request) restartStop = null
+            }
+        }
+        return request to stopped
+    }
+
+    suspend fun requestStartAfterStop(request: RunRequest, stopped: Deferred<Boolean>): Boolean {
+        if (!stopped.await()) return false
+        val next = arbiter.requestReplacing(request, running = true) ?: return false
+        synchronized(restartIntentLock) {
+            if (restartStop === request) restartStop = null
+        }
+        publish()
+        return launchStart(next).await() == StartOutcome.STARTED
     }
 
     fun syncSharedState(state: SharedState) {
@@ -281,6 +315,8 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         return transitionLock.withLock {
             when {
                 !isCurrent(request) -> StartOutcome.SUPERSEDED
+                stopUnconfirmed && !stopService() -> StartOutcome.FAILED
+                !isCurrent(request) -> StartOutcome.SUPERSEDED
                 host.runtime?.vpn == options.enable -> StartOutcome.STARTED
                 else -> transitioning(RunState.STARTING) {
                     val started = host.startService(withLocalNetworkFallback(options), options)
@@ -321,26 +357,36 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
         }
     }
 
-    private suspend fun stop(request: RunRequest): Boolean = transitionLock.withLock {
+    private suspend fun stop(request: RunRequest, cleanupUnbound: Boolean = false): Boolean = transitionLock.withLock {
         if (!isCurrent(request)) {
             return@withLock false
         }
         abandonVpnPreparation()
-        if (host.runtime != null) {
+        val stopped = if (host.runtime != null) {
             stopLocked()
+        } else if (cleanupUnbound || stopUnconfirmed) {
+            stopService()
+        } else {
+            true
         }
-        isCurrent(request)
+        stopped && isCurrent(request)
     }
 
     private suspend fun stopLocked() = transitioning(RunState.STOPPING) { stopService() }
 
-    private suspend fun stopService() {
-        try {
+    private suspend fun stopService(): Boolean {
+        return try {
             host.stopService()
+            stopUnconfirmed = false
+            publish()
+            true
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
             host.log("Unable to stop service: $error")
+            stopUnconfirmed = true
+            publish()
+            false
         }
     }
 
@@ -358,6 +404,7 @@ internal class ServiceStateMachine(private val host: ServiceStateHost) {
     @Synchronized
     private fun publish() {
         mutableRunState.value = transition ?: when {
+            stopUnconfirmed -> RunState.STOPPING
             host.runtime == null -> RunState.STOPPED
             isRunRequested -> RunState.STARTED
             else -> RunState.STOPPING

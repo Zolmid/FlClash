@@ -2055,8 +2055,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "system": MessageLookupByLibrary.simpleMessage("システム"),
     "systemApp": MessageLookupByLibrary.simpleMessage("システムアプリ"),
     "systemProxy": MessageLookupByLibrary.simpleMessage("システムプロキシ"),
+    "systemProxyApplyFailed": MessageLookupByLibrary.simpleMessage(
+      "システムプロキシを完全に適用できませんでした。「システム設定 → ネットワーク」でプロキシ設定を確認してください。",
+    ),
     "systemProxyDesc": MessageLookupByLibrary.simpleMessage(
       "システムの HTTP プロキシを設定",
+    ),
+    "systemProxyRestoreFailed": MessageLookupByLibrary.simpleMessage(
+      "一部のシステムプロキシ設定を復元できませんでした。再試行するかネットワーク設定を確認してください。",
     ),
     "tab": MessageLookupByLibrary.simpleMessage("タブ"),
     "tabAnimation": MessageLookupByLibrary.simpleMessage("タブアニメーション"),
@@ -2132,6 +2138,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "tunDnsModeNative": MessageLookupByLibrary.simpleMessage("ネイティブ"),
     "tunOverrideDesc": MessageLookupByLibrary.simpleMessage(
       "ここで追加した項目は、すべてのプロファイルの TUN 設定を上書きします。追加していない項目はプロファイル自身の設定のままです。カスタムプロファイル自身が追加した項目が優先されます。",
+    ),
+    "tunRequiresInstalledApp": MessageLookupByLibrary.simpleMessage(
+      "ZolNit を「アプリケーション」に移動して開き直してから、仮想ネットワークアダプタを有効にしてください。",
     ),
     "turnOff": MessageLookupByLibrary.simpleMessage("オフにする"),
     "turnOn": MessageLookupByLibrary.simpleMessage("オンにする"),
@@ -2235,6 +2244,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "yes": MessageLookupByLibrary.simpleMessage("はい"),
     "zhCN": MessageLookupByLibrary.simpleMessage("簡体字中国語"),
     "zhTW": MessageLookupByLibrary.simpleMessage("繁体字中国語"),
+    "zolnitAcceptRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "利用規約に同意します",
+    ),
     "zolnitAccountHelpHint": MessageLookupByLibrary.simpleMessage("ヘルプを表示"),
     "zolnitAccountOrdersHint": MessageLookupByLibrary.simpleMessage(
       "開通・更新の注文を確認",
@@ -2253,6 +2265,10 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitAllNodes": MessageLookupByLibrary.simpleMessage("すべてのサーバー"),
     "zolnitAllRegions": MessageLookupByLibrary.simpleMessage("すべての地域"),
     "zolnitAmountDue": MessageLookupByLibrary.simpleMessage("支払い金額"),
+    "zolnitAnalyticsConsent": MessageLookupByLibrary.simpleMessage("利用状況の分析"),
+    "zolnitAnalyticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "アプリの利用状況の一部を米国の PostHog に共有します。",
+    ),
     "zolnitAppleAutoRenewal": MessageLookupByLibrary.simpleMessage(
       "App Store の自動更新サブスクリプション",
     ),
@@ -2275,6 +2291,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "このプランは現在 App Store で購入できません。",
     ),
     "zolnitAuthorizeMonthly": MessageLookupByLibrary.simpleMessage("月額自動更新を承認"),
+    "zolnitAvailableRoutes": MessageLookupByLibrary.simpleMessage("利用可能な経路"),
     "zolnitBalance": MessageLookupByLibrary.simpleMessage("アカウント残高"),
     "zolnitBilledMonthly": MessageLookupByLibrary.simpleMessage("月払いで、気軽にスタート"),
     "zolnitBilledOnce": m88,
@@ -2298,7 +2315,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "VPN 設定を検証できませんでした。「接続」を選ぶと再取得します。",
     ),
     "zolnitBundleNoCandidates": MessageLookupByLibrary.simpleMessage(
-      "自動選択できる確認済みのサーバーはまだありません。手動で選ぶか、直接接続を使ってください。",
+      "自動選択できるルートがありません。",
     ),
     "zolnitBundleRefreshFailed": MessageLookupByLibrary.simpleMessage(
       "現在、接続情報を更新できません。",
@@ -2346,8 +2363,12 @@ class MessageLookup extends MessageLookupByLibrary {
       "プランに含まれるサーバーに接続します。",
     ),
     "zolnitConnectionIssue": MessageLookupByLibrary.simpleMessage("接続に問題があります"),
+    "zolnitConnectionModeLabel": MessageLookupByLibrary.simpleMessage("接続モード"),
     "zolnitConnectionPageUnavailable": MessageLookupByLibrary.simpleMessage(
       "接続ページを表示できません。もう一度お試しください。",
+    ),
+    "zolnitConversationSendUnconfirmed": MessageLookupByLibrary.simpleMessage(
+      "メッセージの送信を確認できませんでした。再送信する前に会話を確認してください。",
     ),
     "zolnitCopyCode": MessageLookupByLibrary.simpleMessage("コードをコピー"),
     "zolnitCopyLink": MessageLookupByLibrary.simpleMessage("リンクをコピー"),
@@ -2356,6 +2377,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitCurrentPlanHint": m89,
     "zolnitCurrentPlanLabel": MessageLookupByLibrary.simpleMessage("現在のプラン"),
     "zolnitCurrentPlanLine": m90,
+    "zolnitCurrentRouteHeading": MessageLookupByLibrary.simpleMessage("現在の経路"),
     "zolnitCurrentSelection": MessageLookupByLibrary.simpleMessage("選択中"),
     "zolnitCycleHalfYear": MessageLookupByLibrary.simpleMessage("半年"),
     "zolnitCycleQuarter": MessageLookupByLibrary.simpleMessage("四半期"),
@@ -2371,17 +2393,28 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitDevicesUnavailable": MessageLookupByLibrary.simpleMessage(
       "ログインセッションを取得できません。もう一度お試しください。",
     ),
+    "zolnitDiagnosticsConsent": MessageLookupByLibrary.simpleMessage("接続診断"),
+    "zolnitDiagnosticsConsentDescription": MessageLookupByLibrary.simpleMessage(
+      "接続結果と所要時間を米国の PostHog に共有します。",
+    ),
     "zolnitDisconnectAction": MessageLookupByLibrary.simpleMessage("切断"),
     "zolnitDisconnecting": MessageLookupByLibrary.simpleMessage("切断中…"),
     "zolnitEmail": MessageLookupByLibrary.simpleMessage("メールアドレス"),
+    "zolnitEmailCodeSent": MessageLookupByLibrary.simpleMessage("コードを送信しました"),
     "zolnitEmailInvalid": MessageLookupByLibrary.simpleMessage(
       "有効なメールアドレスを入力してください。",
+    ),
+    "zolnitEmailVerificationCode": MessageLookupByLibrary.simpleMessage(
+      "メール認証コード",
     ),
     "zolnitEveryScreen": MessageLookupByLibrary.simpleMessage("どの画面でも使い慣れた操作"),
     "zolnitExistingRenewal": MessageLookupByLibrary.simpleMessage(
       "別のプランの月額自動更新を開始する前に、アカウント画面で現在のプランの自動更新を停止してください。",
     ),
     "zolnitExpiresOn": m92,
+    "zolnitFailedNodesHidden": MessageLookupByLibrary.simpleMessage(
+      "チェックに失敗したサーバーは非表示です。",
+    ),
     "zolnitFailure": MessageLookupByLibrary.simpleMessage(
       "処理を完了できませんでした。入力内容と接続を確認し、もう一度お試しください。",
     ),
@@ -2441,6 +2474,9 @@ class MessageLookup extends MessageLookupByLibrary {
       "プランと利用可能なサーバーを確認できます。",
     ),
     "zolnitHalfYearly": MessageLookupByLibrary.simpleMessage("6か月ごと"),
+    "zolnitHelpAndCustomerSupport": MessageLookupByLibrary.simpleMessage(
+      "ヘルプとサポート",
+    ),
     "zolnitHelpLoadFailed": MessageLookupByLibrary.simpleMessage(
       "ヘルプを読み込めませんでした。接続を確認して、もう一度お試しください。",
     ),
@@ -2449,6 +2485,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitHelpSupport": MessageLookupByLibrary.simpleMessage("ヘルプとサポート"),
     "zolnitInAppPayment": MessageLookupByLibrary.simpleMessage("アプリ内で支払う"),
+    "zolnitInbox": MessageLookupByLibrary.simpleMessage("受信箱"),
     "zolnitInviteCashbackRate": MessageLookupByLibrary.simpleMessage(
       "キャッシュバック率",
     ),
@@ -2483,6 +2520,7 @@ class MessageLookup extends MessageLookupByLibrary {
     ),
     "zolnitInvitePeople": MessageLookupByLibrary.simpleMessage("人"),
     "zolnitInviteRegistered": MessageLookupByLibrary.simpleMessage("登録済み"),
+    "zolnitInviteRewards": MessageLookupByLibrary.simpleMessage("招待特典"),
     "zolnitInviteRules": MessageLookupByLibrary.simpleMessage("招待ルール"),
     "zolnitInviteShare": MessageLookupByLibrary.simpleMessage("あなたの招待"),
     "zolnitInviteShareHint": MessageLookupByLibrary.simpleMessage(
@@ -2543,9 +2581,6 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitNoOrders": MessageLookupByLibrary.simpleMessage("注文はまだありません"),
     "zolnitNoPlan": MessageLookupByLibrary.simpleMessage("有効なプランはありません"),
     "zolnitNoRenewals": MessageLookupByLibrary.simpleMessage("自動更新の契約はありません"),
-    "zolnitNodeMeasurementHint": MessageLookupByLibrary.simpleMessage(
-      "遅延は直近の実測値を表示します。未測定の場合は — と表示されます。",
-    ),
     "zolnitNodeMultiplier": m98,
     "zolnitNodeName": MessageLookupByLibrary.simpleMessage("サーバー"),
     "zolnitNodeSyncHint": MessageLookupByLibrary.simpleMessage(
@@ -2587,9 +2622,16 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitOrderDetails": MessageLookupByLibrary.simpleMessage("注文の詳細"),
     "zolnitOrderNumber": MessageLookupByLibrary.simpleMessage("注文番号"),
     "zolnitOrders": MessageLookupByLibrary.simpleMessage("注文履歴"),
+    "zolnitOrdersAndRenewals": MessageLookupByLibrary.simpleMessage("注文と更新"),
     "zolnitOutOfDevices": m100,
     "zolnitPaid": MessageLookupByLibrary.simpleMessage("支払済み利用権"),
     "zolnitPaidThrough": MessageLookupByLibrary.simpleMessage("支払済み利用期限"),
+    "zolnitPasskeyCancelled": MessageLookupByLibrary.simpleMessage(
+      "パスキーでのログインをキャンセルしました。",
+    ),
+    "zolnitPasskeyRejected": MessageLookupByLibrary.simpleMessage(
+      "パスキーでログインできませんでした。再試行するか、パスワードを使用してください。",
+    ),
     "zolnitPasswordInvalid": MessageLookupByLibrary.simpleMessage(
       "現在のパスワードと、8文字以上で異なる新しいパスワードを入力してください。",
     ),
@@ -2653,6 +2695,9 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRateLimited": MessageLookupByLibrary.simpleMessage(
       "操作が多すぎます。しばらくしてからもう一度お試しください。",
     ),
+    "zolnitReadRegistrationTerms": MessageLookupByLibrary.simpleMessage(
+      "利用規約を読む",
+    ),
     "zolnitRecommendedNodes": MessageLookupByLibrary.simpleMessage("おすすめのサーバー"),
     "zolnitRecommendedNodesSub": MessageLookupByLibrary.simpleMessage(
       "近いノードを優先して、より速く接続",
@@ -2673,7 +2718,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitRegistrationBrowserUnavailable":
         MessageLookupByLibrary.simpleMessage("登録ページを開けませんでした。再度お試しください。"),
     "zolnitRegistrationReturnExpired": MessageLookupByLibrary.simpleMessage(
-      "アカウントは作成されましたが、自動ログインの期限が切れました。新しいアカウントでログインしてください。",
+      "アカウントは作成されましたが、自動ログインの結果を確認できません。新しいアカウントでログインしてください。",
     ),
     "zolnitRegistrationWebsiteHint": MessageLookupByLibrary.simpleMessage(
       "アプリ内の公式サイトで登録を完了すると、自動的にログインします。",
@@ -2716,9 +2761,6 @@ class MessageLookup extends MessageLookupByLibrary {
       "ルートを切り替えられませんでした。もう一度お試しください。",
     ),
     "zolnitRouteCurrent": m102,
-    "zolnitRouteManualUnverified": MessageLookupByLibrary.simpleMessage(
-      "遅延測定だけではサービス利用を確認できません",
-    ),
     "zolnitRoutePreparing": MessageLookupByLibrary.simpleMessage(
       "自動ルーティングを準備中",
     ),
@@ -2726,7 +2768,7 @@ class MessageLookup extends MessageLookupByLibrary {
       "利用できるルートがありません",
     ),
     "zolnitRouteUnverified": MessageLookupByLibrary.simpleMessage(
-      "利用可能なルートは未確認です",
+      "ルートが未選択です。手動をお試しください。",
     ),
     "zolnitRoutingOptions": MessageLookupByLibrary.simpleMessage(
       "スマートルーティング設定",
@@ -2738,8 +2780,15 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitSavePercent": m103,
     "zolnitScanToPay": MessageLookupByLibrary.simpleMessage("スキャンして支払う"),
     "zolnitSearchNodes": MessageLookupByLibrary.simpleMessage("サーバーや地域を検索"),
+    "zolnitSecondFactorCode": MessageLookupByLibrary.simpleMessage(
+      "確認コードまたはリカバリーコード",
+    ),
+    "zolnitSecondFactorRejected": MessageLookupByLibrary.simpleMessage(
+      "コードが無効、使用済み、または期限切れです。別のコードを試すか、再度ログインしてください。",
+    ),
     "zolnitSelectColumn": MessageLookupByLibrary.simpleMessage("選択"),
     "zolnitSelectServer": MessageLookupByLibrary.simpleMessage("サーバーを選択"),
+    "zolnitSendEmailCode": MessageLookupByLibrary.simpleMessage("コードを送信"),
     "zolnitSendRequest": MessageLookupByLibrary.simpleMessage("送信"),
     "zolnitSessionCreated": MessageLookupByLibrary.simpleMessage("作成日時"),
     "zolnitSessionExpired": MessageLookupByLibrary.simpleMessage(
@@ -2750,11 +2799,18 @@ class MessageLookup extends MessageLookupByLibrary {
       "ZolNit はシステムのキーチェーンにログイン情報を保存できませんでした。キーチェーン（Linux ではログインキーリング）のロックを解除してから、もう一度お試しください。",
     ),
     "zolnitSettlementTotal": MessageLookupByLibrary.simpleMessage("決済金額"),
+    "zolnitShowFailedNodes": MessageLookupByLibrary.simpleMessage(
+      "チェックに失敗したサーバーを表示",
+    ),
     "zolnitSignIn": MessageLookupByLibrary.simpleMessage("ログイン"),
     "zolnitSignInRejected": MessageLookupByLibrary.simpleMessage(
       "メールアドレスまたはパスワードが正しくありません。もう一度お試しください。",
     ),
+    "zolnitSignInWithPasskey": MessageLookupByLibrary.simpleMessage(
+      "パスキーでログイン",
+    ),
     "zolnitSignOut": MessageLookupByLibrary.simpleMessage("ログアウト"),
+    "zolnitSinglePurchase": MessageLookupByLibrary.simpleMessage("都度購入"),
     "zolnitStartOnBoot": MessageLookupByLibrary.simpleMessage(
       "起動時に ZolNit を開始",
     ),
@@ -2767,6 +2823,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitStatusUnconfirmed": MessageLookupByLibrary.simpleMessage("状態を確認中"),
     "zolnitSubscribePlan": MessageLookupByLibrary.simpleMessage("プランを選ぶ"),
     "zolnitSupportTickets": MessageLookupByLibrary.simpleMessage("サポート依頼"),
+    "zolnitSurveyFeedback": MessageLookupByLibrary.simpleMessage("フィードバックを送る"),
     "zolnitSync": MessageLookupByLibrary.simpleMessage("アカウントデータを同期"),
     "zolnitSynced": MessageLookupByLibrary.simpleMessage("アカウントデータを同期しました"),
     "zolnitSyncing": MessageLookupByLibrary.simpleMessage("アカウントデータを同期中…"),
@@ -2780,6 +2837,7 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitTrafficLeft": MessageLookupByLibrary.simpleMessage("残りの通信量"),
     "zolnitTrafficLeftShort": MessageLookupByLibrary.simpleMessage("残り"),
     "zolnitTrafficUsed": MessageLookupByLibrary.simpleMessage("今期の使用量"),
+    "zolnitTwoStepVerification": MessageLookupByLibrary.simpleMessage("2 段階認証"),
     "zolnitTwoYearly": MessageLookupByLibrary.simpleMessage("2年ごと"),
     "zolnitUnknownDevice": MessageLookupByLibrary.simpleMessage("ログインセッション"),
     "zolnitUpdateAvailable": m104,
@@ -2792,8 +2850,14 @@ class MessageLookup extends MessageLookupByLibrary {
     "zolnitUpdateReadyRestart": MessageLookupByLibrary.simpleMessage(
       "アップデートの準備ができました。ZolNit を再起動すると適用されます",
     ),
+    "zolnitUseNativeTicket": MessageLookupByLibrary.simpleMessage(
+      "アプリ内の問い合わせフォームを使う",
+    ),
     "zolnitViewMonthlyQuote": MessageLookupByLibrary.simpleMessage(
       "月額の見積もりを表示",
+    ),
+    "zolnitWebSupportUnavailable": MessageLookupByLibrary.simpleMessage(
+      "オンラインサポートを開けませんでした。もう一度お試しください。",
     ),
     "zolnitWebsite": MessageLookupByLibrary.simpleMessage("ZolNit サイトを開く"),
     "zolnitWelcome": MessageLookupByLibrary.simpleMessage("おかえりなさい"),

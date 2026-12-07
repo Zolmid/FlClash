@@ -1,6 +1,7 @@
 package com.zolmid.zolnit.models
 
 import com.zolmid.zolnit.service.models.VpnOptions
+import com.google.gson.JsonObject
 import com.google.gson.annotations.SerializedName
 
 data class SharedState(
@@ -43,4 +44,9 @@ data class SetupParams(
     val selectedMap: Map<String, String>,
     @SerializedName("skip-cert-verify")
     val skipCertVerify: Boolean = false,
+    val base: JsonObject? = null,
+    @SerializedName("routing-lease")
+    val routingLease: JsonObject? = null,
+    @SerializedName("routing-observation")
+    val routingObservation: Boolean? = null,
 )

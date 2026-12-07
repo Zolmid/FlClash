@@ -33,6 +33,7 @@ final class OwnedDnsAnswer {
   OwnedDnsAnswer._empty(this.ttl) : addresses = const [];
   final List<InternetAddress> addresses;
   final int ttl;
+  Future<OwnedDnsAnswer?>? _remaining;
 }
 
 typedef OwnedDnsLookup = Future<OwnedDnsAnswer> Function(String host);
@@ -42,6 +43,7 @@ final class OwnedDnsResolver {
     required Set<String> hosts,
     required this.lookup,
     this.strict = true,
+    this.transportLookup,
     DateTime Function()? now,
   }) : hosts = Set.unmodifiable(hosts.map(_host)),
        _now = now ?? DateTime.now;
@@ -49,22 +51,41 @@ final class OwnedDnsResolver {
   final Set<String> hosts;
   final bool strict;
   final OwnedDnsLookup lookup;
+  final OwnedDnsLookup? transportLookup;
+  final invalidationListeners = <void Function()>{};
   final DateTime Function() _now;
   final _cache = <String, (OwnedDnsAnswer, DateTime)>{};
   final _pending = <String, Future<OwnedDnsAnswer>>{};
+  final _transportPending = <String, Future<OwnedDnsAnswer>>{};
   bool owns(String host) =>
       hosts.contains(host.toLowerCase().replaceFirst(RegExp(r'\.$'), ''));
   int _epoch = 0;
+  int get generation => _epoch;
+  final _waiters = <Completer<OwnedDnsAnswer>>{};
+  final _connections = <void Function()>{};
   void clear() {
     _epoch++;
+    for (final listener in invalidationListeners.toList()) {
+      listener();
+    }
+    for (final waiter in _waiters) {
+      waiter.completeError(const SocketException('Owned DNS session changed'));
+    }
+    _waiters.clear();
+    for (final cancel in _connections.toList()) {
+      cancel();
+    }
+    _connections.clear();
     _cache.clear();
     _pending.clear();
+    _transportPending.clear();
   }
 
   Future<List<InternetAddress>> resolve(String name) async =>
       (await resolveAnswer(name)).addresses;
 
   Future<OwnedDnsAnswer> resolveAnswer(String name) async {
+    final epoch = _epoch;
     final host = _host(name);
     if (!owns(host)) throw const FormatException('Unowned DNS hostname');
     final cached = _cache[host];
@@ -75,15 +96,26 @@ final class OwnedDnsResolver {
       );
     }
     _cache.remove(host);
+    final invalidated = Completer<OwnedDnsAnswer>();
+    _waiters.add(invalidated);
     try {
-      final answer = await (_pending[host] ??= _load(host));
+      final answer = await Future.any([
+        _pending[host] ??= _load(host),
+        invalidated.future,
+      ]);
+      if (epoch != _epoch) {
+        throw const SocketException('Owned DNS session changed');
+      }
       return answer;
     } catch (_) {
-      if (strict) rethrow;
-      return OwnedDnsAnswer(
-        (await InternetAddress.lookup(host)).map((ip) => ip.address).toList(),
-        0,
-      );
+      if (strict || epoch != _epoch) rethrow;
+      final addresses = await InternetAddress.lookup(host);
+      if (epoch != _epoch) {
+        throw const SocketException('Owned DNS session changed');
+      }
+      return OwnedDnsAnswer(addresses.map((ip) => ip.address).toList(), 0);
+    } finally {
+      _waiters.remove(invalidated);
     }
   }
 
@@ -108,10 +140,72 @@ final class OwnedDnsResolver {
     }
   }
 
+  Future<OwnedDnsAnswer> _resolveTransport(String host) async {
+    final cached = _cache[host];
+    if (transportLookup == null ||
+        host != 'link.zolmid.com' ||
+        cached != null && _now().isBefore(cached.$2)) {
+      return resolveAnswer(host);
+    }
+    final invalidated = Completer<OwnedDnsAnswer>();
+    _waiters.add(invalidated);
+    try {
+      return await Future.any([
+        _transportPending[host] ??= _loadTransport(host),
+        invalidated.future,
+      ]);
+    } finally {
+      _waiters.remove(invalidated);
+    }
+  }
+
+  Future<OwnedDnsAnswer> _loadTransport(String host) async {
+    final epoch = _epoch;
+    final started = _now();
+    try {
+      final answer = await transportLookup!(
+        host,
+      ).timeout(const Duration(seconds: 3));
+      if (epoch != _epoch) {
+        throw const SocketException('Owned DNS session changed');
+      }
+      final remaining = answer._remaining;
+      if (remaining == null) {
+        if (answer.ttl > 0) {
+          _cache[host] = (answer, started.add(Duration(seconds: answer.ttl)));
+        }
+        _transportPending.remove(host);
+      } else {
+        unawaited(
+          remaining.then<void>(
+            (complete) {
+              if (epoch != _epoch) return;
+              if (complete != null && complete.ttl > 0) {
+                _cache[host] = (
+                  complete,
+                  started.add(Duration(seconds: complete.ttl)),
+                );
+              }
+              _transportPending.remove(host);
+            },
+            onError: (Object _) {
+              if (epoch == _epoch) _transportPending.remove(host);
+            },
+          ),
+        );
+      }
+      return answer;
+    } catch (_) {
+      if (epoch == _epoch) _transportPending.remove(host);
+      rethrow;
+    }
+  }
+
   HttpClient createHttpClient({
     SecurityContext? context,
     Future<ConnectionTask<Socket>> Function(List<InternetAddress>, int)?
     connect,
+    Future<ConnectionTask<Socket>> Function(InternetAddress, int)? startConnect,
   }) {
     final client = _OwnedHttpOverrides().createHttpClient(context)
       ..connectionTimeout = const Duration(seconds: 10)
@@ -131,11 +225,36 @@ final class OwnedDnsResolver {
         );
       }
       if (proxyHost != null) throw const SocketException('Owned DNS proxy');
-      final addresses = await resolve(uri.host);
-      if (connect != null) {
-        return _secureTask(await connect(addresses, uri.port), uri, context);
+      final epoch = _epoch;
+      final answer = await _resolveTransport(uri.host);
+      final addresses = answer.addresses;
+      if (epoch != _epoch) {
+        throw const SocketException('Owned DNS session changed');
       }
-      return _connect(addresses, uri, context);
+      final task = connect != null
+          ? _secureTask(await connect(addresses, uri.port), uri, context)
+          : await _connect(
+              addresses,
+              uri,
+              context,
+              startConnect,
+              answer._remaining,
+            );
+      if (epoch != _epoch) {
+        task.cancel();
+      }
+      void cancel() => task.cancel();
+      _connections.add(cancel);
+      final socket = task.socket
+          .then<Socket>((socket) {
+            if (epoch != _epoch) {
+              socket.destroy();
+              throw const SocketException('Owned DNS session changed');
+            }
+            return socket;
+          })
+          .whenComplete(() => _connections.remove(cancel));
+      return ConnectionTask.fromSocket(socket, cancel);
     };
     return client;
   }
@@ -144,54 +263,127 @@ final class OwnedDnsResolver {
     List<InternetAddress> addresses,
     Uri uri,
     SecurityContext? context,
+    Future<ConnectionTask<Socket>> Function(InternetAddress, int)? startConnect,
+    Future<OwnedDnsAnswer?>? remaining,
   ) async {
+    final ordered = List<InternetAddress>.of(addresses);
+    final opposite = ordered.indexWhere(
+      (address) => address.type != ordered.first.type,
+    );
+    if (opposite > 1) ordered.insert(1, ordered.removeAt(opposite));
     final result = Completer<Socket>();
-    var cancelled = false;
-    ConnectionTask<Socket>? active;
-    Socket? activeSocket;
-    unawaited(() async {
-      Object failure = const SocketException('Owned DNS dial failed');
-      for (final address in addresses) {
-        if (cancelled) return;
+    final tasks = <ConnectionTask<Socket>>{};
+    var finished = false;
+    var next = 0;
+    var active = 0;
+    var waiting = remaining != null;
+    Object lastError = const SocketException('Owned DNS dial failed');
+    Timer? stagger;
+    late final Timer deadline;
+    void stop() {
+      finished = true;
+      stagger?.cancel();
+      deadline.cancel();
+      for (final task in tasks) {
+        task.cancel();
+      }
+    }
+
+    void fail(Object error) {
+      if (finished) return;
+      stop();
+      result.completeError(error);
+    }
+
+    void launch() {
+      if (finished || next >= ordered.length) return;
+      final address = ordered[next++];
+      active++;
+      unawaited(() async {
         try {
-          final task = await Socket.startConnect(address, uri.port);
-          active = task;
-          var socket = await task.socket.timeout(
-            const Duration(seconds: 4),
-            onTimeout: () {
-              task.cancel();
-              throw TimeoutException('Owned DNS dial');
-            },
+          final tcp = await (startConnect ?? Socket.startConnect)(
+            address,
+            uri.port,
           );
-          activeSocket = socket;
-          if (uri.scheme == 'https') {
-            socket = await SecureSocket.secure(
-              socket,
-              host: uri.host,
-              context: context,
-            ).timeout(const Duration(seconds: 4));
-            activeSocket = socket;
+          if (finished) {
+            tcp.cancel();
+            unawaited(
+              tcp.socket.then<void>(
+                (socket) => socket.destroy(),
+                onError: (Object _) {},
+              ),
+            );
+            return;
           }
-          if (cancelled) {
+          final task = _secureTask(tcp, uri, context);
+          tasks.add(task);
+          final Socket socket;
+          try {
+            socket = await task.socket;
+          } finally {
+            tasks.remove(task);
+          }
+          if (finished) {
             socket.destroy();
             return;
           }
+          stop();
           result.complete(socket);
-          return;
         } catch (error) {
-          activeSocket?.destroy();
-          failure = error;
+          active--;
+          if (finished) return;
+          lastError = error;
+          if (active == 0) {
+            if (next < ordered.length) {
+              launch();
+            } else if (!waiting) {
+              fail(error);
+            }
+          }
         }
-      }
-      if (!result.isCompleted) result.completeError(failure);
-    }());
+      }());
+    }
+
+    deadline = Timer(const Duration(seconds: 4), () {
+      fail(TimeoutException('Owned DNS dial'));
+    });
+    stagger = Timer.periodic(
+      const Duration(milliseconds: 250),
+      (_) => launch(),
+    );
+    if (remaining != null) {
+      unawaited(
+        remaining.then<void>(
+          (answer) {
+            waiting = false;
+            if (finished) return;
+            if (answer != null) {
+              for (final address in answer.addresses) {
+                if (!ordered.any(
+                  (existing) => existing.address == address.address,
+                )) {
+                  ordered.add(address);
+                }
+              }
+            }
+            if (active == 0) {
+              if (next < ordered.length) {
+                launch();
+              } else {
+                fail(lastError);
+              }
+            }
+          },
+          onError: (Object error) {
+            waiting = false;
+            if (!finished && active == 0 && next >= ordered.length) fail(error);
+          },
+        ),
+      );
+    }
+    launch();
     return ConnectionTask.fromSocket(result.future, () {
-      cancelled = true;
-      active?.cancel();
-      activeSocket?.destroy();
-      if (!result.isCompleted) {
-        result.completeError(const SocketException('Owned DNS cancelled'));
-      }
+      fail(const SocketException('Owned DNS cancelled'));
     });
   }
 
@@ -207,11 +399,11 @@ final class OwnedDnsResolver {
   }
 }
 
-Future<ConnectionTask<Socket>> _secureTask(
+ConnectionTask<Socket> _secureTask(
   ConnectionTask<Socket> task,
   Uri uri,
   SecurityContext? context,
-) async {
+) {
   if (uri.scheme != 'https') return task;
   Socket? socket;
   var cancelled = false;
@@ -222,16 +414,23 @@ Future<ConnectionTask<Socket>> _secureTask(
       throw const SocketException('Owned DNS cancelled');
     }
     try {
-      final tls = await SecureSocket.secure(
-        raw,
-        host: uri.host,
-        context: context,
-      ).timeout(const Duration(seconds: 8));
-      socket = tls;
-      if (cancelled) {
-        tls.destroy();
-        throw const SocketException('Owned DNS cancelled');
-      }
+      final tls =
+          await SecureSocket.secure(raw, host: uri.host, context: context)
+              .then((tls) {
+                socket = tls;
+                if (cancelled) {
+                  tls.destroy();
+                  throw const SocketException('Owned DNS cancelled');
+                }
+                return tls;
+              })
+              .timeout(
+                const Duration(seconds: 8),
+                onTimeout: () {
+                  cancelled = true;
+                  throw TimeoutException('Owned DNS TLS handshake');
+                },
+              );
       return tls;
     } catch (_) {
       raw.destroy();
@@ -257,6 +456,7 @@ final class OwnedDnsBinding {
       hosts: hosts,
       strict: config['strict'] != false,
       lookup: _fetchRaw,
+      transportLookup: (_) => bootstrapZolnitOrigin(firstUsable: true),
     );
     _loopback = OwnedDnsSdkLoopback(
       hosts: hosts,
@@ -268,6 +468,7 @@ final class OwnedDnsBinding {
       hosts: (config['hosts'] as List).cast<String>().toSet(),
       strict: config['strict'] != false,
       lookup: _lookup,
+      transportLookup: (_) => bootstrapZolnitOrigin(firstUsable: true),
     );
   }
   final Map<String, dynamic> config;
@@ -283,6 +484,10 @@ final class OwnedDnsBinding {
   void setAuthorization(String? value) {
     if (_authorization == value) return;
     _authorization = value;
+    invalidateNetwork();
+  }
+
+  void invalidateNetwork() {
     resolver.clear();
     _rawResolver.clear();
     _loopback.invalidate();
@@ -406,27 +611,59 @@ Future<OwnedDnsAnswer> lookupWithOwnedDnsSdk(
 
 Future<OwnedDnsAnswer> bootstrapZolnitOrigin({
   Future<OwnedDnsAnswer> Function(int)? query,
+  bool firstUsable = false,
 }) async {
   Future<OwnedDnsAnswer?> family(int type) async {
     try {
-      return await (query ?? _queryOwnedBootstrapFamily)(type);
+      final answer = await (query ?? _queryOwnedBootstrapFamily)(
+        type,
+      ).timeout(const Duration(seconds: 3));
+      return answer.addresses.isEmpty ? null : answer;
     } catch (_) {
       return null;
     }
   }
 
-  final answers = await Future.wait([family(1), family(28)]);
-  final addresses = <String>[];
-  var ttl = 86400;
-  for (final answer in answers) {
-    if (answer == null || answer.addresses.isEmpty) continue;
-    addresses.addAll(answer.addresses.map((ip) => ip.address));
-    if (answer.ttl < ttl) ttl = answer.ttl;
+  final families = [family(1), family(28)];
+  final ready = <OwnedDnsAnswer>[];
+  final first = Completer<void>();
+  final all = Future.wait(
+    families.map((future) async {
+      final answer = await future;
+      if (answer != null) {
+        ready.add(answer);
+        if (!first.isCompleted) first.complete();
+      }
+    }),
+  );
+  unawaited(
+    all.then((_) {
+      if (!first.isCompleted) first.complete();
+    }),
+  );
+  await first.future;
+  if (firstUsable && ready.isNotEmpty) {
+    await Future.any([
+      all,
+      Future<void>.delayed(const Duration(milliseconds: 50)),
+    ]);
+  } else {
+    await all;
   }
-  if (addresses.isEmpty) {
+  OwnedDnsAnswer? combine() {
+    if (ready.isEmpty) return null;
+    return OwnedDnsAnswer(
+      ready.expand((a) => a.addresses.map((ip) => ip.address)).toList(),
+      ready.map((a) => a.ttl).reduce((a, b) => a < b ? a : b),
+    );
+  }
+
+  final answer = combine();
+  if (answer == null) {
     throw const SocketException('Owned DNS bootstrap unavailable');
   }
-  return OwnedDnsAnswer(addresses, ttl);
+  answer._remaining = all.then((_) => combine());
+  return answer;
 }
 
 const ownedDnsBootstrapLiterals = [

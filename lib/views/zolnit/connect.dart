@@ -6,20 +6,22 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_connection.dart';
+import 'package:fl_clash/providers/zolnit_posthog.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:fl_clash/ui/ui.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod/misc.dart' show ProviderListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
-import 'connect_art.dart';
 import 'data.dart';
+import 'glass.dart';
 import 'kit.dart';
-import 'motion.dart';
 import 'node_groups.dart';
 import 'nodes.dart' show zolnitProfileIsCurrent;
 import 'notices.dart' show showZolnitNotice;
+import 'replay_frame.dart';
 import 'skin.dart';
 
 String zolnitDisplayName(Json? account, ZolnitUsage? usage) {
@@ -44,6 +46,7 @@ class ZolnitConnectPage extends ConsumerWidget {
     required this.connect,
     required this.openNodes,
     required this.openPlans,
+    this.footer,
   });
 
   final ZolnitSessionController session;
@@ -53,15 +56,17 @@ class ZolnitConnectPage extends ConsumerWidget {
   final Future<void> Function() connect;
   final VoidCallback openNodes;
   final VoidCallback openPlans;
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) => LayoutBuilder(
     builder: (context, constraints) {
       final layout = ZolnitLayoutScope.of(context);
+      final skin = ZolnitSkin.of(context);
       return _layout(
         context,
         viewportHeight: constraints.maxHeight,
-        stacked: constraints.maxWidth < 740,
+        stacked: constraints.maxWidth < (skin.desktop ? 740 : 530),
         layout: layout,
       );
     },
@@ -79,10 +84,7 @@ class ZolnitConnectPage extends ConsumerWidget {
       skin,
       compact: layout == ZolnitLayout.compact,
     );
-    final minimumHeight =
-        stacked && layout == ZolnitLayout.compact && viewportHeight.isFinite
-        ? (viewportHeight - padding.vertical - 280).clamp(0.0, 310.0)
-        : 220.0;
+    final shortViewport = viewportHeight < 590;
     final connection = _ConnectPanel(
       session: session,
       stacked: stacked,
@@ -90,17 +92,47 @@ class ZolnitConnectPage extends ConsumerWidget {
       syncFailed: syncFailed,
       connect: connect,
       openNodes: openNodes,
-      minimumHeight: minimumHeight,
+      shortViewport: shortViewport,
+      minimumHeight: stacked && !skin.desktop && !shortViewport
+          ? (viewportHeight * .32).clamp(192.0, 232.0)
+          : 0,
     );
     final options = _ConnectionOptions(
       session: session,
       syncing: syncing,
       stacked: true,
+      dense: shortViewport,
       openNodes: openNodes,
     );
     final plan = _PlanStrip(usage: usage, onPlans: openPlans);
     if (!stacked) {
       final notice = session.noticeList.firstOrNull;
+      if (!skin.desktop) {
+        return SingleChildScrollView(
+          key: const ValueKey('zolnit-connect-viewport'),
+          padding: padding.copyWith(top: 8, bottom: 8),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: (viewportHeight - 16).clamp(0, double.infinity),
+            ),
+            child: Row(
+              children: [
+                Expanded(flex: 9, child: connection),
+                const SizedBox(width: 24),
+                Expanded(
+                  flex: 11,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [options, plan, ?footer],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }
       return ListView(
         padding: padding,
         children: [
@@ -131,6 +163,10 @@ class ZolnitConnectPage extends ConsumerWidget {
                       const SizedBox(height: 12),
                       _LatestNotice(notice: notice),
                     ],
+                    if (footer case final content?) ...[
+                      const SizedBox(height: 12),
+                      content,
+                    ],
                   ],
                 ),
               ),
@@ -139,15 +175,36 @@ class ZolnitConnectPage extends ConsumerWidget {
         ],
       );
     }
-    return ListView(
-      padding: padding,
-      children: [
-        connection,
-        const SizedBox(height: 12),
-        options,
-        const SizedBox(height: 12),
-        plan,
-      ],
+    final gap = shortViewport ? 6.0 : 10.0;
+    return SingleChildScrollView(
+      key: const ValueKey('zolnit-connect-viewport'),
+      physics: const ClampingScrollPhysics(),
+      padding: padding.copyWith(top: gap, bottom: gap),
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          minHeight: viewportHeight.isFinite && viewportHeight > gap * 2
+              ? viewportHeight - gap * 2
+              : 0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: [
+            connection,
+            Padding(
+              padding: EdgeInsets.only(top: gap),
+              child: options,
+            ),
+            Padding(
+              padding: EdgeInsets.only(top: gap),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [plan, ?footer],
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -387,6 +444,7 @@ class _ConnectPanel extends ConsumerWidget {
     required this.syncFailed,
     required this.connect,
     required this.openNodes,
+    required this.shortViewport,
     required this.minimumHeight,
   });
 
@@ -396,13 +454,14 @@ class _ConnectPanel extends ConsumerWidget {
   final bool syncFailed;
   final Future<void> Function() connect;
   final VoidCallback openNodes;
+  final bool shortViewport;
   final double minimumHeight;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final text = context.appLocalizations;
     final skin = ZolnitSkin.of(context);
-    final colors = ZolnitColors.of(context);
+    final compactHero = stacked && !skin.desktop;
     final phase = ref.watch(zolnitConnectionPhaseProvider);
     final safe = ref.watch(safeModeProvider);
     final privateTransport = ref.watch(zolnitClientBundleTransportProvider);
@@ -452,129 +511,219 @@ class _ConnectPanel extends ConsumerWidget {
             : session.failure == null
             ? null
             : zolnitFailureText(context, session.failure, null));
-    final android = skin == ZolnitSkin.android;
-    final (headline, sub) = switch (skin) {
-      ZolnitSkin.ios => (19.0, 11.0),
-      ZolnitSkin.android => (23.0, 12.0),
-      _ => (20.0, 12.0),
-    };
+    final headline = shortViewport
+        ? 24.0
+        : stacked
+        ? 28.0
+        : 32.0;
     final statusLine = safe && nodes.isNotEmpty
         ? text.zolnitSafeModeConnect
         : syncing && !running
         ? text.zolnitSyncing
-        : failureMessage ??
-              (nodes.isEmpty ? text.zolnitNoNodes : text.zolnitConnectSub);
-    final centered = ZolnitLayoutScope.of(context) == ZolnitLayout.compact;
-    final copy = Column(
-      crossAxisAlignment: centered
-          ? CrossAxisAlignment.center
-          : CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ZolnitSwitcher(
-          switchKey: label,
-          duration: zolnitQuick,
-          alignment: centered
-              ? Alignment.center
-              : AlignmentDirectional.centerStart,
-          child: Semantics(
-            liveRegion: true,
-            child: Text(
-              label,
-              textAlign: centered ? TextAlign.center : TextAlign.start,
-              style: zolnitText(
-                context,
-                headline,
-                leading: headline * 1.4,
-                weight: android ? FontWeight.w500 : FontWeight.w600,
-              ),
-            ),
-          ),
+        : failureMessage ?? (nodes.isEmpty ? text.zolnitNoNodes : null);
+    final colors = ZolnitColors.of(context);
+    final highContrast = MediaQuery.highContrastOf(context);
+    final connected = phase == ZolnitConnectionPhase.connected;
+    final connectedFill = colors.isDark
+        ? const Color(0xffa6cdb8)
+        : const Color(0xff32634f);
+    final fill = connected
+        ? connectedFill
+        : highContrast
+        ? colors.accent
+        : colors.isDark
+        ? const Color(0xff9db7c4)
+        : const Color(0xff9bb8c6);
+    final foreground = blocked
+        ? colors.muted
+        : connected
+        ? (colors.isDark ? const Color(0xff163027) : Colors.white)
+        : highContrast
+        ? colors.onAccent
+        : const Color(0xff20343e);
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        minHeight: skin.desktop && !shortViewport ? 220 : minimumHeight,
+      ),
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          vertical: shortViewport || compactHero
+              ? 12
+              : skin.desktop
+              ? 24
+              : 28,
         ),
-        if (phase == ZolnitConnectionPhase.connected && elapsed != null) ...[
-          const SizedBox(height: 4),
-          Text(
-            elapsedText,
-            textAlign: centered ? TextAlign.center : TextAlign.start,
-            style: zolnitText(context, sub, color: colors.muted),
-          ),
-        ],
-        const SizedBox(height: 8),
-        Text(
-          statusLine,
-          textAlign: centered ? TextAlign.center : TextAlign.start,
-          style: zolnitText(context, sub, leading: 18, color: colors.muted),
-        ),
-        const SizedBox(height: 14),
-        ZolnitButton(
-          label: actionLabel,
-          primary: !running,
-          glyph: running ? AppGlyphs.close : AppGlyphs.power,
-          onPressed: blocked ? null : connect,
-        ),
-      ],
-    );
-    return ZolnitCard(
-      padding: EdgeInsets.zero,
-      color: android ? colors.blue : colors.solid,
-      radius: android
-          ? const BorderRadius.only(
-              topLeft: Radius.circular(32),
-              topRight: Radius.circular(64),
-              bottomLeft: Radius.circular(32),
-              bottomRight: Radius.circular(32),
-            )
-          : null,
-      child: Stack(
-        children: [
-          Positioned(
-            top: 28,
-            right: -12,
-            width: stacked ? 240 : 360,
-            child: Opacity(
-              opacity: 0.55,
-              child: ZolnitWorldMap(color: colors.muted.withValues(alpha: 0.2)),
-            ),
-          ),
-          Padding(
-            padding: EdgeInsets.all(skin.desktop ? 24 : 22),
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                minHeight: (minimumHeight - (skin.desktop ? 48 : 44)).clamp(
-                  0.0,
-                  double.infinity,
-                ),
-              ),
-              child: Column(
-                crossAxisAlignment: centered
-                    ? CrossAxisAlignment.stretch
-                    : CrossAxisAlignment.start,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ZolnitReplayCanvas.reveal(
+              context,
+              ZolnitReplayRegion.status,
+              Row(
                 mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 5,
                 children: [
-                  if (centered)
-                    Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _StatusDot(phase: phase, syncing: syncing && !running),
-                        const SizedBox(height: 12),
-                        copy,
-                      ],
-                    )
-                  else
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        _StatusDot(phase: phase, syncing: syncing && !running),
-                        const SizedBox(width: 16),
-                        Expanded(child: copy),
-                      ],
+                  SizedBox.square(
+                    dimension: 5,
+                    child: DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: connected ? connectedFill : colors.muted,
+                        shape: AppShape.circle,
+                      ),
                     ),
+                  ),
+                  Text(
+                    'VPN',
+                    style: zolnitText(context, 11, color: colors.muted),
+                  ),
                 ],
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            ZolnitReplayCanvas.reveal(
+              context,
+              ZolnitReplayRegion.label,
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  style: zolnitText(
+                    context,
+                    headline,
+                    leading: headline * 1.2,
+                    weight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+            if (phase == ZolnitConnectionPhase.connected && elapsed != null)
+              Text(
+                elapsedText,
+                style: zolnitText(context, 13, color: colors.muted),
+              ),
+            SizedBox(height: shortViewport ? 12 : (compactHero ? 16 : 20)),
+            ZolnitReplayCanvas.reveal(
+              context,
+              ZolnitReplayRegion.action,
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final baseDiameter = !stacked
+                      ? 92.0
+                      : shortViewport
+                      ? 80.0
+                      : constraints.maxWidth < 320
+                      ? 84.0
+                      : 92.0;
+                  final scale = MediaQuery.textScalerOf(context).scale(14) / 14;
+                  final diameter =
+                      (baseDiameter + 24 * (scale - 1).clamp(0.0, 1.0)).clamp(
+                        0.0,
+                        constraints.maxWidth,
+                      );
+                  final shape = AppShape.circle.copyWith(
+                    side: highContrast || blocked
+                        ? BorderSide.none
+                        : BorderSide(
+                            color: Colors.white.withValues(alpha: .25),
+                          ),
+                  );
+                  return Center(
+                    child: Semantics(
+                      button: true,
+                      enabled: !blocked,
+                      child: FocusRing(
+                        shape: shape,
+                        child: Material(
+                          color: blocked ? colors.disabledFill : fill,
+                          shape: shape,
+                          child: Ink(
+                            decoration: highContrast || blocked
+                                ? null
+                                : ShapeDecoration(
+                                    shape: AppShape.circle,
+                                    gradient: LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: [
+                                        Colors.white.withValues(alpha: .18),
+                                        Colors.transparent,
+                                        Colors.black.withValues(alpha: .08),
+                                      ],
+                                    ),
+                                  ),
+                            child: InkWell(
+                              key: const ValueKey('zolnit-connect-action'),
+                              customBorder: shape,
+                              onTap: blocked
+                                  ? null
+                                  : () {
+                                      if (!running && !skin.desktop) {
+                                        unawaited(HapticFeedback.lightImpact());
+                                      }
+                                      unawaited(connect());
+                                    },
+                              child: SizedBox.square(
+                                dimension: diameter,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 7,
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      GlyphIcon(
+                                        running
+                                            ? AppGlyphs.close
+                                            : AppGlyphs.power,
+                                        size: 20,
+                                        color: foreground,
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Flexible(
+                                        child: Text(
+                                          actionLabel,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          textAlign: TextAlign.center,
+                                          style: zolnitText(
+                                            context,
+                                            14,
+                                            weight: FontWeight.w600,
+                                            color: foreground,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            if (statusLine != null) ...[
+              SizedBox(height: shortViewport || compactHero ? 8 : 12),
+              Text(
+                statusLine,
+                textAlign: TextAlign.center,
+                style: zolnitText(
+                  context,
+                  13,
+                  leading: 19,
+                  color: colors.muted,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -585,12 +734,14 @@ class _ConnectionOptions extends ConsumerWidget {
     required this.session,
     required this.syncing,
     required this.stacked,
+    required this.dense,
     required this.openNodes,
   });
 
   final ZolnitSessionController session;
   final bool syncing;
   final bool stacked;
+  final bool dense;
   final VoidCallback openNodes;
 
   @override
@@ -613,21 +764,32 @@ class _ConnectionOptions extends ConsumerWidget {
       syncing: syncing,
       openNodes: openNodes,
     );
-    return ZolnitCard(
+    return ZolnitGlassSurface(
       corner: ZolnitSkin.of(context).tileCorner,
-      padding: const EdgeInsets.all(18),
-      child: stacked
-          ? Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [location, const SizedBox(height: 14), mode],
-            )
-          : Row(
-              children: [
-                Expanded(child: location),
-                const SizedBox(width: 24),
-                SizedBox(width: 250, child: mode),
-              ],
-            ),
+      floating: false,
+      tintOpacity: .05,
+      child: Padding(
+        padding: EdgeInsets.symmetric(
+          horizontal: 16,
+          vertical: dense ? 10 : 14,
+        ),
+        child: stacked
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  location,
+                  SizedBox(height: dense ? 7 : 12),
+                  mode,
+                ],
+              )
+            : Row(
+                children: [
+                  Expanded(child: location),
+                  const SizedBox(width: 24),
+                  SizedBox(width: 250, child: mode),
+                ],
+              ),
+      ),
     );
   }
 }
@@ -687,6 +849,8 @@ class _ModeControlState extends ConsumerState<_ModeControl> {
     final session = widget.session;
     final generation = session.api.generation;
     final bundle = session.clientBundle;
+    final telemetry = ref.read(zolnitPosthogProvider);
+    final telemetryGeneration = telemetry.captureGeneration();
     bool sameAccount() =>
         mounted &&
         identical(widget.session, session) &&
@@ -709,6 +873,12 @@ class _ModeControlState extends ConsumerState<_ModeControl> {
                     _ready(),
               );
       if (sameAccount()) {
+        if (applied && next != Mode.direct) {
+          telemetry.featureUsed(
+            next == Mode.rule ? 'routing_rule' : 'routing_global',
+            telemetryGeneration,
+          );
+        }
         setState(() {
           _failed = !applied;
           _failedMode = applied ? null : next;
@@ -726,19 +896,44 @@ class _ModeControlState extends ConsumerState<_ModeControl> {
     final mode = ref.watch(
       patchClashConfigProvider.select((state) => state.mode),
     );
+    final colors = ZolnitColors.of(context);
+    final modeLabel = Text(
+      text.zolnitConnectionModeLabel,
+      style: zolnitText(context, 13, weight: FontWeight.w600),
+    );
+    final options = ZolnitSegmented<Mode>(
+      expanded: true,
+      homeTrack: true,
+      value: ready ? mode : null,
+      options: [
+        (Mode.rule, text.zolnitModeSmart),
+        (Mode.global, text.zolnitModeGlobal),
+      ],
+      onChanged: ready && !_pending ? (next) => unawaited(_change(next)) : null,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ZolnitSegmented<Mode>(
-          expanded: true,
-          value: ready ? mode : null,
-          options: [
-            (Mode.rule, text.zolnitModeSmart),
-            (Mode.global, text.zolnitModeGlobal),
-          ],
-          onChanged: ready && !_pending
-              ? (next) => unawaited(_change(next))
-              : null,
+        Divider(height: 1, color: colors.line(.16)),
+        const SizedBox(height: 8),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final textSize = MediaQuery.textScalerOf(context).scale(14);
+            if (constraints.maxWidth >= 275 && textSize <= 17) {
+              return Row(
+                children: [
+                  Expanded(child: modeLabel),
+                  const SizedBox(width: 10),
+                  SizedBox(width: 175, child: options),
+                ],
+              );
+            }
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 6,
+              children: [modeLabel, options],
+            );
+          },
         ),
         if (_failed) ...[
           Text(
@@ -833,11 +1028,23 @@ class _SelectedRow extends ConsumerWidget {
                         size: skin.desktop ? 31 : 38,
                       ),
                       const SizedBox(width: 11),
-                      Flexible(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            Text(
+                              selection.chosen
+                                  ? text.zolnitCurrentSelection
+                                  : text.zolnitSelectServer,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: zolnitText(
+                                context,
+                                11,
+                                color: colors.muted,
+                              ),
+                            ),
                             Text(
                               selection.chosen
                                   ? selection.title ??
@@ -847,35 +1054,26 @@ class _SelectedRow extends ConsumerWidget {
                               overflow: TextOverflow.ellipsis,
                               style: zolnitText(
                                 context,
-                                12,
+                                14,
                                 weight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(height: 2),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    '${selection.chosen ? text.zolnitCurrentSelection : text.zolnitSelectServer}${latency != null && latency > 0 ? ' · ${_latencyText(latency)}' : ''}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: zolnitText(
-                                      context,
-                                      11,
-                                      color: colors.muted,
-                                    ),
-                                  ),
-                                ),
-                                GlyphIcon(
-                                  AppGlyphs.chevronForward,
-                                  size: 16,
-                                  color: colors.muted,
-                                ),
-                              ],
-                            ),
                           ],
                         ),
+                      ),
+                      if (latency != null && latency > 0)
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(start: 6),
+                          child: Text(
+                            _latencyText(latency),
+                            style: zolnitText(context, 12, color: colors.muted),
+                          ),
+                        ),
+                      const SizedBox(width: 6),
+                      GlyphIcon(
+                        AppGlyphs.chevronForward,
+                        size: 14,
+                        color: colors.muted,
                       ),
                     ],
                   ),
@@ -883,45 +1081,6 @@ class _SelectedRow extends ConsumerWidget {
         ),
         if (connected) ...[const SizedBox(width: 12), speed],
       ],
-    );
-  }
-}
-
-class _StatusDot extends StatelessWidget {
-  const _StatusDot({required this.phase, required this.syncing});
-
-  final ZolnitConnectionPhase phase;
-  final bool syncing;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = ZolnitColors.of(context);
-    final (color, glyph) = syncing
-        ? (colors.accent, AppGlyphs.refresh)
-        : switch (phase) {
-            ZolnitConnectionPhase.connected => (
-              Theme.of(context).colorScheme.success,
-              AppGlyphs.check,
-            ),
-            ZolnitConnectionPhase.connecting => (
-              colors.accent,
-              AppGlyphs.refresh,
-            ),
-            ZolnitConnectionPhase.unavailable => (
-              const Color(0xffb86e4b),
-              AppGlyphs.warning,
-            ),
-            _ => (colors.muted, AppGlyphs.power),
-          };
-    return DecoratedBox(
-      decoration: ShapeDecoration(
-        color: color.withValues(alpha: 0.15),
-        shape: AppShape.circle,
-      ),
-      child: SizedBox.square(
-        dimension: 64,
-        child: Center(child: GlyphIcon(glyph, size: 32, color: color)),
-      ),
     );
   }
 }
@@ -935,7 +1094,6 @@ class _PlanStrip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = context.appLocalizations;
-    final skin = ZolnitSkin.of(context);
     final colors = ZolnitColors.of(context);
     final current = usage;
     final expired =
@@ -945,84 +1103,80 @@ class _PlanStrip extends StatelessWidget {
     final active = current != null && current.hasPlan && !expired;
     final planName = current?.planName ?? text.zolnitNoPlan;
     final days = current?.daysLeftAt(DateTime.now());
-    final remaining = (current?.totalBytes ?? 0) > 0
-        ? formatBytes(current?.remainingBytes)
-        : null;
+    final remaining = current?.remainingBytes;
+    final used = current?.fraction;
     return Material(
       color: Colors.transparent,
       child: InkWell(
-        customBorder: AppShape.all(skin.tileCorner),
+        customBorder: AppShape.all(AppCorner.md),
         onTap: onPlans,
-        child: ZolnitCard(
-          corner: skin.tileCorner,
-          padding: EdgeInsets.symmetric(
-            horizontal: skin.desktop ? 20 : 18,
-            vertical: skin.desktop ? 14 : 16,
-          ),
-          child: Row(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(4, 7, 4, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 8,
             children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                spacing: 10,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Flexible(
-                          child: Text(
-                            planName,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: zolnitText(
-                              context,
-                              skin.desktop ? 13 : 14,
-                              weight: FontWeight.w600,
-                            ),
+                        Text(
+                          planName,
+                          style: zolnitText(
+                            context,
+                            14,
+                            weight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        ZolnitPill(
-                          label: active
-                              ? text.zolnitStatusActive
-                              : text.zolnitStatusNoPlan,
-                        ),
+                        if (days != null || !active)
+                          Text(
+                            days == null
+                                ? text.zolnitStatusNoPlan
+                                : text.zolnitDaysLeftLabel(days),
+                            style: zolnitText(context, 11, color: colors.muted),
+                          ),
                       ],
                     ),
-                    if (days != null || remaining != null) ...[
-                      const SizedBox(height: 4),
-                      Wrap(
-                        spacing: 10,
-                        runSpacing: 4,
-                        children: [
-                          if (remaining != null)
-                            Text(
-                              '${remaining.value} ${remaining.unit} ${text.zolnitTrafficLeftShort}',
+                  ),
+                  if (remaining != null)
+                    Flexible(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '${text.zolnitTrafficLeftShort} ',
                               style: zolnitText(
                                 context,
-                                skin.desktop ? 11 : 12,
+                                11,
                                 color: colors.muted,
                               ),
                             ),
-                          if (days != null)
-                            Text(
-                              text.zolnitDaysLeftLabel(days),
-                              style: zolnitText(
-                                context,
-                                skin.desktop ? 11 : 12,
-                                color: colors.muted,
-                              ),
-                            ),
-                        ],
+                            TextSpan(text: '${formatBytes(remaining)}'),
+                          ],
+                        ),
+                        textAlign: TextAlign.end,
+                        style: zolnitText(context, 18, weight: FontWeight.w700),
                       ),
-                    ],
-                  ],
+                    )
+                  else
+                    GlyphIcon(
+                      AppGlyphs.chevronForward,
+                      size: 16,
+                      color: colors.muted,
+                    ),
+                ],
+              ),
+              if (used != null && (current?.totalBytes ?? 0) > 0)
+                ZolnitUsageBar(
+                  fraction: 1 - used,
+                  height: 3,
+                  foreground: colors.accentStrong,
+                  background: colors.line(.18),
                 ),
-              ),
-              const SizedBox(width: 8),
-              GlyphIcon(
-                AppGlyphs.chevronForward,
-                size: 16,
-                color: colors.muted,
-              ),
             ],
           ),
         ),

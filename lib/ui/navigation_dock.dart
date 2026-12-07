@@ -312,14 +312,18 @@ class NavigationDock extends StatelessWidget {
     required this.destinations,
     required this.selectedIndex,
     required this.onSelected,
+    this.clearGlass = false,
+    this.maxWidth,
   });
 
   final List<NavigationDockDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final bool clearGlass;
+  final double? maxWidth;
 
-  static double heightOf(BuildContext context) {
-    return _barHeight +
+  static double heightOf(BuildContext context, {bool compact = false}) {
+    return (compact ? 54 : _barHeight) +
         MediaQuery.textScalerOf(context).scale(_labelSize) -
         _labelSize;
   }
@@ -328,12 +332,12 @@ class NavigationDock extends StatelessWidget {
       math.max(_edgeMargin, MediaQuery.paddingOf(context).bottom);
 
   /// The room content scrolling under the dock leaves at its foot.
-  static double insetOf(BuildContext context) =>
-      heightOf(context) + _bottomMarginOf(context);
+  static double insetOf(BuildContext context, {bool compact = false}) =>
+      heightOf(context, compact: compact) + _bottomMarginOf(context);
 
   @override
   Widget build(BuildContext context) {
-    final height = heightOf(context);
+    final height = heightOf(context, compact: clearGlass);
     final dock = Padding(
       padding: EdgeInsets.fromLTRB(
         _edgeMargin,
@@ -352,15 +356,18 @@ class NavigationDock extends StatelessWidget {
                 child: _HitSlop(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxWidth: destinations.length >= _fullWidthCount
-                          ? double.infinity
-                          : destinations.length * _maxItemExtent +
-                                _barPadding * 4,
+                      maxWidth:
+                          maxWidth ??
+                          (destinations.length >= _fullWidthCount
+                              ? double.infinity
+                              : destinations.length * _maxItemExtent +
+                                    _barPadding * 4),
                     ),
                     child: FloatingNavigationBar(
                       destinations: destinations,
                       selectedIndex: selectedIndex,
                       onSelected: onSelected,
+                      clearGlass: clearGlass,
                     ),
                   ),
                 ),
@@ -757,11 +764,13 @@ class FloatingNavigationBar extends StatefulWidget {
     required this.destinations,
     required this.selectedIndex,
     required this.onSelected,
+    this.clearGlass = false,
   });
 
   final List<NavigationDockDestination> destinations;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final bool clearGlass;
 
   @override
   State<FloatingNavigationBar> createState() => _FloatingNavigationBarState();
@@ -1151,7 +1160,19 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
         LiquidGlassScope.qualityOf(context) == LiquidGlassQuality.ultra;
     final bar = _DockSurface(
       glass: glass,
-      style: LiquidGlassStyle.pill(colorScheme),
+      style: widget.clearGlass
+          ? LiquidGlassStyle(
+              tint: colorScheme.brightness == Brightness.dark
+                  ? const Color(0x36101213)
+                  : const Color(0x2BFFFFFF),
+              saturation: .48,
+              blur: 4,
+              bevel: 12,
+              refraction: 26,
+              hairline: .36,
+              rim: .58,
+            )
+          : LiquidGlassStyle.pill(colorScheme),
       shadows: ultra ? dockGlassShadows(colorScheme) : const [],
       glow: _touchGlow,
       child: Material(
@@ -1217,6 +1238,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                                 labelOverflows:
                                     labels[index].width * labelScale > room,
                                 onActivate: () => widget.onSelected(index),
+                                outline: widget.clearGlass,
                               ),
                             ),
                         ],
@@ -1234,6 +1256,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
                               rect: lensRect(),
                               lift: _lift.value,
                               glass: glass,
+                              clearGlass: widget.clearGlass,
                             ),
                           ),
                         if (widget.destinations.isNotEmpty)
@@ -1325,7 +1348,12 @@ class _HoverHighlight extends StatelessWidget {
 }
 
 class _Lens extends StatelessWidget {
-  const _Lens({required this.rect, required this.lift, required this.glass});
+  const _Lens({
+    required this.rect,
+    required this.lift,
+    required this.glass,
+    required this.clearGlass,
+  });
 
   final Rect rect;
   final double lift;
@@ -1334,6 +1362,7 @@ class _Lens extends StatelessWidget {
   /// mode as iOS's tab bar marks its selection, and clears as it lifts into
   /// the [_GlassLens].
   final bool glass;
+  final bool clearGlass;
 
   @override
   Widget build(BuildContext context) {
@@ -1341,7 +1370,9 @@ class _Lens extends StatelessWidget {
     final lifted = lift.clamp(0.0, 1.0);
     final tone = colorScheme.brightness == Brightness.dark ? 4.0 : 90.0;
     final hct = Hct.fromInt(colorScheme.secondary.toARGB32())..tone = tone;
-    final platter = Color(hct.toInt()).withValues(alpha: 0.85);
+    final platter = clearGlass
+        ? Colors.white.withValues(alpha: tone == 4 ? .16 : .37)
+        : Color(hct.toInt()).withValues(alpha: .85);
     return PositionedDirectional(
       start: rect.left,
       top: rect.top,
@@ -1357,7 +1388,15 @@ class _Lens extends StatelessWidget {
                     colorScheme,
                   ).next.colorOf(colorScheme),
                 ),
-          shape: AppShape.full,
+          shape: clearGlass && glass
+              ? AppShape.full.copyWith(
+                  side: BorderSide(
+                    color: Colors.white.withValues(
+                      alpha: (tone == 4 ? .18 : .54) * (1 - lifted),
+                    ),
+                  ),
+                )
+              : AppShape.full,
         ),
       ),
     );
@@ -1507,6 +1546,7 @@ class _FloatingBarItem extends StatefulWidget {
     required this.labelHeight,
     required this.labelOverflows,
     required this.onActivate,
+    required this.outline,
   });
 
   final NavigationDockDestination destination;
@@ -1525,6 +1565,7 @@ class _FloatingBarItem extends StatefulWidget {
   final double labelHeight;
   final bool labelOverflows;
   final VoidCallback onActivate;
+  final bool outline;
 
   @override
   State<_FloatingBarItem> createState() => _FloatingBarItemState();
@@ -1574,9 +1615,9 @@ class _FloatingBarItemState extends State<_FloatingBarItem> {
           children: [
             GlyphIcon(
               widget.destination.glyph,
-              size: _iconSize,
+              size: widget.outline ? 18 : _iconSize,
               color: color,
-              fill: 1,
+              fill: widget.outline ? 0 : 1,
             ),
             const SizedBox(height: _labelGap),
             SizedBox(

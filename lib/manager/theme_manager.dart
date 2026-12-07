@@ -190,17 +190,28 @@ class _LiquidGlassSetting extends ConsumerWidget {
     final mode = ref.watch(
       themeSettingProvider.select((state) => state.liquidGlass),
     );
-    return LiquidGlassScope(
-      enabled: mode != LiquidGlassMode.none,
-      quality: mode == LiquidGlassMode.ultra
-          ? LiquidGlassQuality.ultra
-          : LiquidGlassQuality.standard,
-      child: LiquidGlassHost(
-        enabled: mode != LiquidGlassMode.none,
-        child: child,
-      ),
+    final enabled =
+        mode != LiquidGlassMode.none && !MediaQuery.highContrastOf(context);
+    if (!enabled || !(system.isIOS || system.isMacOS)) {
+      return _scope(mode, enabled);
+    }
+    return StreamBuilder<bool>(
+      stream: _appleTransparency,
+      builder: (context, snapshot) => _scope(mode, snapshot.data != true),
     );
   }
+
+  static final _appleTransparency = const EventChannel(
+    'com.zolmid.zolnit/glass_accessibility',
+  ).receiveBroadcastStream().map((value) => value == true).distinct();
+
+  Widget _scope(LiquidGlassMode mode, bool enabled) => LiquidGlassScope(
+    enabled: enabled,
+    quality: mode == LiquidGlassMode.ultra
+        ? LiquidGlassQuality.ultra
+        : LiquidGlassQuality.standard,
+    child: LiquidGlassHost(enabled: enabled, child: child),
+  );
 }
 
 class _AppMediaQuery extends StatelessWidget {

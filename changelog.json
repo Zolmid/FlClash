@@ -2,6 +2,499 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.0.1",
+      "tag": "v2.0.1",
+      "date": "2026-12-07",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "c9dbdf4",
+              "scope": "ui",
+              "text": "The Connect button turns green when the VPN is connected and returns to blue after disconnecting."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "6246fd3",
+              "scope": "ios",
+              "text": "Fix in-app VPN connections on iOS when owned DNS and bundle routing are enabled."
+            },
+            {
+              "id": "d48fe35",
+              "scope": "ios",
+              "text": "Keep the latest VPN route when restarting from iOS Control Center or a widget."
+            },
+            {
+              "id": "6e6eb30",
+              "scope": "routing",
+              "text": "Restore automatic AI routing after manual selection when the current subscription still qualifies."
+            },
+            {
+              "id": "3641bac",
+              "scope": "routing",
+              "text": "Switch back to automatic after choosing a route manually on the All Routes screen."
+            },
+            {
+              "id": "97dab04",
+              "scope": "ui",
+              "text": "Fix broken corners and dark edge artifacts on the Connect and Account cards."
+            },
+            {
+              "id": "efa3509",
+              "scope": "network",
+              "text": "Fall back to another address when a login or subscription server accepts TCP but fails TLS."
+            },
+            {
+              "id": "27500b5",
+              "scope": "ui",
+              "text": "Refine the lighting and glass across the four main screens, and give the account overview separate management and renewal pages."
+            },
+            {
+              "id": "06a8da6",
+              "scope": "ui",
+              "text": "Rework the Connect, Routes, Plans, and Account screens with clearer glass, animated lighting, and a phone landscape layout."
+            },
+            {
+              "id": "9dc2499",
+              "scope": "ui",
+              "text": "Keep the connection page stable on phones and put the Help & support shortcut in the header."
+            },
+            {
+              "id": "59f522b",
+              "scope": "ui",
+              "text": "Improve the readability of selected regions in light mode and keep the connection page stationary when it fits."
+            },
+            {
+              "id": "70d83a4",
+              "scope": "ui",
+              "text": "Restore Liquid Glass and background lighting after upgrading. Refine the connection, routes, plans, and account screens and correct the connection tab icon."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.0.0",
+      "tag": "v2.0.0",
+      "date": "2026-12-03",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "4558f62",
+              "scope": "client",
+              "text": "Support two-factor verification during app sign-in. Passkey availability depends on website and app signing configuration."
+            },
+            {
+              "id": "93c5313",
+              "scope": "client",
+              "text": "Give the connection screen a clearer VPN status and quick actions."
+            },
+            {
+              "id": "820ab4a",
+              "scope": "client",
+              "text": "Redesign navigation and controls with an adaptive Liquid Glass layout for phones, tablets, and desktops."
+            },
+            {
+              "id": "ac866ec",
+              "scope": "client",
+              "text": "Add in-app support, hide failed routes, and retry unavailable plan quotes."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "f38159e",
+              "scope": "core",
+              "text": "Select owned HTTPS endpoints after verified TLS"
+            },
+            {
+              "id": "7b80c6b",
+              "scope": "client",
+              "text": "Keep home actions reachable on short displays"
+            },
+            {
+              "id": "fd2f6ac",
+              "scope": "client",
+              "text": "Restore reachable servers to the routes list"
+            },
+            {
+              "id": "945a0fd",
+              "text": "Discover nested plugin tests"
+            },
+            {
+              "id": "0a18978",
+              "text": "Defer page polling until after activation frame"
+            },
+            {
+              "id": "61b86db",
+              "scope": "client",
+              "text": "Stop support handoff when the app session is rejected"
+            },
+            {
+              "id": "8ba8e17",
+              "scope": "client",
+              "text": "Restore quick VPN controls and keep selected routes working across nested routing groups."
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "67edc6b",
+              "scope": "core",
+              "text": "Reuse secure connections for DNS lookups to the ZolNit service."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.26",
+      "tag": "v1.1.26",
+      "date": "2026-11-29",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "3ad58dc",
+              "scope": "client",
+              "text": "Add VPN connection and latency diagnostics, app usage statistics, and signed-in support from the app. Show feedback prompts for eligible accounts. When enabled, sampled Android and iOS replays show only the connection controls. Manage diagnostics in Settings."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.25",
+      "tag": "v1.1.25",
+      "date": "2026-11-29",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "e5256e1",
+              "scope": "client",
+              "text": "Add connection and latency diagnostics with an account settings control. Open the signed-in ZolNit help desk from the app and offer feedback when an eligible account reaches a subscription milestone."
+            }
+          ]
+        },
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "da1dc37",
+              "scope": "client",
+              "text": "Limit mobile session replay to the connection controls after a connection attempt."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.24",
+      "tag": "v1.1.24",
+      "date": "2026-11-28",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "bdc7863",
+              "scope": "client",
+              "text": "Improve Windows Core cleanup and Android VPN restart handling; refresh routing caches after configuration changes. Make backups and rule-set updates more reliable, protect build outputs on replacement failure, and prevent stale editor suggestions. Improve accessibility for node selection, password fields, error messages, invitations, and Android widgets."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.23",
+      "tag": "v1.1.23",
+      "date": "2026-11-27",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "449bc8d",
+              "scope": "ios",
+              "text": "Start the VPN from Control Center or a widget after a restart expires, even while ZolNit is suspended."
+            },
+            {
+              "id": "ba92c3f",
+              "scope": "client",
+              "text": "Restore desktop proxy settings after a failed connection. Retry support tickets in place and open the requested in-app link. Reduce repeated work in DNS lookups, inbox sync, connection history, and tray updates."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.22",
+      "tag": "v1.1.22",
+      "date": "2026-11-27",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "82356ea",
+              "scope": "connection",
+              "text": "Honor the latest quick control action while Android or iOS restarts the VPN."
+            },
+            {
+              "id": "07f2a4f",
+              "scope": "android",
+              "text": "Keep an accepted VPN restart running when Android closes the app interface."
+            },
+            {
+              "id": "fe1f3ef",
+              "scope": "network",
+              "text": "Restore desktop proxy settings after a failed connection or Core exit. On mobile, a newer stop request takes precedence over a restart."
+            },
+            {
+              "id": "402f20b",
+              "scope": "support",
+              "text": "Retry a support ticket that failed to load without leaving the page."
+            },
+            {
+              "id": "e25bd86",
+              "scope": "account",
+              "text": "Recover sign-in after registration and open the requested page when two in-app web links are selected."
+            },
+            {
+              "id": "718338b",
+              "scope": "macos",
+              "text": "Explain when the virtual network adapter requires an installed app and verify system proxy settings across network services."
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "212b0f0",
+              "scope": "tray",
+              "text": "Update only affected menu items as latency results arrive."
+            },
+            {
+              "id": "38f1b06",
+              "scope": "client",
+              "text": "Reduce repeated DNS lookups, inbox writes, and copying when connection history is full."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.21",
+      "tag": "v1.1.21",
+      "date": "2026-11-26",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "b5c58ea",
+              "scope": "macos",
+              "text": "Simplify the macOS menu bar by hiding internal routing groups for ZolNit subscriptions."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.20",
+      "tag": "v1.1.20",
+      "date": "2026-11-26",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "c508017",
+              "scope": "ios",
+              "text": "Start reliably from the widget or Control Center after the app has been idle or while settings refresh."
+            },
+            {
+              "id": "4479187",
+              "scope": "core",
+              "text": "Use the latest valid signed subscription when restarting the VPN from a widget or Control Center."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.19",
+      "tag": "v1.1.19",
+      "date": "2026-11-25",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "84ee47f",
+              "scope": "ci",
+              "text": "Restore VPN startup with signed subscriptions on iPhone and iPad and avoid false connection failures during startup."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.18",
+      "tag": "v1.1.18",
+      "date": "2026-11-25",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "b440ed3",
+              "scope": "ios",
+              "text": "Start the iPhone or iPad VPN with your current signed subscription, including on a fresh installation."
+            },
+            {
+              "id": "fd80bf4",
+              "scope": "client",
+              "text": "Show a connection error when VPN startup fails after subscription settings have loaded."
+            },
+            {
+              "id": "4067d24",
+              "scope": "ios",
+              "text": "Keep an iPhone or iPad connection attempt active while the previous VPN stop finishes."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.17",
+      "tag": "v1.1.17",
+      "date": "2026-11-25",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "2a2404f",
+              "scope": "ios",
+              "text": "End the wait when iOS stays disconnected after a VPN start request."
+            },
+            {
+              "id": "ad2d31e",
+              "scope": "ios",
+              "text": "Show a connection error when the iPhone or iPad VPN fails to start."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.16",
+      "tag": "v1.1.16",
+      "date": "2026-11-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "feat",
+          "entries": [
+            {
+              "id": "844a053",
+              "scope": "routing",
+              "text": "Use known Android and desktop apps as an additional signal in smart routing"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.15",
+      "tag": "v1.1.15",
+      "date": "2026-11-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "67a8148",
+              "scope": "routing",
+              "text": "Update the automatic service route as soon as it is selected and simplify manual routing controls"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "version": "1.1.14",
+      "tag": "v1.1.14",
+      "date": "2026-11-24",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "87092d4",
+              "scope": "ios",
+              "text": "Help iPhone and iPad connections recover after a network change."
+            },
+            {
+              "id": "e7c3815",
+              "scope": "ios",
+              "text": "Fix background renewal on iPhone and iPad when the signed subscription response is large."
+            }
+          ]
+        },
+        {
+          "type": "perf",
+          "entries": [
+            {
+              "id": "ec52be1",
+              "scope": "client",
+              "text": "Connect sooner when one IP address family is slow to respond, and refresh connections after switching networks."
+            },
+            {
+              "id": "93919fa",
+              "scope": "network",
+              "text": "Reuse HTTPS connections for ZolNit requests when the network and sign-in session match."
+            },
+            {
+              "id": "54d60b5",
+              "scope": "client",
+              "text": "Keep browsing responsive during line tests and measure your selected lines first."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "1.1.13",
       "tag": "v1.1.13",
       "date": "2026-11-24",

@@ -93,43 +93,6 @@ Map<HotAction, HotKeyAction> _trayHotKeys(Ref ref) {
   };
 }
 
-/// Measured delays of the proxies the tray lists, by group and then proxy
-/// name. Resolved like a proxy card, so a nested group shows its selection.
-@riverpod
-Map<String, Map<String, int>> trayDelays(Ref ref) {
-  final delayMap = ref.watch(delayDataSourceProvider);
-  if (delayMap.isEmpty) {
-    return const {};
-  }
-  final groups = ref.watch(currentGroupsStateProvider).value;
-  final allGroups = ref.watch(groupsProvider);
-  final selectedMap = ref.watch(selectedMapProvider);
-  final defaultTestUrl = ref.watch(
-    appSettingProvider.select((state) => state.testUrl),
-  );
-  final delays = <String, Map<String, int>>{};
-  for (final group in groups) {
-    final testUrl = group.testUrl.takeFirstValid([defaultTestUrl]);
-    final groupDelays = <String, int>{};
-    for (final proxy in group.all) {
-      final delay = computeProxyDelayState(
-        proxyName: proxy.name,
-        testUrl: testUrl,
-        groups: allGroups,
-        selectedMap: selectedMap,
-        delayMap: delayMap,
-      ).delay;
-      if (delay != 0) {
-        groupDelays[proxy.name] = delay;
-      }
-    }
-    if (groupDelays.isNotEmpty) {
-      delays[group.name] = groupDelays;
-    }
-  }
-  return delays;
-}
-
 @riverpod
 TrayTitleState trayTitleState(Ref ref) {
   final showTrayTitle = ref.watch(
@@ -166,12 +129,21 @@ bool shouldPatchSystemDns(Ref ref) {
   final authorizationState = ref.watch(authorizedTunEnableProvider);
   return isStart &&
       tunEnable &&
+      (!system.isDesktop ||
+          (ref.watch(coreStatusProvider) == CoreStatus.connected &&
+              ref.watch(desktopListenersReadyProvider))) &&
       authorizationState == TunAuthorizationState.authorized;
 }
 
 @riverpod
 SharedState sharedState(Ref ref) {
   ref.watch(loadedLocaleProvider);
+  final iosHandoff = ref.watch(iosSetupHandoffEnabledProvider);
+  final profile = ref.watch(currentProfileProvider);
+  final androidHandoff =
+      ref.watch(androidSetupHandoffEnabledProvider) &&
+      profile != null &&
+      isZolnitBundleProfile(profile);
   final currentProfile = ref.watch(
     currentProfileProvider.select(
       (state) => CurrentProfileSelectorState(
@@ -196,6 +168,10 @@ SharedState sharedState(Ref ref) {
   final selectedMap = currentProfile.selectedMap;
   final onlyStatisticsProxy = appSetting.onlyStatisticsProxy;
   final testUrl = appSetting.testUrl;
+  final handoff = iosHandoff || androidHandoff
+      ? ref.watch(mobileSetupHandoffProvider)
+      : null;
+  final services = handoff?.routingLease?['services'];
   return SharedState(
     currentProfileName: currentProfileName,
     onlyStatisticsProxy: onlyStatisticsProxy,
@@ -204,15 +180,37 @@ SharedState sharedState(Ref ref) {
     stopTip: currentAppLocalizations.stopVpn,
     startTip: currentAppLocalizations.startVpn,
     localNetworkTip: currentAppLocalizations.localNetworkDeniedTip,
-    setupParams: SetupParams(
-      routingObservation:
-          const bool.fromEnvironment('ZOLNIT_ROUTING_OBSERVATION')
-          ? true
-          : null,
-      selectedMap: selectedMap,
-      testUrl: testUrl,
-      skipCertVerify: !appSetting.checkCertificate,
-    ),
+    setupParams: handoff != null
+        ? handoff.copyWith(
+            selectedMap: {
+              if (iosHandoff)
+                ...ref
+                    .read(mobileSetupHandoffProvider.notifier)
+                    .currentSelections(handoff, selectedMap)
+              else ...{
+                ...handoff.selectedMap,
+                ...selectedMap,
+              },
+              for (final service in services is List ? services : const [])
+                if (service is Map && service['automaticGroup'] is String)
+                  service['automaticGroup'] as String: 'REJECT',
+            },
+          )
+        : androidHandoff
+        ? null
+        : SetupParams(
+            routingLease:
+                iosHandoff && profile != null && isZolnitBundleProfile(profile)
+                ? const {'signedDeviceId': 'unprepared'}
+                : null,
+            routingObservation:
+                const bool.fromEnvironment('ZOLNIT_ROUTING_OBSERVATION')
+                ? true
+                : null,
+            selectedMap: selectedMap,
+            testUrl: testUrl,
+            skipCertVerify: !appSetting.checkCertificate,
+          ),
     vpnOptions: ref.watch(vpnOptionsProvider).value,
     excludeSSIDs: ref.watch(excludeSSIDsProvider),
     alwaysOn: ref.watch(alwaysOnProvider),

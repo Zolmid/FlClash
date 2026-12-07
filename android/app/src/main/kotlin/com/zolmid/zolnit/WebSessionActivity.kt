@@ -82,29 +82,42 @@ class WebSessionActivity : Activity() {
             view.settings.allowFileAccess = false
             view.settings.allowContentAccess = false
             view.settings.javaScriptCanOpenWindowsAutomatically = false
+            val requiresProof = destination == "/#/ticket" || destination == "/#/profile"
+            var injected = false
+            val expected = "https://link.zolmid.com$destination"
+            fun finishOpen(ok: Boolean) {
+                if (!pending || isFinishing || isDestroyed) return
+                pending = false
+                report(if (ok) WebSessionService.DELIVERED else WebSessionService.FAILED)
+                if (!ok) finish()
+            }
             view.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val url = request.url
-                    if (pending && request.isForMainFrame && url.toString() != landing) {
-                        pending = false
-                        report(WebSessionService.FAILED)
-                        finish()
+                    if (pending && request.isForMainFrame && url.toString() != landing &&
+                        !(requiresProof && injected && url.toString() == expected)) {
+                        finishOpen(false)
                         return true
                     }
                     return url.scheme != "https" || url.host != "link.zolmid.com" || url.port !in listOf(-1, 443) || url.userInfo != null
                 }
                 override fun onPageFinished(view: WebView, url: String) {
-                    if (!pending || url != landing || view.url != landing) return
+                    if (!pending || view.url != url) return
+                    if (requiresProof && injected && url == expected) {
+                        view.evaluateJavascript("""(function(){try{const s=JSON.parse(localStorage.getItem('VUE_NAIVE_ACCESS_TOKEN')||'null');return location.href===${org.json.JSONObject.quote(expected)} && typeof s?.value==='string' && /^Bearer [A-Za-z0-9_]{40,128}$/.test(s.value) && Number.isSafeInteger(s.expire) && s.expire>Date.now() && s.expire<=Date.now()+31*60*1000}catch(_){return false}})()""") { value ->
+                            finishOpen(value == "true")
+                        }
+                        return
+                    }
+                    if (injected || url != landing) return
+                    injected = true
                     val args = JSONArray().put(code).put(destination).toString()
                     view.evaluateJavascript("(function(){if(window.top===window && window.location.href===" + org.json.JSONObject.quote(landing) + " && window.ZolNitWebSession && typeof window.ZolNitWebSession.accept==='function'){window.ZolNitWebSession.accept(...$args);return true}return false})()") { value ->
-                        if (!pending) return@evaluateJavascript
-                        pending = false
-                        report(if (value == "true") WebSessionService.DELIVERED else WebSessionService.FAILED)
-                        if (value != "true") finish()
+                        if (!requiresProof || value != "true") finishOpen(value == "true")
                     }
                 }
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                    if (pending && request.isForMainFrame) { pending = false; report(WebSessionService.FAILED); finish() }
+                    if (request.isForMainFrame) finishOpen(false)
                 }
             }
             val layout = LinearLayout(this).apply {
@@ -133,6 +146,6 @@ class WebSessionActivity : Activity() {
 
     companion object {
         const val landing = "https://link.zolmid.com/theme/ZolNit/app-login.html"
-        val destinations = setOf("/", "/#/dashboard", "/theme/ZolNit/downloads.html")
+        val destinations = setOf("/", "/#/dashboard", "/#/ticket", "/#/profile", "/theme/ZolNit/downloads.html")
     }
 }

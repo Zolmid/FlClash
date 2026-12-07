@@ -131,6 +131,8 @@ dependencies {
     implementation(project(":service"))
     implementation(project(":flutter_secure_storage"))
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
     implementation(project(":common"))
     implementation(project(":core"))
     implementation(libs.core.splashscreen)

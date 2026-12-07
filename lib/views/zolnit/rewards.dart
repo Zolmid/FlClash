@@ -10,6 +10,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import 'data.dart';
 import 'kit.dart';
+import 'glass.dart';
 import 'skin.dart';
 
 class ZolnitRewardsPage extends StatefulWidget {
@@ -483,9 +484,7 @@ class _ZolnitRewardsPageState extends State<ZolnitRewardsPage> {
           );
     if (widget.embedded) return body;
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: colors.paper,
-        surfaceTintColor: colors.paper,
+      appBar: ZolnitAppBar(
         leading: IconButton(
           tooltip: text.back,
           onPressed: () => Navigator.maybePop(context),

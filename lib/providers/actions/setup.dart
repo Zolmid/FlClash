@@ -64,6 +64,9 @@ class SetupAction extends _$SetupAction {
     ref.listen(coreStatusProvider, (_, _) {
       _coreRevision++;
       _acceptedUpdate = null;
+      if (system.isDesktop) {
+        ref.read(desktopListenersReadyProvider.notifier).setReady(false);
+      }
     });
     ref.listen(currentProfileIdProvider, (_, _) => _modeRevision++);
     ref.listen(appVisibleProvider, (_, _) => _syncRuntimeTicker());
@@ -179,19 +182,24 @@ class SetupAction extends _$SetupAction {
     }
   }
 
-  Future<void> restoreServiceState() async {
+  Future<void> restoreServiceState({bool duringStartup = false}) async {
     if (!system.isIOS ||
-        !ref.read(initProvider) ||
+        (!duringStartup && !ref.read(initProvider)) ||
         service?.tunnelState.value == TunnelState.pending) {
       return;
     }
-    await _adoptServiceState();
+    await _adoptServiceState(
+      timeout: duringStartup ? const Duration(seconds: 2) : null,
+    );
   }
 
-  Future<void> _adoptServiceState() async {
+  Future<void> _adoptServiceState({Duration? timeout}) async {
     final request = _latestRunRequest;
     final tunnelState = service?.tunnelState.value;
-    final startTime = await service?.getRunTime();
+    final runtime = service?.getRunTime();
+    final startTime = await (timeout == null
+        ? runtime
+        : runtime?.timeout(timeout));
     if (!ref.mounted ||
         !identical(request, _latestRunRequest) ||
         tunnelState != service?.tunnelState.value) {
@@ -233,6 +241,9 @@ class SetupAction extends _$SetupAction {
       previousStartTime: _startTime,
     );
     _latestRunRequest = request;
+    if (system.isDesktop) {
+      ref.read(desktopListenersReadyProvider.notifier).setReady(false);
+    }
     _setLocalRunning(running);
     if (request.initialize) {
       globalState.needInitStatus = false;
@@ -349,7 +360,22 @@ class SetupAction extends _$SetupAction {
       if (ref.read(safeModeProvider)) {
         return true;
       }
-      return _setListening(request.running, request: request);
+      final coreRevision = _coreRevision;
+      final answered = await _setListening(request.running, request: request);
+      if (system.isDesktop &&
+          _isCurrent(request) &&
+          coreRevision == _coreRevision) {
+        ref
+            .read(desktopListenersReadyProvider.notifier)
+            .setReady(
+              request.running &&
+                  answered &&
+                  !request.initialize &&
+                  _appliedInputs != null &&
+                  !_core.isApplyingConfiguration,
+            );
+      }
+      return answered;
     });
   }
 
@@ -407,7 +433,7 @@ class SetupAction extends _$SetupAction {
     } else {
       startState = null;
     }
-    final answered = await setCoreRunning(
+    Future<bool> dispatch() => setCoreRunning(
       running,
       foregroundVpnHelp: request?.foregroundVpnHelp ?? false,
       startState: startState,
@@ -416,6 +442,17 @@ class SetupAction extends _$SetupAction {
           ? null
           : (handle) => request.startHandle = handle,
     );
+    final answered =
+        startState != null && ref.read(iosSetupHandoffEnabledProvider)
+        ? await ref
+              .read(mobileSetupHandoffProvider.notifier)
+              .startAuthorized(
+                prepared: ref.read(mobileSetupHandoffProvider),
+                published: startState.setupParams,
+                isCurrent: isCurrent,
+                dispatch: dispatch,
+              )
+        : await dispatch();
     if (startState != null && !isCurrent()) return superseded();
     if (listenerManagedByService && !answered) {
       throw _unanswered(
@@ -452,8 +489,17 @@ class SetupAction extends _$SetupAction {
     if (!ref.read(isStartProvider)) {
       return;
     }
-    await setRunning(false);
-    await setRunning(true);
+    await withVpnRestartIntent(() async {
+      if (system.isMobile && !ref.read(safeModeProvider)) {
+        service?.preclaimRestartStop();
+      }
+      final stopping = setRunning(false);
+      final request = _latestRunRequest;
+      await stopping;
+      if (request != null && _isCurrent(request)) {
+        await setRunning(true);
+      }
+    });
   }
 
   void _rollbackRunning(_RunRequest request) {
@@ -525,12 +571,23 @@ class SetupAction extends _$SetupAction {
     );
     final identity = (params, core.configurationChanges.value, _coreRevision);
     if (_acceptedUpdate == identity) return;
+    final wasReady =
+        system.isDesktop && ref.read(desktopListenersReadyProvider);
+    final updateRunRequest = _latestRunRequest;
+    if (system.isDesktop) {
+      ref.read(desktopListenersReadyProvider.notifier).setReady(false);
+    }
     final message = await core.updateConfig(params);
     if (message.isNotEmpty) throw MessageException(message);
     if (ref.mounted &&
         identical(core.configurationChanges.value, identity.$2) &&
         _coreRevision == identity.$3) {
       _acceptedUpdate = identity;
+      if (wasReady &&
+          ref.read(isStartProvider) &&
+          identical(updateRunRequest, _latestRunRequest)) {
+        ref.read(desktopListenersReadyProvider.notifier).setReady(true);
+      }
     }
   }
 
@@ -1003,13 +1060,15 @@ class SetupAction extends _$SetupAction {
       case AuthorizeCode.none:
         authorizationNotifier.value = TunAuthorizationState.authorized;
         return true;
-      case AuthorizeCode.error:
+      case AuthorizeCode.error || AuthorizeCode.installLocation:
         authorizationNotifier.value = TunAuthorizationState.none;
         ref
             .read(patchClashConfigProvider.notifier)
             .update((state) => state.copyWith.tun(enable: false));
         dialogs.showNotifier(
-          currentAppLocalizations.tunAuthorizationFailed,
+          code == AuthorizeCode.installLocation
+              ? currentAppLocalizations.tunRequiresInstalledApp
+              : currentAppLocalizations.tunAuthorizationFailed,
           level: MessageLevel.error,
         );
         return true;
@@ -1066,6 +1125,8 @@ class SetupAction extends _$SetupAction {
     );
     ref.read(builtProfileTunProvider.notifier).value = null;
     var completed = false;
+    SetupParams? preparedHandoff;
+    SetupParams? androidHandoff;
     try {
       SetupState? setupState;
       final realProfile = await globalState.safeRun(() async {
@@ -1103,6 +1164,18 @@ class SetupAction extends _$SetupAction {
               );
             }()
           : rawSetupParams;
+      if (system.isIOS) {
+        if (!ref
+            .read(mobileSetupHandoffProvider.notifier)
+            .prepare(setupParams, profileId: profile?.id)) {
+          throw const ClientFailure('superseded');
+        }
+        preparedHandoff = setupParams;
+      } else if (profile != null &&
+          isZolnitBundleProfile(profile) &&
+          ref.read(androidSetupHandoffEnabledProvider)) {
+        androidHandoff = setupParams;
+      }
       final inputs = switch (setupState) {
         final state? when !profileFailed => (
           state,
@@ -1160,6 +1233,11 @@ class SetupAction extends _$SetupAction {
               await appPath.ensureProviderDirs(profileId);
             }
 
+            final setupCoreRevision = _coreRevision;
+            final setupRunRequest = _latestRunRequest;
+            if (system.isDesktop) {
+              ref.read(desktopListenersReadyProvider.notifier).setReady(false);
+            }
             final message = await _core.setupConfig(
               params: setupParams,
               preloadInvoke: listenerManagedByService ? null : preloadInvoke,
@@ -1168,6 +1246,13 @@ class SetupAction extends _$SetupAction {
               globalState.lastConfigCounts = configCountsOf(const {});
               await globalState.safeRun(() => onUpdated?.call());
               throw MessageException(message);
+            }
+            if (system.isDesktop &&
+                ref.mounted &&
+                ref.read(isStartProvider) &&
+                identical(setupRunRequest, _latestRunRequest) &&
+                setupCoreRevision == _coreRevision) {
+              ref.read(desktopListenersReadyProvider.notifier).setReady(true);
             }
             if (listenerManagedByService) {
               await preloadInvoke?.call();
@@ -1193,12 +1278,28 @@ class SetupAction extends _$SetupAction {
         Error.throwWithStackTrace(handoffFailure!.$1, handoffFailure!.$2);
       }
       if (setupFailed || profileFailed) {
+        if (system.isIOS) {
+          ref.read(mobileSetupHandoffProvider.notifier).clear(preparedHandoff);
+        }
         ref.read(zolnitRoutingProvider).clear();
         return _SetupTaskResult.failed;
       }
       completed = true;
       return _SetupTaskResult.completed;
     } finally {
+      if (completed &&
+          androidHandoff != null &&
+          ref.mounted &&
+          ref
+              .read(mobileSetupHandoffProvider.notifier)
+              .prepare(androidHandoff, profileId: profile?.id)) {
+        try {
+          await preferences.saveShareState(ref.read(sharedStateProvider));
+        } catch (_) {}
+      }
+      if (!completed && system.isIOS) {
+        ref.read(mobileSetupHandoffProvider.notifier).clear(preparedHandoff);
+      }
       if (!completed &&
           identical(
             ref.read(builtProfileTunProvider)?.generation,

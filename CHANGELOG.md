@@ -1,5 +1,152 @@
 # Changelog
 
+## v2.0.1 (2026-12-07)
+
+**Features**
+
+- **ui** The Connect button turns green when the VPN is connected and returns to blue after disconnecting. (c9dbdf4)
+
+**Bug Fixes**
+
+- **ios** Fix in-app VPN connections on iOS when owned DNS and bundle routing are enabled. (6246fd3)
+- **ios** Keep the latest VPN route when restarting from iOS Control Center or a widget. (d48fe35)
+- **routing** Restore automatic AI routing after manual selection when the current subscription still qualifies. (6e6eb30)
+- **routing** Switch back to automatic after choosing a route manually on the All Routes screen. (3641bac)
+- **ui** Fix broken corners and dark edge artifacts on the Connect and Account cards. (97dab04)
+- **network** Fall back to another address when a login or subscription server accepts TCP but fails TLS. (efa3509)
+- **ui** Refine the lighting and glass across the four main screens, and give the account overview separate management and renewal pages. (27500b5)
+- **ui** Rework the Connect, Routes, Plans, and Account screens with clearer glass, animated lighting, and a phone landscape layout. (06a8da6)
+- **ui** Keep the connection page stable on phones and put the Help & support shortcut in the header. (9dc2499)
+- **ui** Improve the readability of selected regions in light mode and keep the connection page stationary when it fits. (59f522b)
+- **ui** Restore Liquid Glass and background lighting after upgrading. Refine the connection, routes, plans, and account screens and correct the connection tab icon. (70d83a4)
+
+## v2.0.0 (2026-12-03)
+
+**Features**
+
+- **client** Support two-factor verification during app sign-in. Passkey availability depends on website and app signing configuration. (4558f62)
+- **client** Give the connection screen a clearer VPN status and quick actions. (93c5313)
+- **client** Redesign navigation and controls with an adaptive Liquid Glass layout for phones, tablets, and desktops. (820ab4a)
+- **client** Add in-app support, hide failed routes, and retry unavailable plan quotes. (ac866ec)
+
+**Bug Fixes**
+
+- **core** Select owned HTTPS endpoints after verified TLS (f38159e)
+- **client** Keep home actions reachable on short displays (7b80c6b)
+- **client** Restore reachable servers to the routes list (fd2f6ac)
+- Discover nested plugin tests (945a0fd)
+- Defer page polling until after activation frame (0a18978)
+- **client** Stop support handoff when the app session is rejected (61b86db)
+- **client** Restore quick VPN controls and keep selected routes working across nested routing groups. (8ba8e17)
+
+**Performance**
+
+- **core** Reuse secure connections for DNS lookups to the ZolNit service. (67edc6b)
+
+## v1.1.26 (2026-11-29)
+
+**Features**
+
+- **client** Add VPN connection and latency diagnostics, app usage statistics, and signed-in support from the app. Show feedback prompts for eligible accounts. When enabled, sampled Android and iOS replays show only the connection controls. Manage diagnostics in Settings. (3ad58dc)
+
+## v1.1.25 (2026-11-29)
+
+**Features**
+
+- **client** Add connection and latency diagnostics with an account settings control. Open the signed-in ZolNit help desk from the app and offer feedback when an eligible account reaches a subscription milestone. (e5256e1)
+
+**Bug Fixes**
+
+- **client** Limit mobile session replay to the connection controls after a connection attempt. (da1dc37)
+
+## v1.1.24 (2026-11-28)
+
+**Bug Fixes**
+
+- **client** Improve Windows Core cleanup and Android VPN restart handling; refresh routing caches after configuration changes. Make backups and rule-set updates more reliable, protect build outputs on replacement failure, and prevent stale editor suggestions. Improve accessibility for node selection, password fields, error messages, invitations, and Android widgets. (bdc7863)
+
+## v1.1.23 (2026-11-27)
+
+**Bug Fixes**
+
+- **ios** Start the VPN from Control Center or a widget after a restart expires, even while ZolNit is suspended. (449bc8d)
+- **client** Restore desktop proxy settings after a failed connection. Retry support tickets in place and open the requested in-app link. Reduce repeated work in DNS lookups, inbox sync, connection history, and tray updates. (ba92c3f)
+
+## v1.1.22 (2026-11-27)
+
+**Bug Fixes**
+
+- **connection** Honor the latest quick control action while Android or iOS restarts the VPN. (82356ea)
+- **android** Keep an accepted VPN restart running when Android closes the app interface. (07f2a4f)
+- **network** Restore desktop proxy settings after a failed connection or Core exit. On mobile, a newer stop request takes precedence over a restart. (fe1f3ef)
+- **support** Retry a support ticket that failed to load without leaving the page. (402f20b)
+- **account** Recover sign-in after registration and open the requested page when two in-app web links are selected. (e25bd86)
+- **macos** Explain when the virtual network adapter requires an installed app and verify system proxy settings across network services. (718338b)
+
+**Performance**
+
+- **tray** Update only affected menu items as latency results arrive. (212b0f0)
+- **client** Reduce repeated DNS lookups, inbox writes, and copying when connection history is full. (38f1b06)
+
+## v1.1.21 (2026-11-26)
+
+**Bug Fixes**
+
+- **macos** Simplify the macOS menu bar by hiding internal routing groups for ZolNit subscriptions. (b5c58ea)
+
+## v1.1.20 (2026-11-26)
+
+**Bug Fixes**
+
+- **ios** Start reliably from the widget or Control Center after the app has been idle or while settings refresh. (c508017)
+- **core** Use the latest valid signed subscription when restarting the VPN from a widget or Control Center. (4479187)
+
+## v1.1.19 (2026-11-25)
+
+**Bug Fixes**
+
+- **ci** Restore VPN startup with signed subscriptions on iPhone and iPad and avoid false connection failures during startup. (84ee47f)
+
+## v1.1.18 (2026-11-25)
+
+**Bug Fixes**
+
+- **ios** Start the iPhone or iPad VPN with your current signed subscription, including on a fresh installation. (b440ed3)
+- **client** Show a connection error when VPN startup fails after subscription settings have loaded. (fd80bf4)
+- **ios** Keep an iPhone or iPad connection attempt active while the previous VPN stop finishes. (4067d24)
+
+## v1.1.17 (2026-11-25)
+
+**Bug Fixes**
+
+- **ios** End the wait when iOS stays disconnected after a VPN start request. (2a2404f)
+- **ios** Show a connection error when the iPhone or iPad VPN fails to start. (ad2d31e)
+
+## v1.1.16 (2026-11-24)
+
+**Features**
+
+- **routing** Use known Android and desktop apps as an additional signal in smart routing (844a053)
+
+## v1.1.15 (2026-11-24)
+
+**Bug Fixes**
+
+- **routing** Update the automatic service route as soon as it is selected and simplify manual routing controls (67a8148)
+
+## v1.1.14 (2026-11-24)
+
+**Bug Fixes**
+
+- **ios** Help iPhone and iPad connections recover after a network change. (87092d4)
+- **ios** Fix background renewal on iPhone and iPad when the signed subscription response is large. (e7c3815)
+
+**Performance**
+
+- **client** Connect sooner when one IP address family is slow to respond, and refresh connections after switching networks. (ec52be1)
+- **network** Reuse HTTPS connections for ZolNit requests when the network and sign-in session match. (93919fa)
+- **client** Keep browsing responsive during line tests and measure your selected lines first. (54d60b5)
+
 ## v1.1.13 (2026-11-24)
 
 **Bug Fixes**

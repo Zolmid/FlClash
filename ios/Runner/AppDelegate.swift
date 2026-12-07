@@ -1,9 +1,13 @@
+import AuthenticationServices
 import Flutter
 import UIKit
 import WebKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
+  private var replayVisibility: ReplayVisibilityBridge?
+  private var passkeyBridge: AnyObject?
+  private let glassAccessibility = GlassAccessibilityStream()
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -15,15 +19,186 @@ import WebKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     ServiceChannel.register(with: engineBridge.applicationRegistrar.messenger())
     WebSessionBridge.register(engineBridge.applicationRegistrar.messenger())
+    replayVisibility = ReplayVisibilityBridge(engineBridge.applicationRegistrar.messenger())
+    if #available(iOS 16.0, *) {
+      passkeyBridge = ZolnitPasskeyBridge(engineBridge.applicationRegistrar.messenger())
+    }
+    FlutterEventChannel(
+      name: "com.zolmid.zolnit/glass_accessibility", binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    ).setStreamHandler(glassAccessibility)
+  }
+}
+
+@available(iOS 16.0, *)
+private final class ZolnitPasskeyBridge: NSObject, ASAuthorizationControllerDelegate,
+    ASAuthorizationControllerPresentationContextProviding {
+  private let channel: FlutterMethodChannel
+  private var controller: ASAuthorizationController?
+  private var completion: FlutterResult?
+  private weak var anchor: ASPresentationAnchor?
+  private let relyingParty = "link.zolmid.com"
+
+  init(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.zolmid.zolnit/passkey", binaryMessenger: messenger)
+    super.init()
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { result(false); return }
+      switch call.method {
+      case "available": result(self.available)
+      case "get": self.authorize(call.arguments, result)
+      default: result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  private var available: Bool { Bundle.main.bundleIdentifier == "com.zolmid.zolnit" }
+
+  private func authorize(_ arguments: Any?, _ result: @escaping FlutterResult) {
+    guard available, completion == nil,
+          let json = arguments as? String, json.utf8.count <= 8192,
+          let options = try? JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any],
+          options["rpId"] as? String == relyingParty,
+          options["userVerification"] as? String == "required",
+          let value = options["challenge"] as? String, value.count == 43,
+          let challenge = Data(base64Encoded: value.replacingOccurrences(of: "-", with: "+")
+            .replacingOccurrences(of: "_", with: "/") + "="),
+          challenge.count == 32,
+          let window = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene })
+            .filter({ $0.activationState == .foregroundActive }).flatMap(\.windows)
+            .first(where: \.isKeyWindow) else {
+      result(FlutterError(code: "unavailable", message: nil, details: nil))
+      return
+    }
+    let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: relyingParty)
+    let request = provider.createCredentialAssertionRequest(challenge: challenge)
+    request.userVerificationPreference = .required
+    let authorization = ASAuthorizationController(authorizationRequests: [request])
+    anchor = window
+    completion = result
+    controller = authorization
+    authorization.delegate = self
+    authorization.presentationContextProvider = self
+    authorization.performRequests()
+  }
+
+  func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
+    anchor ?? ASPresentationAnchor()
+  }
+
+  func authorizationController(controller: ASAuthorizationController, didCompleteWithAuthorization authorization: ASAuthorization) {
+    guard self.controller === controller else { return }
+    guard let proof = authorization.credential as? ASAuthorizationPlatformPublicKeyCredentialAssertion else {
+      finish(FlutterError(code: "unavailable", message: nil, details: nil))
+      return
+    }
+    func encode(_ data: Data) -> String {
+      data.base64EncodedString().replacingOccurrences(of: "+", with: "-")
+        .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    }
+    let id = encode(proof.credentialID)
+    let credential: [String: Any] = [
+      "id": id, "rawId": id, "type": "public-key",
+      "response": [
+        "clientDataJSON": encode(proof.rawClientDataJSON),
+        "authenticatorData": encode(proof.rawAuthenticatorData),
+        "signature": encode(proof.signature),
+        "userHandle": encode(proof.userID),
+      ],
+    ]
+    guard let data = try? JSONSerialization.data(withJSONObject: credential) else {
+      finish(FlutterError(code: "unavailable", message: nil, details: nil))
+      return
+    }
+    finish(String(decoding: data, as: UTF8.self))
+  }
+
+  func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+    guard self.controller === controller else { return }
+    let cancelled = (error as? ASAuthorizationError)?.code == .canceled
+    finish(FlutterError(code: cancelled ? "cancelled" : "unavailable", message: nil, details: nil))
+  }
+
+  private func finish(_ value: Any) {
+    let result = completion
+    completion = nil
+    controller = nil
+    anchor = nil
+    result?(value)
+  }
+}
+
+private final class GlassAccessibilityStream: NSObject, FlutterStreamHandler {
+    private var observer: NSObjectProtocol?
+
+    func onListen(withArguments arguments: Any?, eventSink events: @escaping FlutterEventSink) -> FlutterError? {
+        _ = onCancel(withArguments: nil)
+        events(UIAccessibility.isReduceTransparencyEnabled)
+        observer = NotificationCenter.default.addObserver(
+            forName: UIAccessibility.reduceTransparencyStatusDidChangeNotification, object: nil, queue: .main
+        ) { _ in events(UIAccessibility.isReduceTransparencyEnabled) }
+        return nil
+    }
+
+    func onCancel(withArguments arguments: Any?) -> FlutterError? {
+        if let observer { NotificationCenter.default.removeObserver(observer) }
+        observer = nil
+        return nil
+    }
+
+    deinit { _ = onCancel(withArguments: nil) }
+}
+
+private final class ReplayVisibilityBridge: NSObject {
+  private let channel: FlutterMethodChannel
+  private var armed = false
+
+  init(_ messenger: FlutterBinaryMessenger) {
+    channel = FlutterMethodChannel(name: "com.zolmid.zolnit/replay_visibility", binaryMessenger: messenger)
+    super.init()
+    NotificationCenter.default.addObserver(self, selector: #selector(revoke),
+      name: UIApplication.willResignActiveNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(revoke),
+      name: UIScene.willDeactivateNotification, object: nil)
+    NotificationCenter.default.addObserver(self, selector: #selector(revoke),
+      name: UIScreen.capturedDidChangeNotification, object: nil)
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self else { result(false); return }
+      guard call.method == "visible" else { result(FlutterMethodNotImplemented); return }
+      let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        .filter { $0.activationState == .foregroundActive }
+      guard UIApplication.shared.applicationState == .active, scenes.count == 1,
+            let window = scenes[0].windows.first(where: { $0.isKeyWindow }),
+            !window.screen.isCaptured,
+            let controller = window.rootViewController as? FlutterViewController,
+            controller.presentedViewController == nil else {
+        self.armed = false
+        result(false)
+        return
+      }
+      self.armed = true
+      result(true)
+    }
+  }
+
+  @objc private func revoke() {
+    guard armed else { return }
+    armed = false
+    channel.invokeMethod("revoke", arguments: nil)
+  }
+
+  deinit {
+    channel.setMethodCallHandler(nil)
+    NotificationCenter.default.removeObserver(self)
   }
 }
 
 private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptivePresentationControllerDelegate {
   private static let shared = WebSessionBridge()
   private let landing = "https://link.zolmid.com/theme/ZolNit/app-login.html"
-  private let destinations: Set<String> = ["/", "/#/dashboard", "/theme/ZolNit/downloads.html"]
+  private let destinations: Set<String> = ["/", "/#/dashboard", "/#/ticket", "/#/profile", "/theme/ZolNit/downloads.html"]
   private var controller: UIViewController?
   private var web: WKWebView?
+  private var authenticatedTarget: String?
   private var grant: (String, String)?
   private var openResult: FlutterResult?
   private var timeout: DispatchWorkItem?
@@ -65,6 +240,8 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
         shared.controller = vc
         shared.web = web
         shared.grant = (code, destination)
+        shared.authenticatedTarget = ["/#/ticket", "/#/profile"].contains(destination)
+          ? "https://link.zolmid.com" + destination : nil
         shared.openResult = result
         let timeout = DispatchWorkItem { [weak shared] in shared?.close() }
         shared.timeout = timeout
@@ -88,6 +265,7 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
 
   @objc private func close() {
     grant = nil
+    authenticatedTarget = nil
     timeout?.cancel()
     timeout = nil
     let pending = openResult
@@ -124,7 +302,8 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
   func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
                decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
     guard let url = action.request.url else { decisionHandler(.cancel); return }
-    if grant != nil && action.targetFrame?.isMainFrame == true && url.absoluteString != landing {
+    if action.targetFrame?.isMainFrame == true && url.absoluteString != landing &&
+      (grant != nil || (authenticatedTarget != nil && url.absoluteString != authenticatedTarget)) {
       decisionHandler(.cancel); close(); return
     }
     if webView.url?.absoluteString == "https://link.zolmid.com/theme/ZolNit/downloads.html",
@@ -143,11 +322,25 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
   }
 
   func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {
-    if grant != nil { close() }
+    if webView === web && openResult != nil { close() }
   }
 
   func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-    guard webView === web, webView.url?.absoluteString == landing, let value = grant,
+    guard webView === web, openResult != nil else { return }
+    if let target = authenticatedTarget, grant == nil,
+      webView.url?.absoluteString == target {
+      webView.evaluateJavaScript("(function(){try{const s=JSON.parse(localStorage.getItem('VUE_NAIVE_ACCESS_TOKEN')||'null');return location.href==='\(target)' && typeof s?.value==='string' && /^Bearer [A-Za-z0-9_]{40,128}$/.test(s.value) && Number.isSafeInteger(s.expire) && s.expire>Date.now() && s.expire<=Date.now()+31*60*1000}catch(_){return false}})()") { [weak self, weak webView] valid, error in
+        guard let self = self, webView === self.web, let result = self.openResult else { return }
+        guard error == nil && (valid as? Bool) == true else { self.close(); return }
+        self.authenticatedTarget = nil
+        self.timeout?.cancel()
+        self.timeout = nil
+        self.openResult = nil
+        result(true)
+      }
+      return
+    }
+    guard webView.url?.absoluteString == landing, let value = grant,
       let data = try? JSONSerialization.data(withJSONObject: [value.0, value.1]),
       let args = String(data: data, encoding: .utf8),
       let landingData = try? JSONSerialization.data(withJSONObject: [landing]),
@@ -156,6 +349,7 @@ private final class WebSessionBridge: NSObject, WKNavigationDelegate, UIAdaptive
     webView.evaluateJavaScript("(function(){if(window.top===window && window.location.href===\(landingArray)[0] && window.ZolNitWebSession && typeof window.ZolNitWebSession.accept==='function'){window.ZolNitWebSession.accept(...\(args));return true}return false})()") { [weak self, weak webView] value, error in
       guard let self = self, webView === self.web, let result = self.openResult else { return }
       if error != nil || (value as? Bool) != true { self.close(); return }
+      if self.authenticatedTarget != nil { return }
       self.timeout?.cancel()
       self.timeout = nil
       self.openResult = nil
