@@ -301,8 +301,10 @@ void _addDefaultAutomaticGroup(
   if (rules is! List) return;
   final defaults = {
     for (final rule in rules.whereType<String>())
-      if (rule.split(',').map((part) => part.trim()).toList()
-          case [final type, final name] when type.toUpperCase() == 'MATCH')
+      if (rule.split(',').map((part) => part.trim()).toList() case [
+        final type,
+        final name,
+      ] when type.toUpperCase() == 'MATCH')
         name,
   };
   if (defaults.length != 1 || reserved.contains(defaults.single)) return;
