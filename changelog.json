@@ -21,6 +21,11 @@
           "type": "fix",
           "entries": [
             {
+              "id": "6246fd3",
+              "scope": "ios",
+              "text": "Fix in-app VPN connections on iOS when owned DNS and bundle routing are enabled."
+            },
+            {
               "id": "d48fe35",
               "scope": "ios",
               "text": "Keep the latest VPN route when restarting from iOS Control Center or a widget."

@@ -8,6 +8,7 @@
 
 **Bug Fixes**
 
+- **ios** Fix in-app VPN connections on iOS when owned DNS and bundle routing are enabled. (6246fd3)
 - **ios** Keep the latest VPN route when restarting from iOS Control Center or a widget. (d48fe35)
 - **routing** Restore automatic AI routing after manual selection when the current subscription still qualifies. (6e6eb30)
 - **routing** Switch back to automatic after choosing a route manually on the All Routes screen. (3641bac)
