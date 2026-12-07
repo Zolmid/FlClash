@@ -108,7 +108,7 @@ func patchClientBundlePreferencesLocked(params *UpdateParams) {
 }
 
 func reuseClientBundleConfigurationLocked(params *SetupParams) bool {
-	if currentConfig == nil || clientBundleSetup == nil || params == nil ||
+	if currentConfig == nil || clientBundleSetup == nil || params == nil || params.tunnelStartup ||
 		params.RoutingLease == nil || clientBundleSetup.RoutingLease == nil {
 		return false
 	}
@@ -309,16 +309,22 @@ func applyPreparedClientBundleLocked(prepared *clientbundle.Prepared, previous *
 	}
 	params := *previous
 	params.SelectedMap = map[string]string{}
-	selectMu.Lock()
-	for name, proxy := range tunnel.AllProxies() {
-		if proxy == nil {
-			continue
+	if previous.tunnelStartup {
+		for name, selection := range previous.SelectedMap {
+			params.SelectedMap[name] = selection
 		}
-		if selector, ok := proxy.Adapter().(pickableGroup); ok {
-			params.SelectedMap[name] = selector.Now()
+	} else {
+		selectMu.Lock()
+		for name, proxy := range tunnel.AllProxies() {
+			if proxy == nil {
+				continue
+			}
+			if selector, ok := proxy.Adapter().(pickableGroup); ok {
+				params.SelectedMap[name] = selector.Now()
+			}
 		}
+		selectMu.Unlock()
 	}
-	selectMu.Unlock()
 	for _, service := range prepared.Services {
 		current := params.SelectedMap[service.ManualGroup]
 		valid := current == directProxyName

@@ -82,7 +82,20 @@ private actor Credentials: ClientBundleWritableCredentialStore {
     let hydrated = try JSONSerialization.jsonObject(with: runtime) as! [String: Any]
     precondition(NSDictionary(dictionary: hydrated["routing-lease"] as! [String: Any]) == NSDictionary(dictionary: lease))
     precondition(NSDictionary(dictionary: hydrated["owned-dns"] as! [String: Any]) == NSDictionary(dictionary: ownedDNS))
-    try runtime.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
+    let restart = payload["restartState"] as! [String: Any]
+    let restartSetup = restart["setupParams"] as! [String: Any]
+    let route = "zn.group.7d6c0940067f8441016b14eb"
+    precondition((hydrated["selected-map"] as? [String: String])?[route] == "zn.node.hysteria.8")
+    precondition((restartSetup["selected-map"] as? [String: String])?[route] == "zn.node.vless.7")
+    save(try JSONSerialization.data(withJSONObject: restart))
+    extensionStore.clearRunTime()
+    let restarted = PacketTunnelSharedStateStore(defaults: defaults, authorization: source)
+    var expectedRestart = restartSetup
+    expectedRestart["owned-dns"] = ownedDNS
+    try await equalRuntime(restarted, expectedRestart)
+    let restartedRuntime = try await restarted.loadRuntimeSetupParams()
+    try restartedRuntime.write(to: URL(fileURLWithPath: CommandLine.arguments[2]))
+    save(wire)
     let pinned = extensionStore.loadStartSnapshot()!
     let beforeLock = defaults.data(forKey: "extensionStartSnapshot")!
     await credentials.setLocked(true)

@@ -4,12 +4,14 @@ import (
 	"core/clientbundle"
 	"encoding/json"
 	"errors"
-	C "github.com/metacubex/mihomo/constant"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
+
+	C "github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/tunnel"
 )
 
 func TestIOSSerializedHandoffQuickSetup(t *testing.T) {
@@ -38,6 +40,8 @@ func TestIOSSerializedHandoffQuickSetup(t *testing.T) {
 		AccountID: "account-1", AccountGeneration: 1, SignedDeviceID: signedTestDevice, SignedSerial: 1,
 		SignedIntent: signedIntentForTest(t), ConfigurationDigest: "compiled-wire", RenewalOverlay: "{}",
 	})
+	restart := shared["restartState"].(map[string]any)["setupParams"].(map[string]any)
+	restart["routing-lease"] = setup["routing-lease"]
 	directory := t.TempDir()
 	input, output := filepath.Join(directory, "shared.json"), filepath.Join(directory, "runtime.json")
 	wire, _ = json.Marshal(shared)
@@ -58,6 +62,8 @@ func TestIOSSerializedHandoffQuickSetup(t *testing.T) {
 	defer func() { setupConfig, clientBundleApply = oldSetup, oldApply }()
 	previousConfig := currentConfig
 	t.Cleanup(func() { currentConfig = previousConfig })
+	previousProxies, previousProviders := tunnel.AllProxies(), tunnel.Providers()
+	t.Cleanup(func() { tunnel.UpdateProxies(previousProxies, previousProviders) })
 	validated := 0
 	validate := func(fromStore *clientbundle.Prepared, params *SetupParams) error {
 		if fromStore == nil {
@@ -86,6 +92,12 @@ func TestIOSSerializedHandoffQuickSetup(t *testing.T) {
 		}
 		if params.RoutingLease.SignedSerial != int64(validated+1) {
 			return errors.New("effective signed serial was not renewed")
+		}
+		tunnel.UpdateProxies(cfg.Proxies, cfg.Providers)
+		patchSelectGroup(params.SelectedMap)
+		policy, err := selectableGroup("zn.group.7d6c0940067f8441016b14eb")
+		if err != nil || policy.Now() != "zn.node.vless.7" {
+			return errors.New("external restart did not restore the latest route")
 		}
 		currentConfig = cfg
 		validated++
@@ -148,4 +160,5 @@ func TestIOSSerializedHandoffQuickSetup(t *testing.T) {
 		t.Fatalf("revoked subscription: %q validations=%d", result, validated)
 	}
 	t.Log("PASS widget cold start reprojects a valid subscription; expired and revoked subscriptions rejected")
+	t.Log("PASS external restart restores the latest route")
 }

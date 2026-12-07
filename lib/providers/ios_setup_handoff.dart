@@ -21,6 +21,8 @@ final mobileSetupHandoffProvider =
     NotifierProvider<MobileSetupHandoff, SetupParams?>(MobileSetupHandoff.new);
 
 class MobileSetupHandoff extends Notifier<SetupParams?> {
+  Map<String, String> _selectionsAtPreparation = const {};
+
   @override
   SetupParams? build() {
     ref.watch(
@@ -86,9 +88,23 @@ class MobileSetupHandoff extends Notifier<SetupParams?> {
         }
       }
     }
+    _selectionsAtPreparation = Map.of(profile?.selectedMap ?? const {});
     state = params;
     return true;
   }
+
+  Map<String, String> currentSelections(
+    SetupParams prepared,
+    Map<String, String> current,
+  ) => {
+    for (final entry in prepared.selectedMap.entries)
+      if (!_selectionsAtPreparation.containsKey(entry.key) ||
+          current.containsKey(entry.key))
+        entry.key: entry.value,
+    for (final entry in current.entries)
+      if (_selectionsAtPreparation[entry.key] != entry.value)
+        entry.key: entry.value,
+  };
 
   Future<bool> startAuthorized({
     required SetupParams? params,

@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/common/zolnit_native_renewal.dart';
+import 'package:fl_clash/manager/android_manager.dart' show serviceStateUpdate;
 import 'package:fl_clash/providers/zolnit_native_renewal.dart';
 import 'package:fl_clash/providers/zolnit_vault.dart';
 import 'package:fl_clash/models/models.dart';
@@ -146,12 +147,19 @@ void main() {
       when(() => session.addListener(any())).thenAnswer((call) {
         changed = call.positionalArguments.single as VoidCallback;
       });
+      const route = 'zn.group.7d6c0940067f8441016b14eb';
+      const routeA = 'zn.node.hysteria.8';
+      const routeB = 'zn.node.vless.7';
       final profile = Profile.custom(label: 'managed').copyWith(
         id: 1,
         zolnitAccountId: 'fixture-account',
         zolnitBundleId: 'bundle',
         zolnitOrigin: 'https://link.zolmid.com',
-        selectedMap: {'automatic': 'old-node'},
+        selectedMap: {
+          'automatic': 'old-node',
+          route: routeA,
+          'GLOBAL': 'DIRECT',
+        },
       );
       var dnsRequired = true;
       var configurations = 0;
@@ -191,7 +199,7 @@ void main() {
       final subscription = container.listen(sharedStateProvider, (_, _) {});
       addTearDown(subscription.close);
       const prepared = SetupParams(
-        selectedMap: {'automatic': 'REJECT'},
+        selectedMap: {'automatic': 'REJECT', route: routeA, 'GLOBAL': routeA},
         testUrl: 'https://example.invalid',
         routingLease: {
           'accountId': 'fixture-account',
@@ -202,6 +210,9 @@ void main() {
           'signedIntent': 3,
           'configurationDigest': 'fixture-digest',
           'bundleId': 'bundle',
+          'services': [
+            {'automaticGroup': 'automatic'},
+          ],
         },
       );
       container
@@ -251,14 +262,34 @@ void main() {
       });
       expect(await start, isTrue);
       expect(journal.value, isNot(contains('synthetic-fixture')));
+      final beforeSelection = container
+          .read(sharedStateProvider)
+          .copyWith(vpnOptions: options);
+      final profiles = container.read(profilesActionProvider.notifier);
+      profiles.updateCurrentSelectedMap(route, routeB);
+      profiles.updateCurrentSelectedMap('automatic', 'stale-auto-result');
       container
           .read(appSettingProvider.notifier)
           .update((state) => state.copyWith(testUrl: 'changed'));
-      await service.syncState(container.read(sharedStateProvider));
-      for (final payload in calls) {
-        expect(payload['setupParams'], prepared.toJson());
-        expect(jsonEncode(payload), isNot(contains('authorization')));
-      }
+      final afterSelection = container
+          .read(sharedStateProvider)
+          .copyWith(vpnOptions: options);
+      final update = serviceStateUpdate(
+        beforeSelection,
+        afterSelection,
+        isIOS: true,
+      );
+      expect(update, isNotNull);
+      await service.syncState(update!);
+      expect(calls.first['setupParams'], prepared.toJson());
+      expect(
+        calls.last['setupParams'],
+        prepared
+            .copyWith(selectedMap: {...prepared.selectedMap, route: routeB})
+            .toJson(),
+      );
+      expect(container.read(mobileSetupHandoffProvider), same(prepared));
+      expect(jsonEncode(calls), isNot(contains('authorization')));
       if (Platform.isMacOS) {
         final directory = await Directory.systemTemp.createTemp(
           'zn-handoff-wire.',
@@ -266,7 +297,9 @@ void main() {
         try {
           final wire = File('${directory.path}/shared.json');
           expect(calls.first['vpnOptions'], isA<Map>());
-          await wire.writeAsString(jsonEncode(calls.first));
+          await wire.writeAsString(
+            jsonEncode({...calls.first, 'restartState': calls.last}),
+          );
           final native = await Process.run('bash', [
             'tool/acceptance/ios_intents/run_setup_handoff.sh',
             wire.path,
@@ -277,6 +310,10 @@ void main() {
             reason: '${native.stdout}\n${native.stderr}',
           );
           expect(native.stdout, contains('PASS widget cold start reprojects'));
+          expect(
+            native.stdout,
+            contains('PASS external restart restores the latest route'),
+          );
         } finally {
           await directory.delete(recursive: true);
         }
