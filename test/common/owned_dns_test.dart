@@ -515,6 +515,151 @@ void main() {
   });
 
   test(
+    'the current network prefers its last working first-party TLS IP',
+    () async {
+      const certificate = 'test/fixtures/owned_dns_origin_cert.pem';
+      final context = SecurityContext()
+        ..useCertificateChain(certificate)
+        ..usePrivateKey('test/fixtures/update_tls_key.pem');
+      final broken = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      broken.listen((socket) => socket.destroy());
+      addTearDown(broken.close);
+      final healthy = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        context,
+      );
+      healthy.listen((request) {
+        request.response.headers.set(HttpHeaders.connectionHeader, 'close');
+        unawaited(request.response.close());
+      });
+      addTearDown(() => healthy.close(force: true));
+      final resolver = OwnedDnsResolver(
+        hosts: {'link.zolmid.com'},
+        lookup: (_) async => OwnedDnsAnswer(['192.0.2.1', '2001:db8::1'], 30),
+      );
+      final attempts = <String>[];
+      final client = resolver.createHttpClient(
+        context: SecurityContext(withTrustedRoots: false)
+          ..setTrustedCertificates(certificate),
+        startConnect: (address, _) {
+          attempts.add(address.address);
+          return Socket.startConnect(
+            InternetAddress.loopbackIPv4,
+            address.type == InternetAddressType.IPv4
+                ? broken.port
+                : healthy.port,
+          );
+        },
+      );
+      addTearDown(() => client.close(force: true));
+
+      Future<void> connect() async {
+        final request = await client.getUrl(Uri.https('link.zolmid.com', '/'));
+        request.persistentConnection = false;
+        final response = await request.close();
+        expect(response.statusCode, HttpStatus.ok);
+        await response.drain<void>();
+      }
+
+      await connect();
+      expect(attempts, ['192.0.2.1', '2001:db8::1']);
+      attempts.clear();
+      await connect();
+      expect(attempts, ['2001:db8::1']);
+      resolver.clear();
+      attempts.clear();
+      await connect();
+      expect(attempts, ['192.0.2.1', '2001:db8::1']);
+    },
+  );
+
+  test(
+    'origin lookup follows exhausted edge connections and never resends HTTP',
+    () async {
+      const certificate = 'test/fixtures/owned_dns_origin_cert.pem';
+      final serverContext = SecurityContext()
+        ..useCertificateChain(certificate)
+        ..usePrivateKey('test/fixtures/update_tls_key.pem');
+      final trusted = SecurityContext(withTrustedRoots: false)
+        ..setTrustedCertificates(certificate);
+      const edgeV4 = '192.0.2.1';
+      const edgeV6 = '2001:db8::1';
+      const origin = '192.0.2.2';
+      final server = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        serverContext,
+      );
+      addTearDown(() => server.close(force: true));
+      final requests = <String>[];
+      var status = HttpStatus.serviceUnavailable;
+      server.listen((request) async {
+        expect(
+          request.headers.value(HttpHeaders.hostHeader),
+          'link.zolmid.com',
+        );
+        requests.add(await utf8.decoder.bind(request).join());
+        request.response.statusCode = status;
+        request.response.headers.set(HttpHeaders.connectionHeader, 'close');
+        await request.response.close();
+      });
+
+      var edgeAvailable = true;
+      final dialOrder = <String>[];
+      final resolver = OwnedDnsResolver(
+        hosts: {'link.zolmid.com'},
+        lookup: (_) async => OwnedDnsAnswer([edgeV4, edgeV6], 30),
+      );
+      final client = resolver.createHttpClient(
+        context: trusted,
+        originLookup: () async {
+          dialOrder.add('lookup');
+          return OwnedDnsOriginRoute(
+            answer: OwnedDnsAnswer([origin], 30),
+            port: 18443,
+            clientContext: trusted,
+          );
+        },
+        startConnect: (address, port) {
+          dialOrder.add(address.address);
+          expect(port, address.address == origin ? 18443 : 443);
+          if (address.address != origin && !edgeAvailable) {
+            throw const SocketException('edge is unreachable');
+          }
+          return Socket.startConnect(InternetAddress.loopbackIPv4, server.port);
+        },
+      );
+      addTearDown(() => client.close(force: true));
+
+      Future<int> login(String requestBody) async {
+        final request = await client.postUrl(
+          Uri.https('link.zolmid.com', '/api/v1/passport/auth/login'),
+        );
+        request.persistentConnection = false;
+        request.write(requestBody);
+        final response = await request.close();
+        await response.drain<void>();
+        return response.statusCode;
+      }
+
+      expect(await login('edge'), HttpStatus.serviceUnavailable);
+      expect(dialOrder, [edgeV4]);
+      expect(requests, ['edge']);
+      edgeAvailable = false;
+      status = HttpStatus.ok;
+      dialOrder.clear();
+      expect(await login('origin'), HttpStatus.ok);
+      expect(dialOrder, [edgeV4, edgeV6, 'lookup', origin]);
+      expect(requests, ['edge', 'origin']);
+      expect(
+        (await resolver.resolve('link.zolmid.com')).map((ip) => ip.address),
+        [edgeV4, edgeV6],
+      );
+    },
+  );
+
+  test(
     'IP dial keeps original Host and rejects invalid TLS identity',
     () async {
       final context = SecurityContext()
