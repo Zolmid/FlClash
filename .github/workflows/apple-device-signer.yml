@@ -165,6 +165,7 @@ jobs:
         if: env.OPERATION == 'archive' && steps.resume.outputs.prepared == 'false'
         env:
           CORE_SHA: ${{ vars.APPLE_DEVICE_SIGNER_CORE_SHA }}
+          ZOLNIT_ORIGIN_HTTPDNS_IP: ${{ secrets.ZOLNIT_ORIGIN_HTTPDNS_IP }}
         run: |
           set -euo pipefail
           signer="$ZOLNIT_TOOLS_DIR/tool/apple_distribution/device_signer.py"
@@ -174,6 +175,18 @@ jobs:
             --source-tag "$SOURCE_TAG" \
             --source-sha "$ZOLNIT_SOURCE_SHA" \
             --distribution release-testing
+          python3 - "$ZOLNIT_SOURCE_DIR/env.json" <<'PY'
+          import ipaddress, json, os, sys
+          from pathlib import Path
+
+          bootstrap = ipaddress.ip_address(os.environ.get('ZOLNIT_ORIGIN_HTTPDNS_IP', ''))
+          if not bootstrap.is_global or bootstrap.is_multicast:
+              raise SystemExit('HTTPDNS bootstrap must be a public unicast address')
+          env_file = Path(sys.argv[1])
+          config = json.loads(env_file.read_text(encoding='utf-8'))
+          config['ZOLNIT_ORIGIN_HTTPDNS_IP'] = str(bootstrap)
+          env_file.write_text(json.dumps(config), encoding='utf-8')
+          PY
           (cd "$ZOLNIT_SOURCE_DIR" && flutter pub get --enforce-lockfile)
           (cd "$ZOLNIT_SOURCE_DIR" && flutter build ios --release --config-only --no-codesign --dart-define-from-file=env.json)
           (cd "$ZOLNIT_SOURCE_DIR/ios" && pod install)
