@@ -313,10 +313,16 @@ void main() {
     expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsNothing);
     expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsNothing);
     expect(find.byKey(ValueKey('zolnit-route-${nodes[2].id}')), findsOneWidget);
+    final filters = find.byKey(const ValueKey('zolnit-nodes-filters'));
+    expect(find.text('显示检测失败的线路'), findsNothing);
+    await tester.tap(filters);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('显示检测失败的线路'));
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
     expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsOneWidget);
+    await tester.tap(filters);
+    await tester.pumpAndSettle();
     await tester.tap(find.text('显示检测失败的线路'));
     await tester.pumpAndSettle();
     delays.setDelay(Delay(name: nodes[0].proxyName, url: testUrl, value: 25));
@@ -416,7 +422,7 @@ void main() {
     await tester.tap(auto);
     await tester.pumpAndSettle();
     expect(action.selections.last, ('route-main', 'route-auto'));
-    expect(tester.widget<TextButton>(auto).onPressed, isNull);
+    expect(auto, findsNothing);
   });
 
   testWidgets(
@@ -457,7 +463,7 @@ void main() {
         harness.container.read(zolnitSessionProvider).nodeList.last.proxyName,
       );
       expect(action.measurements.single.$2, defaultTestUrl);
-      await tester.tap(find.text('延迟测试'));
+      await tester.tap(find.byTooltip('延迟测试'));
       await tester.pump();
       expect(action.measurements, hasLength(2));
     },

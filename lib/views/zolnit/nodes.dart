@@ -699,27 +699,28 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (selector.automaticPath != null && mode != Mode.direct)
-                      Align(
-                        alignment: AlignmentDirectional.centerEnd,
-                        child: TextButton(
-                          key: const ValueKey('zolnit-nodes-auto'),
-                          onPressed: canTest && !automatic
-                              ? _selectAutomatic
-                              : null,
-                          child: Text(l10n.auto),
-                        ),
-                      ),
                     if (currentEntry != null) ...[
                       _CurrentRoute(
                         entry: currentEntry,
-                        status: automatic
-                            ? l10n.auto
-                            : l10n.zolnitCurrentSelection,
+                        status: automatic ? l10n.auto : l10n.manual,
                         delay: delayOf(shown[currentEntry.key]!),
+                        onAutomatic:
+                            canTest &&
+                                !automatic &&
+                                mode != Mode.direct &&
+                                selector.automaticPath != null
+                            ? _selectAutomatic
+                            : null,
                       ),
                       Divider(height: 13, color: colors.line(.12)),
-                    ],
+                    ] else if (canTest &&
+                        !automatic &&
+                        mode != Mode.direct &&
+                        selector.automaticPath != null)
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: _AutomaticButton(onPressed: _selectAutomatic),
+                      ),
                     _Toolbar(
                       skin: skin,
                       colors: colors,
@@ -732,11 +733,29 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                       onQueryChanged: (value) => setState(() => _query = value),
                       allLabel: l10n.zolnitAllRegions,
                       searchHint: l10n.zolnitSearchNodes,
-                      action: canTest
-                          ? _DelayTestButton(
-                              groupName:
-                                  'zolnit-nodes-${widget.session.api.generation}',
-                              onPressed: () => _measureNodes(manual: true),
+                      action: selectorReady || failed.isNotEmpty || _showFailed
+                          ? PopupMenuButton<bool>(
+                              key: const ValueKey('zolnit-nodes-filters'),
+                              tooltip: l10n.filter,
+                              icon: GlyphIcon(
+                                AppGlyphs.sliders,
+                                size: 19,
+                                color: colors.muted,
+                              ),
+                              onSelected: (value) =>
+                                  setState(() => _showFailed = value),
+                              itemBuilder: (_) => [
+                                CheckedPopupMenuItem(
+                                  value: !_showFailed,
+                                  checked: _showFailed,
+                                  child: Text(l10n.zolnitShowFailedNodes),
+                                ),
+                                if (selectorReady)
+                                  PopupMenuItem(
+                                    enabled: false,
+                                    child: Text(scopeMessage),
+                                  ),
+                              ],
                             )
                           : null,
                     ),
@@ -788,23 +807,10 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                             )
                           else
                             const Spacer(),
-                          if (selectorReady)
-                            Tooltip(
-                              triggerMode: TooltipTriggerMode.tap,
-                              message: scopeMessage,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: GlyphIcon(
-                                  AppGlyphs.info,
-                                  size: 16,
-                                  color: colors.muted,
-                                ),
-                              ),
-                            ),
                           if (filtered.isNotEmpty)
                             Padding(
-                              padding: const EdgeInsetsDirectional.only(
-                                end: 24,
+                              padding: EdgeInsetsDirectional.only(
+                                end: canTest ? 0 : 24,
                               ),
                               child: Text(
                                 l10n.delay,
@@ -815,18 +821,14 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                                 ),
                               ),
                             ),
+                          if (canTest)
+                            _DelayTestButton(
+                              groupName:
+                                  'zolnit-nodes-${widget.session.api.generation}',
+                              onPressed: () => _measureNodes(manual: true),
+                            ),
                         ],
                       ),
-                      if (failed.isNotEmpty || _showFailed)
-                        Align(
-                          alignment: AlignmentDirectional.centerStart,
-                          child: FilterChip(
-                            label: Text(l10n.zolnitShowFailedNodes),
-                            selected: _showFailed,
-                            onSelected: (value) =>
-                                setState(() => _showFailed = value),
-                          ),
-                        ),
                       if (selectionNote != null)
                         Padding(
                           padding: const EdgeInsets.only(bottom: 8),
@@ -938,10 +940,10 @@ class _DelayTestButton extends ConsumerWidget {
       delayTestingGroupsProvider.select((set) => set.contains(groupName)),
     );
     final l10n = context.appLocalizations;
-    return ZolnitButton(
-      label: l10n.delayTest,
+    return IconButton(
+      tooltip: l10n.delayTest,
       onPressed: testing ? null : onPressed,
-      glyph: AppGlyphs.bolt,
+      icon: const GlyphIcon(AppGlyphs.bolt, size: 18),
     );
   }
 }
@@ -1011,43 +1013,48 @@ class _Toolbar extends StatelessWidget {
       colors: colors,
       onChanged: onQueryChanged,
     );
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final inlineAction =
-            action != null &&
-            constraints.maxWidth >= 320 &&
-            scale.scale(13) <= 17;
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 3,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 3,
+      children: [
+        Row(
+          spacing: 6,
           children: [
-            if (inlineAction)
-              Row(
-                spacing: 8,
-                children: [
-                  Expanded(child: search),
-                  action!,
-                ],
-              )
-            else ...[
-              search,
-              if (action case final button?)
-                Align(alignment: AlignmentDirectional.centerEnd, child: button),
-            ],
-            filters,
+            Expanded(child: search),
+            ?action,
           ],
-        );
-      },
+        ),
+        filters,
+      ],
     );
   }
 }
 
+class _AutomaticButton extends StatelessWidget {
+  const _AutomaticButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => TextButton(
+    key: const ValueKey('zolnit-nodes-auto'),
+    onPressed: onPressed,
+    child: Text(context.appLocalizations.auto),
+  );
+}
+
 class _CurrentRoute extends StatelessWidget {
-  const _CurrentRoute({required this.entry, required this.status, this.delay});
+  const _CurrentRoute({
+    required this.entry,
+    required this.status,
+    this.delay,
+    this.onAutomatic,
+  });
 
   final ZolnitRouteEntry entry;
   final String status;
   final int? delay;
+  final VoidCallback? onAutomatic;
 
   @override
   Widget build(BuildContext context) {
@@ -1057,13 +1064,6 @@ class _CurrentRoute extends StatelessWidget {
       child: Row(
         spacing: 10,
         children: [
-          Flexible(
-            flex: 2,
-            child: Text(
-              context.appLocalizations.zolnitCurrentRouteHeading,
-              style: zolnitText(context, 12, color: colors.muted),
-            ),
-          ),
           ZolnitFlagBadge(flag: entry.flag, label: entry.region, size: 32),
           Expanded(
             flex: 5,
@@ -1071,11 +1071,15 @@ class _CurrentRoute extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  status,
+                  '${context.appLocalizations.zolnitCurrentRouteHeading} · $status',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: zolnitText(context, 11, color: colors.muted),
                 ),
                 Text(
                   entry.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: zolnitText(context, 15, weight: FontWeight.w700),
                 ),
               ],
@@ -1086,6 +1090,7 @@ class _CurrentRoute extends StatelessWidget {
               '$measured ms',
               style: zolnitText(context, 12, color: colors.muted),
             ),
+          if (onAutomatic != null) _AutomaticButton(onPressed: onAutomatic!),
         ],
       ),
     );
