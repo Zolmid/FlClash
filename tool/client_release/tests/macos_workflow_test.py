@@ -24,6 +24,22 @@ def block(text, name, indent):
 
 
 class MacOSWorkflowTest(unittest.TestCase):
+    def test_finalization_can_use_a_separate_hosted_runner_pool(self):
+        pipeline = (ROOT / '.github/workflows/macos-notarization-pipeline.yml').read_text()
+        for job in ('submit-app', 'submit-dmg'):
+            self.assertIn('    runs-on: xcode-27', block(pipeline, job, 2))
+
+        finalize = block(pipeline, 'finalize', 2)
+        self.assertIn(
+            "    runs-on: ${{ vars.MACOS_NOTARY_FINAL_RUNNER == 'xcode-27' "
+            "&& 'xcode-27' || 'macos-26-intel' }}",
+            finalize,
+        )
+        self.assertIn("'xcode-27'\n        run: |\n          sudo xcode-select", finalize)
+        self.assertIn('xcrun --find notarytool', finalize)
+        self.assertIn('xcrun --find stapler', finalize)
+        self.assertIn('--mode final', finalize)
+
     def test_caller_and_callee_require_only_five_named_secrets(self):
         pipeline = (ROOT / '.github/workflows/macos-notarization-pipeline.yml').read_text()
         declared = block(block(pipeline, 'workflow_call', 2), 'secrets', 4)
