@@ -498,8 +498,8 @@ jobs:
           cache-dependency-path: core/go.sum
 
       - name: Test independent HTTPDNS and device enrollment
-        working-directory: tool/httpdns_enrollment
-        run: go test -race ./...
+        working-directory: core
+        run: go test -race ./cmd/zolnit-httpdns
 
       - name: Validate Go core wrapper
         working-directory: core
