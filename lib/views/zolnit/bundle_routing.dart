@@ -104,6 +104,7 @@ class _ZolnitBundleRoutingPanelState
         automaticAllowed &&
         available &&
         bundle!.isFresh(now) &&
+        (eligible || service?.route.isAi == true) &&
         !{
           ZolnitBundleStatus.expired,
           ZolnitBundleStatus.forbidden,
