@@ -41,6 +41,11 @@
           "type": "fix",
           "entries": [
             {
+              "id": "c6660c6",
+              "scope": "network",
+              "text": "Keep verification codes, rewards and Apple billing available when the app switches to the HTTPS fallback."
+            },
+            {
               "id": "e779c7e",
               "scope": "release",
               "text": "Pass the configured HTTPDNS bootstrap to release builds"

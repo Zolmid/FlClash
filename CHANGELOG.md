@@ -12,6 +12,7 @@
 
 **Bug Fixes**
 
+- **network** Keep verification codes, rewards and Apple billing available when the app switches to the HTTPS fallback. (c6660c6)
 - **release** Pass the configured HTTPDNS bootstrap to release builds (e779c7e)
 - **build** Forward iOS build logs without splitting UTF-8 (6f60d24)
 - **zolnit** Open About natively and keep website links external (f5d6c3c)
