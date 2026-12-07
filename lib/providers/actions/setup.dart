@@ -447,7 +447,8 @@ class SetupAction extends _$SetupAction {
         ? await ref
               .read(mobileSetupHandoffProvider.notifier)
               .startAuthorized(
-                params: startState.setupParams,
+                prepared: ref.read(mobileSetupHandoffProvider),
+                published: startState.setupParams,
                 isCurrent: isCurrent,
                 dispatch: dispatch,
               )

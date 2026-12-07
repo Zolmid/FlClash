@@ -107,17 +107,20 @@ class MobileSetupHandoff extends Notifier<SetupParams?> {
   };
 
   Future<bool> startAuthorized({
-    required SetupParams? params,
+    required SetupParams? prepared,
+    required SetupParams? published,
     required bool Function() isCurrent,
     required Future<bool> Function() dispatch,
   }) async {
     if (!isCurrent()) return false;
-    final lease = params?.routingLease;
-    if (lease == null || !ref.read(iosOwnedDNSRequiredProvider)) {
+    if (published?.routingLease == null ||
+        !ref.read(iosOwnedDNSRequiredProvider)) {
       return isCurrent() ? dispatch() : false;
     }
-    bool current() => ref.mounted && isCurrent() && identical(state, params);
-    if (!current()) return false;
+    // The published setup can copy the prepared handoff to refresh selections.
+    bool current() => ref.mounted && isCurrent() && identical(state, prepared);
+    final lease = prepared?.routingLease;
+    if (lease == null || !current()) return false;
     final session = ref.read(zolnitSessionProvider);
     final generation = session.api.generation;
     final signed = session.signedSubscriptions?.active;

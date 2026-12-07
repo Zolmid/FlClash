@@ -2,16 +2,21 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/common/zolnit_native_renewal.dart';
+import 'package:fl_clash/core/controller.dart';
+import 'package:fl_clash/core/lib.dart';
+import 'package:fl_clash/l10n/l10n.dart';
 import 'package:fl_clash/manager/android_manager.dart' show serviceStateUpdate;
-import 'package:fl_clash/providers/zolnit_native_renewal.dart';
-import 'package:fl_clash/providers/zolnit_vault.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/plugins/service.dart';
 import 'package:fl_clash/providers/ios_setup_handoff.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
+import 'package:fl_clash/providers/zolnit_bundle.dart';
+import 'package:fl_clash/providers/zolnit_native_renewal.dart';
+import 'package:fl_clash/providers/zolnit_vault.dart';
+import 'package:fl_clash/state.dart';
+import 'package:fl_clash/views/zolnit/skin.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,6 +25,7 @@ import 'package:zolnit_client/zolnit_client.dart';
 
 import '../helpers/preferences.dart';
 import '../helpers/test_profiles.dart';
+import '../views/zolnit/harness.dart';
 
 class _Session extends Mock implements ZolnitSessionController {}
 
@@ -52,8 +58,158 @@ class _Vault implements ZolnitSessionVault {
   Future<void> deleteAuthorization() async {}
 }
 
+class _PreparedIosSetupAction extends SetupAction {
+  @override
+  bool get listenerManagedByService => true;
+
+  @override
+  Future<bool> applyProfile({
+    bool silence = false,
+    bool force = false,
+    Future<void> Function()? preloadInvoke,
+  }) async {
+    ref.read(builtProfileTunProvider.notifier).value = (
+      generation: Object(),
+      identity: profileTunIdentity(
+        ref.read(currentProfileProvider),
+        ref.read(patchClashConfigProvider),
+        ref.read(networkSettingProvider),
+      ),
+      tun: const ProfileTun(),
+    );
+    await preloadInvoke?.call();
+    return true;
+  }
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('iOS foreground VPN', () {
+    final harness = ZolnitHarness.register(
+      clientPlatform: 'ios',
+      distribution: 'direct',
+    );
+
+    testWidgets('the Connect button authorizes and starts the latest setup', (
+      tester,
+    ) async {
+      final session = harness.session;
+      final profile = Profile.custom(label: 'managed').copyWith(
+        id: 1,
+        zolnitAccountId: 'fixture-account',
+        zolnitBundleId: 'fixture-bundle',
+        zolnitOrigin: session.api.origin.origin,
+        selectedMap: {'default': 'node-a'},
+      );
+      final service = Service.forTesting(isIOS: true);
+      addTearDown(service.dispose);
+      final core = CoreLib.scoped(service, listenerManagedByService: true);
+      final starts = <SharedState>[];
+      final messenger =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+      messenger.setMockMethodCallHandler(service.methodChannel, (call) async {
+        if (call.method == 'start') {
+          starts.add(
+            SharedState.fromJson(
+              jsonDecode(call.arguments as String) as Map<String, dynamic>,
+            ),
+          );
+          return 'fixture-receipt';
+        }
+        return null;
+      });
+      addTearDown(
+        () => messenger.setMockMethodCallHandler(service.methodChannel, null),
+      );
+      final authorization = Completer<Object?>();
+      var configurations = 0;
+      final renewal = ZolnitNativeRenewalClient(
+        journal: _Journal(),
+        call: (method, arguments) {
+          expect(method, 'configureClientBundleRenewal');
+          expect(arguments?['accountId'], 'fixture-account');
+          configurations++;
+          return authorization.future;
+        },
+      );
+      addTearDown(renewal.dispose);
+      harness.container.dispose();
+      final container = harness.container = ProviderContainer(
+        overrides: [
+          zolnitSessionProvider.overrideWithValue(session),
+          zolnitSessionVaultProvider.overrideWithValue(_Vault()),
+          zolnitNativeRenewalClientProvider.overrideWithValue(renewal),
+          zolnitSyncProfileProvider.overrideWithValue(() async => profile.id),
+          zolnitClientBundleTransportProvider.overrideWithValue(true),
+          iosSetupHandoffEnabledProvider.overrideWithValue(true),
+          iosOwnedDNSRequiredProvider.overrideWithValue(true),
+          safeModeProvider.overrideWithValue(false),
+          initProvider.overrideWithBuild((_, _) => true),
+          profilesProvider.overrideWith(() => TestProfiles([profile])),
+          currentProfileIdProvider.overrideWithBuild((_, _) => profile.id),
+          setupActionProvider.overrideWith(_PreparedIosSetupAction.new),
+          coreHandlerProvider.overrideWithValue(CoreController.scoped(core)),
+          vpnOptionsProvider.overrideWith(
+            (_) => const VpnOptions(
+              enable: true,
+              port: 7890,
+              ipv6: false,
+              dnsHijacking: true,
+              accessControlProps: AccessControlProps(),
+              allowBypass: false,
+              systemProxy: false,
+              bypassDomain: [],
+              stack: 'mips',
+            ),
+          ),
+        ],
+      );
+      globalState.container = container;
+      final prepared = SetupParams(
+        selectedMap: const {'default': 'node-a'},
+        testUrl: 'https://example.invalid',
+        routingLease: {
+          'accountId': 'fixture-account',
+          'accountGeneration': session.api.generation,
+          'bundleId': 'fixture-bundle',
+        },
+      );
+      expect(
+        container
+            .read(mobileSetupHandoffProvider.notifier)
+            .prepare(prepared, profileId: profile.id),
+        isTrue,
+      );
+      container
+          .read(profilesActionProvider.notifier)
+          .updateCurrentSelectedMap('default', 'node-b');
+      await harness.mount(tester, ZolnitSkin.ios);
+      await core.start();
+      final button = find.byKey(const ValueKey('zolnit-connect-action'));
+      expect(button.hitTestable(), findsOneWidget);
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(configurations, 1);
+      expect(starts, isEmpty);
+      authorization.complete({
+        'supported': true,
+        'sessionEpoch': 1,
+        'ownerId': 1,
+        'state': 'waiting_for_tunnel',
+      });
+      await tester.pumpAndSettle();
+      expect(starts, hasLength(1));
+      expect(
+        starts.single.setupParams,
+        prepared.copyWith(selectedMap: const {'default': 'node-b'}),
+      );
+      expect(starts.single.vpnOptions?.enable, isTrue);
+      expect(container.read(mobileSetupHandoffProvider), same(prepared));
+      container.read(setupActionProvider.notifier).syncRunningState(false);
+    });
+  });
+
   test(
     'Android persists only the prepared managed setup and latest choice',
     () async {
@@ -246,7 +402,8 @@ void main() {
       final start = container
           .read(mobileSetupHandoffProvider.notifier)
           .startAuthorized(
-            params: prepared,
+            prepared: prepared,
+            published: container.read(sharedStateProvider).setupParams,
             isCurrent: () => true,
             dispatch: () => service.start(
               container.read(sharedStateProvider).copyWith(vpnOptions: options),
@@ -350,7 +507,8 @@ void main() {
         await container
             .read(mobileSetupHandoffProvider.notifier)
             .startAuthorized(
-              params: prepared,
+              prepared: prepared,
+              published: container.read(sharedStateProvider).setupParams,
               isCurrent: () => true,
               dispatch: () async => true,
             ),
@@ -364,7 +522,8 @@ void main() {
         container
             .read(mobileSetupHandoffProvider.notifier)
             .startAuthorized(
-              params: prepared,
+              prepared: prepared,
+              published: container.read(sharedStateProvider).setupParams,
               isCurrent: () => true,
               dispatch: () async =>
                   throw StateError('missing credentials dispatched a start'),
@@ -378,6 +537,18 @@ void main() {
       expect(container.read(sharedStateProvider).setupParams?.routingLease, {
         'signedDeviceId': 'unprepared',
       });
+      expect(
+        await container
+            .read(mobileSetupHandoffProvider.notifier)
+            .startAuthorized(
+              prepared: null,
+              published: container.read(sharedStateProvider).setupParams,
+              isCurrent: () => true,
+              dispatch: () async =>
+                  throw StateError('unprepared setup dispatched a start'),
+            ),
+        isFalse,
+      );
       container.read(currentProfileIdProvider.notifier).value = 2;
       expect(
         container.read(sharedStateProvider).setupParams?.routingLease,
