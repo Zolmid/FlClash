@@ -525,19 +525,21 @@ class _ConnectPanel extends ConsumerWidget {
     final highContrast = MediaQuery.highContrastOf(context);
     final connected = phase == ZolnitConnectionPhase.connected;
     final connectedFill = colors.isDark
-        ? const Color(0xffa6cdb8)
+        ? const Color(0xff72d8a3)
         : const Color(0xff32634f);
     final fill = connected
         ? connectedFill
+        : colors.isDark
+        ? const Color(0xff354f65)
         : highContrast
         ? colors.accent
-        : colors.isDark
-        ? const Color(0xff9db7c4)
         : const Color(0xff9bb8c6);
     final foreground = blocked
         ? colors.muted
         : connected
         ? (colors.isDark ? const Color(0xff163027) : Colors.white)
+        : colors.isDark
+        ? const Color(0xfff1f7fc)
         : highContrast
         ? colors.onAccent
         : const Color(0xff20343e);
@@ -597,11 +599,16 @@ class _ConnectPanel extends ConsumerWidget {
                 ),
               ),
             ),
-            if (phase == ZolnitConnectionPhase.connected && elapsed != null)
-              Text(
+            Visibility(
+              visible: connected && elapsed != null,
+              maintainState: true,
+              maintainAnimation: true,
+              maintainSize: true,
+              child: Text(
                 elapsedText,
                 style: zolnitText(context, 13, color: colors.muted),
               ),
+            ),
             SizedBox(height: shortViewport ? 12 : (compactHero ? 16 : 20)),
             ZolnitReplayCanvas.reveal(
               context,

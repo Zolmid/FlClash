@@ -92,12 +92,14 @@ void main() {
   Future<void> mount(
     WidgetTester tester, {
     bool syncing = false,
+    bool dark = false,
     ZolnitSkin skin = ZolnitSkin.macos,
   }) async {
     reply = Completer<String>();
     await harness.mount(
       tester,
       skin,
+      dark: dark,
       child: CoreManager(
         child: ZolnitConnectPage(
           session: harness.session,
@@ -184,6 +186,33 @@ void main() {
     container.invalidate(zolnitConnectionPhaseProvider);
     await tester.pumpAndSettle();
     expect(buttonColor(), disconnected);
+  });
+
+  testWidgets('iOS dark connection action keeps its bounds and contrast', (
+    tester,
+  ) async {
+    await mount(tester, skin: ZolnitSkin.ios, dark: true);
+    final action = find.byKey(const ValueKey('zolnit-connect-action'));
+    Color buttonColor() => tester
+        .widget<Material>(
+          find.ancestor(of: action, matching: find.byType(Material)).first,
+        )
+        .color!;
+    final disconnectedColor = buttonColor();
+    final disconnectedRect = tester.getRect(action);
+    await harness.capture(tester, 'connection-dark-disconnected');
+    container.read(runTimeProvider.notifier).value = 4000;
+    phase = ZolnitConnectionPhase.connected;
+    container.invalidate(zolnitConnectionPhaseProvider);
+    await tester.pumpAndSettle();
+    expect(find.text('00:00:04'), findsOneWidget);
+    expect(tester.getRect(action), disconnectedRect);
+    expect(
+      (buttonColor().computeLuminance() + .05) /
+          (disconnectedColor.computeLuminance() + .05),
+      greaterThanOrEqualTo(3),
+    );
+    await harness.capture(tester, 'connection-dark-connected');
   });
 
   for (final skin in ZolnitSkin.values) {
