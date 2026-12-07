@@ -527,6 +527,37 @@ void main() {
     },
   );
 
+  testWidgets('AI can resume automatic when the readiness snapshot is stale', (
+    tester,
+  ) async {
+    await mount(tester);
+    final picker = find.byKey(const ValueKey('bundle-routing-mode'));
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manual').last);
+    await tester.pumpAndSettle();
+    container.read(zolnitCoreLeaseReadyProvider.notifier).set(false);
+    final bundle = fixture.session.clientBundle!;
+    when(core.getRoutingLease).thenAnswer(
+      (_) async => {
+        'accountId': bundle.accountId,
+        'accountGeneration': fixture.api.generation,
+        'bundleId': bundle.bundleId,
+        'expiresAt': bundle.expiresAt.millisecondsSinceEpoch,
+      },
+    );
+    await tester.pump();
+    await tester.tap(picker);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Auto').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<DropdownButton<String>>(picker).value,
+      'zn.service.ai.auto',
+    );
+    verify(core.getRoutingLease).called(1);
+  });
+
   for (final skin in ZolnitSkin.values) {
     testWidgets(
       '24 authorized manual routes and four qualified auto routes on ${skin.name}',

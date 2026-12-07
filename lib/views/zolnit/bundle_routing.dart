@@ -101,7 +101,6 @@ class _ZolnitBundleRoutingPanelState
     final leaseReady = ref.watch(zolnitCoreLeaseReadyProvider);
     final autoEnabled =
         automaticAllowed &&
-        leaseReady &&
         available &&
         bundle!.isFresh(now) &&
         eligible &&
@@ -253,6 +252,7 @@ class _ZolnitBundleRoutingPanelState
                     mode: mode,
                     available: available,
                     autoEnabled: autoEnabled,
+                    leaseReady: leaseReady,
                     session: session,
                     manualNodes: manualNodes,
                     manualSelection: manualGroup?.realNow,
@@ -308,6 +308,7 @@ class _ServiceModeControl extends ConsumerStatefulWidget {
     required this.mode,
     required this.available,
     required this.autoEnabled,
+    required this.leaseReady,
     required this.session,
     required this.manualNodes,
     required this.manualSelection,
@@ -319,6 +320,7 @@ class _ServiceModeControl extends ConsumerStatefulWidget {
   final String? mode;
   final bool available;
   final bool autoEnabled;
+  final bool leaseReady;
   final ZolnitSessionController session;
 
   @override
@@ -335,7 +337,8 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
   Future<void> _change(String value, {bool manual = false}) async {
     final revision = ++_revision;
     final profileId = ref.read(currentProfileProvider)?.id;
-    final bundleId = widget.session.clientBundle?.bundleId;
+    final bundle = widget.session.clientBundle;
+    final bundleId = bundle?.bundleId;
     final generation = widget.session.api.generation;
     final container = ProviderScope.containerOf(context, listen: false);
     final session = widget.session;
@@ -343,6 +346,7 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
         .read(coreHandlerProvider)
         .configurationChanges
         .value;
+    final automatic = !manual && value == widget.service.route.groupName;
     setState(() {
       _pending = manual ? null : value;
       _pendingRoute = manual ? value : null;
@@ -362,6 +366,19 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
     bool current() => mounted && revision == _revision && sameScope();
     var applied = false;
     try {
+      if (automatic && !widget.leaseReady) {
+        final lease = await ref.read(coreHandlerProvider).getRoutingLease();
+        if (!current() ||
+            !widget.autoEnabled ||
+            bundle == null ||
+            lease?['accountId'] != bundle.accountId ||
+            lease?['accountGeneration'] != generation ||
+            lease?['bundleId'] != bundleId ||
+            lease?['expiresAt'] != bundle.expiresAt.millisecondsSinceEpoch ||
+            !bundle.isFresh(ref.read(zolnitBundleClockProvider)())) {
+          return;
+        }
+      }
       applied = await ref
           .read(proxiesActionProvider.notifier)
           .changeProxyIfCurrent(
@@ -371,11 +388,8 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
             proxyName: value,
             isCurrent: current,
           );
-      if (applied &&
-          current() &&
-          !manual &&
-          value == widget.service.route.groupName) {
-        ref.read(zolnitRoutingProvider).kick();
+      if (applied && current() && automatic) {
+        unawaited(ref.read(zolnitRoutingProvider).resumeAutomatic());
       }
     } catch (_) {
       applied = false;
