@@ -232,7 +232,7 @@ final class OwnedDnsResolver {
         throw const SocketException('Owned DNS session changed');
       }
       final task = connect != null
-          ? await _secureTask(await connect(addresses, uri.port), uri, context)
+          ? _secureTask(await connect(addresses, uri.port), uri, context)
           : await _connect(
               addresses,
               uri,
@@ -301,23 +301,28 @@ final class OwnedDnsResolver {
       active++;
       unawaited(() async {
         try {
-          final task = await (startConnect ?? Socket.startConnect)(
+          final tcp = await (startConnect ?? Socket.startConnect)(
             address,
             uri.port,
           );
           if (finished) {
-            task.cancel();
+            tcp.cancel();
             unawaited(
-              task.socket.then<void>(
+              tcp.socket.then<void>(
                 (socket) => socket.destroy(),
                 onError: (Object _) {},
               ),
             );
             return;
           }
+          final task = _secureTask(tcp, uri, context);
           tasks.add(task);
-          final socket = await task.socket;
-          tasks.remove(task);
+          final Socket socket;
+          try {
+            socket = await task.socket;
+          } finally {
+            tasks.remove(task);
+          }
           if (finished) {
             socket.destroy();
             return;
@@ -377,13 +382,9 @@ final class OwnedDnsResolver {
       );
     }
     launch();
-    return _secureTask(
-      ConnectionTask.fromSocket(result.future, () {
-        fail(const SocketException('Owned DNS cancelled'));
-      }),
-      uri,
-      context,
-    );
+    return ConnectionTask.fromSocket(result.future, () {
+      fail(const SocketException('Owned DNS cancelled'));
+    });
   }
 
   static String _host(String value) {
@@ -398,11 +399,11 @@ final class OwnedDnsResolver {
   }
 }
 
-Future<ConnectionTask<Socket>> _secureTask(
+ConnectionTask<Socket> _secureTask(
   ConnectionTask<Socket> task,
   Uri uri,
   SecurityContext? context,
-) async {
+) {
   if (uri.scheme != 'https') return task;
   Socket? socket;
   var cancelled = false;
@@ -413,16 +414,23 @@ Future<ConnectionTask<Socket>> _secureTask(
       throw const SocketException('Owned DNS cancelled');
     }
     try {
-      final tls = await SecureSocket.secure(
-        raw,
-        host: uri.host,
-        context: context,
-      ).timeout(const Duration(seconds: 8));
-      socket = tls;
-      if (cancelled) {
-        tls.destroy();
-        throw const SocketException('Owned DNS cancelled');
-      }
+      final tls =
+          await SecureSocket.secure(raw, host: uri.host, context: context)
+              .then((tls) {
+                socket = tls;
+                if (cancelled) {
+                  tls.destroy();
+                  throw const SocketException('Owned DNS cancelled');
+                }
+                return tls;
+              })
+              .timeout(
+                const Duration(seconds: 8),
+                onTimeout: () {
+                  cancelled = true;
+                  throw TimeoutException('Owned DNS TLS handshake');
+                },
+              );
       return tls;
     } catch (_) {
       raw.destroy();

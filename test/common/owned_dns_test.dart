@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -464,6 +465,53 @@ void main() {
       decodeOwnedBootstrap(Uint8List.fromList(packet), 1).addresses,
       isEmpty,
     );
+  });
+
+  test('a TCP connection with failed TLS loses to the next address', () async {
+    final context = SecurityContext()
+      ..useCertificateChain('test/fixtures/update_tls_cert.pem')
+      ..usePrivateKey('test/fixtures/update_tls_key.pem');
+    final plain = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+    final accepted = Completer<void>();
+    plain.listen((socket) {
+      accepted.complete();
+      socket.destroy();
+    });
+    addTearDown(plain.close);
+    final tls = await HttpServer.bindSecure(
+      InternetAddress.loopbackIPv4,
+      0,
+      context,
+    );
+    tls.listen((request) {
+      request.response.write('ok');
+      unawaited(request.response.close());
+    });
+    addTearDown(() => tls.close(force: true));
+    final resolver = OwnedDnsResolver(
+      hosts: {'localhost'},
+      lookup: (_) async => OwnedDnsAnswer(['192.0.2.1', '2001:db8::1'], 30),
+    );
+    final tried = <String>[];
+    final client = resolver.createHttpClient(
+      context: SecurityContext(withTrustedRoots: false)
+        ..setTrustedCertificates('test/fixtures/update_tls_cert.pem'),
+      startConnect: (address, port) {
+        tried.add(address.address);
+        return Socket.startConnect(
+          InternetAddress.loopbackIPv4,
+          address.type == InternetAddressType.IPv4 ? plain.port : port,
+        );
+      },
+    );
+    addTearDown(() => client.close(force: true));
+    final response = await (await client.getUrl(
+      Uri.parse('https://localhost:${tls.port}/'),
+    )).close();
+    expect(accepted.isCompleted, isTrue);
+    expect(tried, ['192.0.2.1', '2001:db8::1']);
+    expect(response.statusCode, HttpStatus.ok);
+    expect(await response.transform(utf8.decoder).join(), 'ok');
   });
 
   test(
