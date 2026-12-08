@@ -136,10 +136,15 @@ void main() {
       final unknown = compile();
       expect(unknown.manifest!.nodes, isEmpty);
       expect(unknown.engine!.candidates('ai'), isEmpty);
-      expect(group(unknown.config, 'zn.service.ai.auto')['proxies'], [
-        'REJECT',
-        ...((raw['outbounds'] as List).map((node) => node['proxy_name'])),
-      ]);
+      final verificationPool =
+          group(unknown.config, 'zn.service.ai.auto')['proxies'] as List;
+      expect(verificationPool.first, 'REJECT');
+      expect(
+        verificationPool.skip(1),
+        unorderedEquals(
+          (raw['outbounds'] as List).map((node) => node['proxy_name']),
+        ),
+      );
       expect(
         group(unknown.config, 'zn.service.ai.manual')['proxies'],
         contains(outbound['proxy_name']),

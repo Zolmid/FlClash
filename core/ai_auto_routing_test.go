@@ -98,6 +98,11 @@ func TestAIRaceSelectsFastestVerifiedExitAndRejectsUnverifiedWrites(t *testing.T
 	}) || groupNow(t, fixture.auto) != rejectProxyName || !routeState().AIUnavailable["AI 自动"] {
 		t.Fatal("completed race without a verified exit did not report unavailable")
 	}
+	if !raceAIOutbounds(current, state, service, []string{"us-exit", "sg-exit"}, func(_ context.Context, proxy constant.Proxy) (int64, bool) {
+		return 25, proxy == fixture.usExit
+	}) || groupNow(t, fixture.auto) != "us-exit" || routeState().AIUnavailable["AI 自动"] {
+		t.Fatal("next live race did not recover when an exit became reachable")
+	}
 	patchSelectGroup(map[string]string{"AI 服务": "AI 服务 · 手动"})
 	if applyAIAutoWinner(current, state, service, "us-exit", true) {
 		t.Fatal("late result applied after manual selection")
