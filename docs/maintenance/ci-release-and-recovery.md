@@ -201,6 +201,8 @@ preflight (tag 身份锁 + MACOS_SIGNING_REQUIRED 读取)
 
 ### 8.2 幂等与恢复边界（macos_pending.py）
 
+最终验包默认在 GitHub 托管的 `macos-26-intel` 上复核公证检查点并附加票据。若 Intel runner 无法分配，可将仓库变量 `MACOS_NOTARY_FINAL_RUNNER` 设为 `xcode-27`。其他值使用默认 runner。应用和 DMG 的签名与公证提交仍使用 Xcode 27.1。
+
 - `previous_dmg_stage_ran()`（代码第 184 行起）通过只读检查历史 job 来判断"DMG 签名步骤是否真的跑过"，这是"没有检查点时，必须靠只读 job 历史证明从未执行过，否则停止并要求人工核对"的源码依据（对应 `MACOS-DISTRIBUTION.md` "否则，重试停止以待协调"）。
 - `select_checkpoint()`（代码第 222 行起）按显式提供的 `resume_<arch>_artifact_id` 或自动从最新失败 job 的检查点中选择；**不接受任意提交 ID**。
 

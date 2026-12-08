@@ -206,7 +206,8 @@ jobs:
   finalize:
     name: macOS final · ${{ inputs.arch }}
     needs: [wait-dmg, submit-dmg]
-    runs-on: xcode-27
+    # Stapling and Gatekeeper assessment work without running the app.
+    runs-on: ${{ vars.MACOS_NOTARY_FINAL_RUNNER == 'xcode-27' && 'xcode-27' || 'macos-26-intel' }}
     environment: macos-distribution
     timeout-minutes: 30
     outputs:
@@ -220,9 +221,14 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Select Xcode 27.1
+        if: vars.MACOS_NOTARY_FINAL_RUNNER == 'xcode-27'
         run: |
           sudo xcode-select -s /Applications/Xcode_27.1.app
           [[ "$(xcrun --sdk macosx --show-sdk-version)" == 27.* ]]
+      - name: Check finalization tools
+        run: |
+          xcrun --find notarytool
+          xcrun --find stapler
       - name: Verify and perform final stage
         env:
           GH_TOKEN: ${{ github.token }}
