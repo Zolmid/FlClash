@@ -131,11 +131,30 @@ jobs:
           persist-credentials: false
           fetch-depth: ${{ (github.event_name == 'pull_request' || needs.scope.outputs.base != '') && '0' || '1' }}
       - *load_policy
+      - name: Select the report download layout
+        id: reports
+        env:
+          LANGUAGES: ${{ needs.scope.outputs.languages }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/codeql-reports"
+          if [[ "$(jq -er 'length' <<< "$LANGUAGES")" == 1 ]]; then
+            language=$(jq -er '.[0]' <<< "$LANGUAGES")
+            [[ "$language" =~ ^[a-z][a-z-]+$ ]]
+            artifact="codeql-$language-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+            echo "name=$artifact" >> "$GITHUB_OUTPUT"
+            echo "path=$root/$artifact" >> "$GITHUB_OUTPUT"
+          else
+            echo "pattern=codeql-*-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+            echo "path=$root" >> "$GITHUB_OUTPUT"
+          fi
       - name: Download reports from this analysis attempt
         uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7
         with:
-          pattern: codeql-*-${{ github.run_id }}-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/codeql-reports
+          name: ${{ steps.reports.outputs.name }}
+          pattern: ${{ steps.reports.outputs.pattern }}
+          path: ${{ steps.reports.outputs.path }}
       - name: Check every selected language on the clean runner
         id: review
         env:

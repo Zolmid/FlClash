@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.2 (2026-12-08)
+
+**Bug Fixes**
+
+- **release** Ship the simplified All Routes controls, AI mode switcher, and stable Connect button from the 2.1.1 candidate. Resume macOS notarization after a build retry when the prior attempt never started signing. (686e59a)
+
 ## v2.1.1 (2026-12-08)
 
 **Bug Fixes**
