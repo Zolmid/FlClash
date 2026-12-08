@@ -180,6 +180,10 @@ void main() {
     fixture.dispose();
   });
 
+  final modePicker = find.byKey(const ValueKey('bundle-routing-mode'));
+  SegmentedButton<String> modeControl(WidgetTester tester) =>
+      tester.widget<SegmentedButton<String>>(modePicker);
+
   Future<void> mount(
     WidgetTester tester, {
     ZolnitSkin skin = ZolnitSkin.macos,
@@ -517,8 +521,6 @@ void main() {
     (tester) async {
       await mount(tester);
       expect(find.text('Current route: US · 原名'), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('bundle-routing-mode')));
-      await tester.pumpAndSettle();
       await tester.tap(find.text('Manual').last);
       await tester.pumpAndSettle();
       final owner =
@@ -531,9 +533,6 @@ void main() {
     tester,
   ) async {
     await mount(tester);
-    final picker = find.byKey(const ValueKey('bundle-routing-mode'));
-    await tester.tap(picker);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Manual').last);
     await tester.pumpAndSettle();
     container.read(zolnitCoreLeaseReadyProvider.notifier).set(false);
@@ -547,14 +546,9 @@ void main() {
       },
     );
     await tester.pump();
-    await tester.tap(picker);
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Auto').last);
     await tester.pumpAndSettle();
-    expect(
-      tester.widget<DropdownButton<String>>(picker).value,
-      'zn.service.ai.auto',
-    );
+    expect(modeControl(tester).selected, {'zn.service.ai.auto'});
     verify(core.getRoutingLease).called(1);
   });
 
@@ -714,20 +708,10 @@ void main() {
     final owner = container.read(proxiesActionProvider.notifier) as _Recording;
     final result = Completer<bool>();
     owner.selectionResult = () => result.future;
-    final dropdown = tester.widget<DropdownButton<String>>(
-      find.byKey(const ValueKey('bundle-routing-mode')),
-    );
-    dropdown.onChanged!('zn.service.ai.manual');
+    modeControl(tester).onSelectionChanged!({'zn.service.ai.manual'});
     await tester.pump();
     expect(find.byKey(const ValueKey('bundle-mode-pending')), findsOneWidget);
-    expect(
-      tester
-          .widget<DropdownButton<String>>(
-            find.byKey(const ValueKey('bundle-routing-mode')),
-          )
-          .value,
-      'zn.service.ai.manual',
-    );
+    expect(modeControl(tester).selected, {'zn.service.ai.manual'});
     result.complete(false);
     await tester.pump();
     expect(find.byKey(const ValueKey('bundle-mode-pending')), findsNothing);
@@ -743,30 +727,15 @@ void main() {
     final second = Completer<bool>();
     var calls = 0;
     owner.selectionResult = () => calls++ == 0 ? first.future : second.future;
-    tester
-        .widget<DropdownButton<String>>(
-          find.byKey(const ValueKey('bundle-routing-mode')),
-        )
-        .onChanged!('zn.service.ai.manual');
+    modeControl(tester).onSelectionChanged!({'zn.service.ai.manual'});
     await tester.pump();
-    tester
-        .widget<DropdownButton<String>>(
-          find.byKey(const ValueKey('bundle-routing-mode')),
-        )
-        .onChanged!('DIRECT');
+    modeControl(tester).onSelectionChanged!({'DIRECT'});
     await tester.pump();
     first.complete(false);
     await tester.pump();
     expect(find.byKey(const ValueKey('bundle-mode-pending')), findsOneWidget);
     expect(find.byKey(const ValueKey('bundle-mode-error')), findsNothing);
-    expect(
-      tester
-          .widget<DropdownButton<String>>(
-            find.byKey(const ValueKey('bundle-routing-mode')),
-          )
-          .value,
-      'DIRECT',
-    );
+    expect(modeControl(tester).selected, {'DIRECT'});
     second.complete(true);
     await tester.pump();
     await tester.pumpAndSettle();
@@ -860,17 +829,19 @@ void main() {
           .data!;
       expect(status, contains('out of date'));
       expect(status, contains("couldn't be loaded"));
-      final dropdown = tester.widget<DropdownButton<String>>(
-        find.byKey(const ValueKey('bundle-routing-mode')),
-      );
-      expect(dropdown.onChanged, isNotNull);
-      expect(dropdown.items!.first.enabled, isFalse);
-      expect(dropdown.items![1].enabled, isTrue);
-      expect(dropdown.items![2].enabled, isTrue);
+      final mode = modeControl(tester);
+      expect(mode.onSelectionChanged, isNotNull);
+      expect(mode.segments.map((segment) => segment.enabled), [
+        false,
+        true,
+        true,
+      ]);
     },
   );
 
-  testWidgets('no qualified nodes never makes auto selectable', (tester) async {
+  testWidgets('an empty AI pool allows an explicit automatic selection', (
+    tester,
+  ) async {
     fixture.onBundle = (_) async {
       final raw = clientBundleFixture(bundleId: 'without-qualification');
       (raw['routing'] as Map)['nodes'] = <Object>[];
@@ -882,20 +853,45 @@ void main() {
         clock: () => now,
       ),
     );
+    profile = profile.copyWith(
+      zolnitBundleId: fixture.session.clientBundle!.bundleId,
+    );
+    container.read(profilesProvider.notifier).put(profile);
+    final groups = container.read(groupsProvider.notifier);
+    groups.value = [
+      for (final group in groups.value)
+        if (group.name == 'zn.service.ai.auto')
+          group.copyWith(
+            now: 'REJECT',
+            all: [const Proxy(name: 'REJECT', type: 'Reject')],
+          )
+        else
+          group,
+    ];
     await mount(tester);
     expect(
       tester.widget<Text>(find.byKey(const ValueKey('bundle-status'))).data,
       equals('No routes for automatic selection.'),
     );
+    await tester.tap(find.text('Manual'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Auto'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    expect(modeControl(tester).selected, {'zn.service.ai.manual'});
+    await tester.tap(find.text('Auto'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Confirm'));
+    await tester.pumpAndSettle();
+    expect(modeControl(tester).selected, {'zn.service.ai.auto'});
     expect(
-      tester
-          .widget<DropdownButton<String>>(
-            find.byKey(const ValueKey('bundle-routing-mode')),
-          )
-          .items!
-          .first
-          .enabled,
-      isFalse,
+      (container.read(proxiesActionProvider.notifier) as _Recording).selections,
+      [
+        ('zn.service.ai', 'zn.service.ai.manual'),
+        ('zn.service.ai', 'zn.service.ai.auto'),
+      ],
     );
   });
 

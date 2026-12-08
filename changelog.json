@@ -2,6 +2,39 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.1.1",
+      "tag": "v2.1.1",
+      "date": "2026-12-08",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "1dac3a2",
+              "scope": "routing",
+              "text": "Preserve the existing automatic routing rules for services other than AI."
+            },
+            {
+              "id": "f598601",
+              "scope": "ui",
+              "text": "Keep the Connect button in place when the timer appears and make its states easier to distinguish in dark mode."
+            },
+            {
+              "id": "eda1f8f",
+              "scope": "routing",
+              "text": "Switch AI routing between automatic, manual, and direct, with a clear prompt when no qualified automatic route exists."
+            },
+            {
+              "id": "2dce918",
+              "scope": "ui",
+              "text": "Simplify All Routes, put speed testing beside the route list, and move failed routes into the filter menu."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.1.0",
       "tag": "v2.1.0",
       "date": "2026-12-07",
