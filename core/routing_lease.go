@@ -1,8 +1,10 @@
 package core
 
 import (
+	"context"
 	"crypto/rand"
 	"errors"
+	"maps"
 	"time"
 
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
@@ -42,6 +44,9 @@ type routingLeaseService struct {
 	automaticSelector pickableGroup
 	manualProxy       constant.Proxy
 	allowedProxies    map[string]constant.Proxy
+	aiAutoProxies     map[string]constant.Proxy
+	aiAutoCancel      context.CancelFunc
+	aiAutoUnavailable bool
 }
 
 type routingLeaseState struct {
@@ -224,6 +229,14 @@ func parseRoutingLeaseServices(specs []RoutingLeaseServiceSpec, proxies map[stri
 						svc.allowedProxies[proxyName] = candidate
 					}
 				}
+				if len(item.AIAutoProxies) > 0 {
+					svc.aiAutoProxies = make(map[string]constant.Proxy, len(item.AIAutoProxies))
+					for _, name := range item.AIAutoProxies {
+						if candidate := proxies[name]; isLeaseNetworkProxy(candidate) {
+							svc.aiAutoProxies[name] = candidate
+						}
+					}
+				}
 				services[item.AutomaticGroup] = svc
 				order = append(order, svc)
 			} else {
@@ -270,6 +283,7 @@ func installRoutingLeaseLocked(spec *RoutingLeaseSpec, savedPicks ...map[string]
 		prevDispatchEnabled, prevDispatchSelectedID = persistedReturnDispatchChoice(spec.ReturnRoute, savedPicks[0])
 	}
 	stopRoutingLeaseTimerLocked(activeRoutingLease)
+	stopAIAutoRacesLocked(activeRoutingLease)
 	activeRoutingLease = nil
 	routingConfigurationGeneration++
 	if routingLeaseInstanceID == "" {
@@ -320,6 +334,9 @@ func installRoutingLeaseLocked(spec *RoutingLeaseSpec, savedPicks ...map[string]
 	}
 
 	enforceInitialRoutingLeaseSelectionsLocked(state, proxies)
+	for _, service := range order {
+		reconcileAIAutoRaceLocked(state, service)
+	}
 	recordLeaseObservationLocked("installed", "valid")
 	instanceID := state.instanceID
 	generation := state.configurationGeneration
@@ -355,8 +372,31 @@ func renewRoutingLeaseLocked(spec *RoutingLeaseSpec) bool {
 	}
 	for _, service := range order {
 		current := service.automaticSelector.Now()
-		if current != rejectProxyName && service.allowedProxies[current] == nil {
+		if current == rejectProxyName {
+			continue
+		}
+		if len(service.aiAutoProxies) > 0 {
+			if !sameAIAutoRace(state, spec, service) || service.aiAutoProxies[current] == nil {
+				return false
+			}
+		} else if service.allowedProxies[current] == nil {
 			return false
+		}
+	}
+	for index, service := range order {
+		if !sameAIAutoRace(state, spec, service) {
+			continue
+		}
+		previous := state.services[service.automaticGroup]
+		order[index] = previous
+		services[service.automaticGroup] = previous
+		policy[service.groupName] = previous
+		manual[service.manualGroup] = previous
+	}
+	for _, previous := range state.serviceOrder {
+		if services[previous.automaticGroup] != previous && previous.aiAutoCancel != nil {
+			previous.aiAutoCancel()
+			previous.aiAutoCancel = nil
 		}
 	}
 	stopRoutingLeaseTimerLocked(state)
@@ -378,8 +418,20 @@ func renewRoutingLeaseLocked(spec *RoutingLeaseSpec) bool {
 	installReturnRouteLocked(state, spec.ReturnRoute, tunnel.AllProxies(), prevEnabled, prevSelected)
 	instance, generation := state.instanceID, state.configurationGeneration
 	state.timer = routingLeaseAfterFunc(remaining, func() { expireRoutingLease(instance, generation) })
+	for _, service := range order {
+		reconcileAIAutoRaceLocked(state, service)
+	}
 	recordLeaseObservationLocked("installed", "valid")
 	return true
+}
+
+func sameAIAutoRace(state *routingLeaseState, spec *RoutingLeaseSpec, service *routingLeaseService) bool {
+	previous := state.services[service.automaticGroup]
+	return len(service.aiAutoProxies) > 0 && previous != nil &&
+		state.accountGeneration == spec.AccountGeneration &&
+		previous.groupName == service.groupName && previous.manualGroup == service.manualGroup &&
+		previous.policyProxy == service.policyProxy && previous.automaticProxy == service.automaticProxy &&
+		previous.manualProxy == service.manualProxy && maps.Equal(previous.aiAutoProxies, service.aiAutoProxies)
 }
 
 func setSelectorRejectLocked(groupName string, selector outboundgroup.SelectAble) bool {
@@ -414,6 +466,7 @@ func revokeRoutingLeaseObservedLocked(state *routingLeaseState, refresh bool, ki
 		return
 	}
 	stopRoutingLeaseTimerLocked(state)
+	stopAIAutoRacesLocked(state)
 	state.revoked = true
 	state.rotateToken()
 	proxies := tunnel.AllProxies()
@@ -557,6 +610,9 @@ func authorizeAndResolveSelectorLocked(params *ChangeProxyParams) (selector pick
 		}
 		if params.ProxyName == rejectProxyName {
 			return svc.automaticSelector, nil
+		}
+		if len(svc.aiAutoProxies) > 0 {
+			return nil, errRoutingLeaseProxyNotAllowed
 		}
 		candidate, allowed := svc.allowedProxies[params.ProxyName]
 		if !allowed || candidate == nil || proxies[params.ProxyName] != candidate {

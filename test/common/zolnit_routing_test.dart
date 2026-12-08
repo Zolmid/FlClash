@@ -18,7 +18,7 @@ void main() {
       .singleWhere((g) => g['name'] == name);
 
   test(
-    '24 authorized routes preserve four fingerprint qualified auto routes',
+    '24 authorized routes can be verified for AI and media keeps its qualifications',
     () {
       final raw =
           (jsonDecode(
@@ -64,7 +64,7 @@ void main() {
         );
         expect(
           group(prepared.config, service.route.groupName)['proxies'],
-          hasLength(5),
+          hasLength(service.route.isAi ? 25 : 5),
         );
       }
     },
@@ -135,8 +135,10 @@ void main() {
       outbound['configuration_fingerprint'] = List.filled(64, 'b').join();
       final unknown = compile();
       expect(unknown.manifest!.nodes, isEmpty);
+      expect(unknown.engine!.candidates('ai'), isEmpty);
       expect(group(unknown.config, 'zn.service.ai.auto')['proxies'], [
         'REJECT',
+        ...((raw['outbounds'] as List).map((node) => node['proxy_name'])),
       ]);
       expect(
         group(unknown.config, 'zn.service.ai.manual')['proxies'],

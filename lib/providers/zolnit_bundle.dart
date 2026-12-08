@@ -285,6 +285,7 @@ PreparedZolnitRouting prepareClientBundleConfiguration(
       config,
       routingMetadata: routing,
       outboundFingerprints: outboundFingerprints,
+      raceManagedAi: input.automaticAllowed && input.bundle.isFresh(input.now),
     );
   } catch (error) {
     if (error is ClientFailure) rethrow;

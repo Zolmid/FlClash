@@ -289,7 +289,7 @@ func (w *clientBundleRoutingState) step() {
 	if actual := activeRoutingLease; actual != nil && actual.matchesGuard(lease) {
 		for _, service := range services {
 			current := actual.services[service.Auto]
-			if current != nil && len(current.allowedProxies) > 0 &&
+			if current != nil && len(current.aiAutoProxies) == 0 && len(current.allowedProxies) > 0 &&
 				current.policySelector.Now() == service.Auto {
 				automatic[service.ID] = current.automaticSelector.Now()
 			}

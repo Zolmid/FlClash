@@ -163,6 +163,7 @@ type RoutingLeaseServiceSpec struct {
 	AutomaticGroup string   `json:"automaticGroup"`
 	ManualGroup    string   `json:"manualGroup"`
 	AllowedProxies []string `json:"allowedProxies"`
+	AIAutoProxies  []string `json:"aiAutoProxies,omitempty"`
 }
 
 type RoutingLeaseSpec struct {
@@ -265,9 +266,10 @@ type ChangeProxyResult struct {
 }
 
 type RouteState struct {
-	CoreEpoch    uint64            `json:"core-epoch"`
-	PicksVersion uint64            `json:"picks-version"`
-	Picks        map[string]string `json:"picks"`
+	CoreEpoch     uint64            `json:"core-epoch"`
+	PicksVersion  uint64            `json:"picks-version"`
+	Picks         map[string]string `json:"picks"`
+	AIUnavailable map[string]bool   `json:"ai-unavailable,omitempty"`
 }
 
 type TestDelayParams struct {

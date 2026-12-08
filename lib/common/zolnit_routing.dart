@@ -54,6 +54,7 @@ PreparedZolnitRouting prepareZolnitRouting(
   Map<String, dynamic> source, {
   Object? routingMetadata,
   Map<String, String> outboundFingerprints = const {},
+  bool raceManagedAi = false,
 }) {
   final config = Map<String, dynamic>.of(source);
   final rawProxies = source['proxies'];
@@ -150,7 +151,12 @@ PreparedZolnitRouting prepareZolnitRouting(
         'type': 'select',
         'proxies': [
           'REJECT',
-          ...engine.candidates(service.route.id).map((node) => node.proxyName),
+          if (raceManagedAi && service.route.isAi)
+            ...routable
+          else
+            ...engine
+                .candidates(service.route.id)
+                .map((node) => node.proxyName),
         ],
         'url': service.probeUrls.first,
       };

@@ -285,6 +285,9 @@ abstract class RouteSnapshot with _$RouteSnapshot {
     @JsonKey(name: 'core-epoch') @Default(0) int coreEpoch,
     @JsonKey(name: 'picks-version') @Default(0) int picksVersion,
     @Default({}) Map<String, String> picks,
+    @JsonKey(name: 'ai-unavailable')
+    @Default({})
+    Map<String, bool> aiUnavailable,
   }) = _RouteSnapshot;
 
   factory RouteSnapshot.fromJson(Map<String, Object?> json) =>

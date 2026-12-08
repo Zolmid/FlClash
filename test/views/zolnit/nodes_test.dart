@@ -239,7 +239,7 @@ void main() {
         expect(find.text('HK · Lite A'), findsOneWidget);
         expect(find.textContaining('VLESS'), findsNothing);
         expect(find.textContaining('HY2'), findsNothing);
-        expect(find.text('线路：2'), findsOneWidget);
+        expect(find.text('可用线路 (2)'), findsOneWidget);
         expect(find.text('45 ms'), findsOneWidget);
         final action =
             harness.container.read(proxiesActionProvider.notifier)
@@ -317,6 +317,7 @@ void main() {
     expect(find.text('显示检测失败的线路'), findsNothing);
     await tester.tap(filters);
     await tester.pumpAndSettle();
+    expect(find.textContaining('没有专门规则'), findsNothing);
     await tester.tap(find.text('显示检测失败的线路'));
     await tester.pumpAndSettle();
     expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
@@ -412,6 +413,8 @@ void main() {
     final action =
         harness.container.read(proxiesActionProvider.notifier)
             as _RecordingProxies;
+    final currentRoute = find.byKey(const ValueKey('zolnit-current-route'));
+    final automaticBounds = tester.getRect(currentRoute);
     await tester.tap(find.text('HK').last);
     await tester.pumpAndSettle();
     expect(action.selections, [
@@ -419,10 +422,12 @@ void main() {
       ('route-main', 'route-manual'),
     ]);
     final auto = find.byKey(const ValueKey('zolnit-nodes-auto'));
+    expect(tester.getRect(currentRoute), automaticBounds);
     await tester.tap(auto);
     await tester.pumpAndSettle();
     expect(action.selections.last, ('route-main', 'route-auto'));
     expect(auto, findsNothing);
+    expect(tester.getRect(currentRoute), automaticBounds);
   });
 
   testWidgets(
@@ -434,7 +439,7 @@ void main() {
               as _RecordingProxies;
       await tester.tap(find.text('HK').last);
       expect(action.selections, isEmpty);
-      expect(find.textContaining('此处无法更改'), findsOneWidget);
+      expect(find.textContaining('此处无法更改'), findsNothing);
     },
   );
 
@@ -600,7 +605,7 @@ void main() {
     await tester.tap(find.text('HK').last);
     expect(action.selections, isEmpty);
     await tester.pump();
-    expect(find.textContaining('已保存的选择'), findsOneWidget);
+    expect(find.textContaining('已保存的选择'), findsNothing);
     harness.container.read(coreStatusProvider.notifier).value =
         CoreStatus.connected;
     await tester.pump();
@@ -653,7 +658,7 @@ void main() {
       }
       expect(find.textContaining(message), findsWidgets);
       expect(find.text('当前套餐暂无可用线路。'), findsNothing);
-      expect(find.text('线路：0'), findsNothing);
+      expect(find.text('可用线路 (0)'), findsNothing);
       expect(tester.takeException(), isNull);
     });
   }
@@ -854,7 +859,7 @@ void main() {
     await harness.mount(tester, ZolnitSkin.macos);
     await tester.tap(find.text('全部线路').first);
     await tester.pumpAndSettle();
-    expect(find.text('线路：3'), findsOneWidget);
+    expect(find.text('可用线路 (3)'), findsOneWidget);
     final region = find.byKey(const ValueKey('zolnit-region-HK'));
     bool selected() => tester
         .widgetList<Semantics>(
@@ -865,7 +870,7 @@ void main() {
     await tester.tap(region);
     await tester.pumpAndSettle();
     expect(selected(), isTrue);
-    expect(find.text('线路：1'), findsOneWidget);
+    expect(find.text('可用线路 (1)'), findsOneWidget);
     expect(find.text('HK · 轻风 01'), findsWidgets);
     expect(find.text('JP · 东京 01'), findsNothing);
   });
@@ -876,7 +881,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField), '\u4e1c\u4eac');
     await tester.pumpAndSettle();
-    expect(find.text('线路：1'), findsOneWidget);
+    expect(find.text('可用线路 (1)'), findsOneWidget);
     expect(find.text('JP · 东京 01'), findsWidgets);
     expect(find.text('HK · 轻风 01'), findsNothing);
   });
@@ -888,7 +893,7 @@ void main() {
     await tester.tap(find.text('全部线路').first);
     await tester.pumpAndSettle();
     expect(find.text('当前套餐暂无可用线路。'), findsOneWidget);
-    expect(find.text('线路：0'), findsOneWidget);
+    expect(find.text('可用线路 (0)'), findsOneWidget);
   });
 
   testWidgets('no matching nodes message on empty search result', (
@@ -900,7 +905,7 @@ void main() {
     await tester.enterText(find.byType(TextField), 'zzznomatch');
     await tester.pumpAndSettle();
     expect(find.text('没有匹配的线路。'), findsOneWidget);
-    expect(find.text('线路：0'), findsOneWidget);
+    expect(find.text('可用线路 (0)'), findsOneWidget);
   });
 
   testWidgets('dark mode renders without overflow on macOS', (tester) async {
