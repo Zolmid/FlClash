@@ -86,6 +86,7 @@ final _glowOutSpring = SpringDescription.withDurationAndBounce(
 );
 
 double _rubberBand(double overshoot, double limit) {
+  if (limit == 0) return 0;
   final pull = 1 - 1 / (overshoot.abs() * 0.55 / limit + 1);
   return limit * pull * overshoot.sign;
 }
