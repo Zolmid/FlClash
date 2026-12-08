@@ -87,16 +87,21 @@ class _CoreOwner implements ZolnitSignedSubscriptionOwner {
   int floor = 0;
   String? floorAccount;
   bool revoked = false;
+  bool expired = false;
   bool installed = false;
   int signOuts = 0;
   int intent = 0;
+  int projectionIssuedAt = 1000;
+  Completer<void>? projectionEntered;
+  Completer<void>? projectionGate;
   final applied = <String>[];
 
   ZolnitSignedState get _state => ZolnitSignedState(
     available: true,
     hasFloor: floor > 0,
-    installed: installed,
+    installed: installed && !expired,
     revoked: revoked,
+    expired: expired,
     serial: floor,
     needsRefresh: !installed && !revoked,
   );
@@ -118,7 +123,8 @@ class _CoreOwner implements ZolnitSignedSubscriptionOwner {
   Future<ZolnitSignedState> status({
     required String accountId,
     required String deviceId,
-  }) async => _state;
+  }) async =>
+      deviceId == _device ? _state : const ZolnitSignedState(available: true);
 
   @override
   Future<ZolnitSignedState> apply({
@@ -154,8 +160,16 @@ class _CoreOwner implements ZolnitSignedSubscriptionOwner {
     required String deviceId,
   }) async {
     if (revoked) throw const ClientFailure('subscription_tombstone');
+    if (expired) throw const ClientFailure('subscription_expired');
     if (!installed) throw const ClientFailure('signed_subscription_required');
-    return clientBundleFixture(accountId: accountId, bundleId: 'p-$floor');
+    final projection = clientBundleFixture(
+      issuedAt: projectionIssuedAt,
+      accountId: accountId,
+      bundleId: 'p-$floor',
+    );
+    projectionEntered?.complete();
+    await projectionGate?.future;
+    return projection;
   }
 
   @override
@@ -197,8 +211,43 @@ class _Vault implements ZolnitInstallationVault {
   Future<void> writeEnrollment(String value) async => enrollment = value;
 }
 
+class _SessionVault implements ZolnitSessionIdentityVault {
+  String? authorization = 'Bearer fixture';
+  ZolnitVerifiedIdentity? identity;
+  final bound = Completer<void>();
+
+  @override
+  Future<String?> readAuthorization() async => authorization;
+
+  @override
+  Future<ZolnitStoredSession> readSession() async =>
+      (authorization: authorization, identity: identity);
+
+  @override
+  Future<void> writeAuthorization(String value) async {
+    authorization = value;
+    identity = null;
+  }
+
+  @override
+  Future<void> writeVerifiedIdentity(ZolnitVerifiedIdentity value) async {
+    identity = value;
+    if (!bound.isCompleted) bound.complete();
+  }
+
+  @override
+  Future<void> deleteAuthorization() async {
+    authorization = null;
+    identity = null;
+  }
+}
+
 class _Harness {
-  _Harness({bool pinned = true, String platform = 'macos'}) {
+  _Harness({
+    bool pinned = true,
+    String platform = 'macos',
+    ZolnitSessionIdentityVault? sessionVault,
+  }) {
     signed = ZolnitSignedSubscriptions(
       owner: owner,
       vault: vault,
@@ -209,6 +258,7 @@ class _Harness {
       monotonic: clock,
     );
     fixture = ClientBundleSessionFixture(
+      vault: sessionVault,
       signedSubscriptions: signed,
       onRequest: _route,
     );
@@ -272,6 +322,16 @@ class _Harness {
     coreVersion: 'v1.19.32',
     clock: () => bundleTime(1001),
   );
+
+  ZolnitSignedSubscriptions coldStart(String platform, {bool pinned = true}) =>
+      ZolnitSignedSubscriptions(
+        owner: owner,
+        vault: vault,
+        platform: platform,
+        verifier: () async => pinned
+            ? SignedSubscriptionVerifier.testOnlyRfc8032(_hex(_publicHex))
+            : SignedSubscriptionVerifier.fromTrustJson('{"public_key_map":{}}'),
+      );
 }
 
 http.Response _error(int status, String code) => http.Response(
@@ -289,6 +349,231 @@ class _ManualStopwatch extends Stopwatch {
 }
 
 void main() {
+  group('local signed session restore', () {
+    const uuid = '00000000-0000-4000-8000-000000000001';
+    const coreVersion = 'v1.19.32';
+    late _SessionVault vault;
+    late _Harness warm;
+    late ClientBundleSessionFixture cold;
+    late DateTime Function() coldClock;
+    late Completer<void> accountRequested;
+    late Completer<http.Response> accountResponse;
+
+    setUp(() async {
+      vault = _SessionVault();
+      warm = _Harness(sessionVault: vault);
+      addTearDown(warm.fixture.dispose);
+      final envelope = await _envelope('bundle', 1);
+      warm.bundle = () => envelope;
+      warm.owner.projectionIssuedAt =
+          DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      await warm.fixture.session.restore();
+      expect(vault.identity, isNull);
+      expect(
+        await warm.fixture.session.refreshClientBundle(
+          coreVersion: coreVersion,
+        ),
+        isNotNull,
+      );
+      await vault.bound.future;
+      warm.paths.clear();
+      accountRequested = Completer<void>();
+      accountResponse = Completer<http.Response>();
+      coldClock = DateTime.now;
+      cold = ClientBundleSessionFixture(
+        vault: vault,
+        signedSubscriptions: warm.coldStart('macos'),
+        clock: () => coldClock(),
+        onRequest: (request) async {
+          if (request.url.path.endsWith('/user/info')) {
+            if (!accountRequested.isCompleted) accountRequested.complete();
+            return accountResponse.future;
+          }
+          return warm._route(request);
+        },
+      );
+      addTearDown(() {
+        cold.dispose();
+        if (!accountResponse.isCompleted) {
+          accountResponse.complete(_error(503, 'unavailable'));
+        }
+      });
+    });
+
+    test(
+      'startup publishes and prepares signed cache with account stalled',
+      () async {
+        await cold.session.restore().timeout(const Duration(seconds: 3));
+        await accountRequested.future;
+        expect(accountResponse.isCompleted, isFalse);
+        expect(cold.session.authenticated, isTrue);
+        expect(cold.session.account, {'uuid': uuid});
+        final cached = cold.session.clientBundle;
+        expect(cached?.accountId, '2');
+        expect(
+          cold.session.signedSubscriptions?.active?.device.deviceId,
+          _device,
+        );
+        expect(
+          await cold.session.refreshClientBundle(
+            coreVersion: coreVersion,
+            prepare: (bundle) async => expect(bundle, same(cached)),
+            publish: (bundle) => expect(bundle, same(cached)),
+          ),
+          same(cached),
+        );
+        expect(cold.requests.map((r) => r.url.path), ['/api/v1/user/info']);
+        expect(warm.paths, isEmpty);
+
+        final revalidation = cold.session.refresh();
+        accountResponse.complete(
+          clientBundleResponse({
+            'uuid': uuid,
+            'email': 'verified@example.invalid',
+          }),
+        );
+        await revalidation;
+        expect(cold.session.account?['email'], 'verified@example.invalid');
+        expect(cold.session.clientBundle, same(cached));
+      },
+    );
+
+    for (final invalid in [
+      'digest',
+      'origin',
+      'account',
+      'device',
+      'floor',
+      'expired',
+      'projection',
+    ]) {
+      test(
+        'waits for online restore when the cache has an invalid $invalid',
+        () async {
+          final identity = vault.identity!;
+          vault.identity = (
+            origin: invalid == 'origin'
+                ? 'https://other.example'
+                : identity.origin,
+            authorizationDigest: invalid == 'digest'
+                ? 'other'
+                : identity.authorizationDigest,
+            accountId: invalid == 'account'
+                ? 'another-account'
+                : identity.accountId,
+            accountUuid: identity.accountUuid,
+          );
+          if (invalid == 'device') {
+            final enrollment = jsonDecode(warm.vault.enrollment!) as Json;
+            enrollment['device_id'] = 'ffffffffffffffffffffffffffffffff';
+            warm.vault.enrollment = jsonEncode(enrollment);
+          }
+          if (invalid == 'floor') warm.owner.floor = 0;
+          if (invalid == 'expired') warm.owner.expired = true;
+          if (invalid == 'projection') warm.owner.projectionIssuedAt = 1000;
+          final restore = cold.session.restore();
+          await accountRequested.future;
+          expect(cold.session.authenticated, isFalse);
+          expect(cold.session.account, isNull);
+          expect(cold.session.clientBundle, isNull);
+          expect(cold.session.signedSubscriptions?.active, isNull);
+          accountResponse.complete(_error(503, 'unavailable'));
+          await restore;
+          expect(cold.session.restoreState, ZolnitRestoreState.offline);
+          expect(warm.paths, isEmpty);
+        },
+      );
+    }
+
+    for (final mismatch in [false, true]) {
+      test(
+        'retires cached identity on revalidation rejection (mismatch: $mismatch)',
+        () async {
+          await cold.session.restore();
+          expect(cold.session.authenticated, isTrue);
+          final generation = cold.session.accountGeneration;
+          final revalidation = cold.session.refresh();
+          accountResponse.complete(
+            mismatch
+                ? clientBundleResponse({'uuid': 'another-account'})
+                : _error(401, 'unauthenticated'),
+          );
+          await revalidation;
+          expect(cold.session.authenticated, isFalse);
+          expect(cold.session.account, isNull);
+          expect(cold.session.clientBundle, isNull);
+          expect(cold.session.accountGeneration, greaterThan(generation));
+          expect(cold.session.restoreState, ZolnitRestoreState.expired);
+          expect(cold.session.signedSubscriptions?.active, isNull);
+          expect(cold.invalidations, 1);
+          expect(vault.authorization, isNull);
+          expect(vault.identity, isNull);
+        },
+      );
+    }
+
+    test(
+      'an offline recheck retains the verified unexpired signed cache',
+      () async {
+        await cold.session.restore();
+        final cached = cold.session.clientBundle;
+        final revalidation = cold.session.refresh();
+        accountResponse.complete(_error(503, 'unavailable'));
+        await revalidation;
+        expect(cold.session.authenticated, isTrue);
+        expect(cold.session.account, {'uuid': uuid});
+        expect(cold.session.clientBundle, same(cached));
+        expect(cold.invalidations, 0);
+        expect(vault.identity, isNotNull);
+      },
+    );
+
+    test(
+      'logout fences a late account reply and removes the binding',
+      () async {
+        await cold.session.restore();
+        final revalidation = cold.session.refresh();
+        await accountRequested.future;
+        await cold.session.logout();
+        accountResponse.complete(clientBundleResponse({'uuid': uuid}));
+        await revalidation;
+        expect(cold.session.restoreState, ZolnitRestoreState.signedOut);
+        expect(cold.session.account, isNull);
+        expect(cold.session.clientBundle, isNull);
+        expect(cold.session.signedSubscriptions?.active, isNull);
+        expect(vault.authorization, isNull);
+        expect(vault.identity, isNull);
+      },
+    );
+
+    test(
+      'projection expiry retires the session while account is stalled',
+      () async {
+        final expiry = bundleTime(warm.owner.projectionIssuedAt + 300);
+        coldClock = () => expiry.subtract(const Duration(milliseconds: 500));
+        final expired = Completer<void>();
+        cold.session.addListener(() {
+          if (cold.session.restoreState == ZolnitRestoreState.offline &&
+              !expired.isCompleted) {
+            expired.complete();
+          }
+        });
+        await cold.session.restore();
+        final revalidation = cold.session.refresh();
+        expect(cold.session.authenticated, isTrue);
+        await expired.future.timeout(const Duration(seconds: 3));
+        expect(cold.session.authenticated, isFalse);
+        expect(cold.session.clientBundle, isNull);
+        expect(cold.invalidations, 1);
+        expect(vault.authorization, 'Bearer fixture');
+        accountResponse.complete(clientBundleResponse({'uuid': uuid}));
+        await revalidation;
+        expect(cold.session.account, isNull);
+        expect(cold.session.restoreState, ZolnitRestoreState.offline);
+      },
+    );
+  });
+
   test(
     'native state cannot cross account, device, session or revocation boundaries',
     () async {
@@ -542,13 +827,7 @@ void main() {
         coreVersion: 'v1.19.32',
         identityScope: scope,
       );
-      final restored = ZolnitSignedSubscriptions(
-        owner: harness.owner,
-        vault: harness.vault,
-        platform: 'ios',
-        verifier: () async =>
-            SignedSubscriptionVerifier.testOnlyRfc8032(_hex(_publicHex)),
-      );
+      final restored = harness.coldStart('ios');
       harness.paths.clear();
       final projection = await restored.bundle(
         harness.fixture.api,
@@ -568,13 +847,7 @@ void main() {
         harness.paths,
         contains('/api/v1/zolnit/client/subscription/state'),
       );
-      final other = ZolnitSignedSubscriptions(
-        owner: harness.owner,
-        vault: harness.vault,
-        platform: 'ios',
-        verifier: () async =>
-            SignedSubscriptionVerifier.testOnlyRfc8032(_hex(_publicHex)),
-      );
+      final other = harness.coldStart('ios');
       harness.paths.clear();
       harness.registerStatus = 503;
       expect(
@@ -589,6 +862,107 @@ void main() {
       expect(other.active, isNull);
     },
   );
+
+  group('cold startup from an installed signed package', () {
+    const scope = 'existing-identity';
+    late _Harness harness;
+    setUp(() async {
+      harness = _Harness();
+      addTearDown(harness.fixture.dispose);
+      final document = await _envelope('bundle', 1);
+      harness.bundle = () => document;
+      await harness.fixture.login();
+      await harness.signed.bundle(
+        harness.fixture.api,
+        coreVersion: 'v1.19.32',
+        identityScope: scope,
+      );
+      harness.paths.clear();
+      harness.registerStatus = 503;
+      harness.stateStatus = 503;
+      harness.bundleStatus = 503;
+    });
+
+    for (final platform in ['android', 'macos', 'windows', 'linux']) {
+      test('uses local account and device on $platform without HTTP', () async {
+        final restored = harness.coldStart(platform);
+        final projection = await restored.bundle(
+          harness.fixture.api,
+          coreVersion: 'v1.19.32',
+          expectedAccountId: '2',
+          identityScope: scope,
+        );
+        expect(projection?['account_id'], '2');
+        expect(restored.active?.device.deviceId, _device);
+        expect(restored.active?.serial, 1);
+        expect(harness.paths, isEmpty);
+      });
+    }
+
+    for (final code in [
+      'signed_subscription_required',
+      'subscription_expired',
+      'subscription_tombstone',
+      'core_unavailable',
+    ]) {
+      test('rejects startup with $code', () async {
+        harness.owner.expired = code == 'subscription_expired';
+        harness.owner.revoked = code == 'subscription_tombstone';
+        if (harness.owner.revoked) harness.owner.installed = false;
+        harness.vault.pending = code == 'core_unavailable';
+        final restored = harness.coldStart(
+          'android',
+          pinned: code != 'signed_subscription_required',
+        );
+        await expectLater(
+          restored.bundle(
+            harness.fixture.api,
+            coreVersion: 'v1.19.32',
+            expectedAccountId: '2',
+            identityScope: scope,
+          ),
+          throwsA(isA<ClientFailure>().having((e) => e.code, 'code', code)),
+        );
+        expect(restored.active, isNull);
+      });
+    }
+
+    for (final logout in [false, true]) {
+      test(
+        'discards projection after owner change (logout: $logout)',
+        () async {
+          final entered = harness.owner.projectionEntered = Completer<void>();
+          final gate = harness.owner.projectionGate = Completer<void>();
+          final restored = harness.coldStart('android');
+          final projection = restored.bundle(
+            harness.fixture.api,
+            coreVersion: 'v1.19.32',
+            identityScope: scope,
+          );
+          final rejected = expectLater(
+            projection,
+            throwsA(
+              isA<ClientFailure>().having(
+                (e) => e.code,
+                'code',
+                logout ? 'superseded' : 'signed_subscription_stale_owner',
+              ),
+            ),
+          );
+          await entered.future;
+          if (logout) {
+            await restored.signOut();
+          } else {
+            await harness.owner.invalidate();
+          }
+          gate.complete();
+          await rejected;
+          expect(restored.active, isNull);
+          expect(harness.paths, isEmpty);
+        },
+      );
+    }
+  });
 
   test('transport failures and unsigned 401 keep the signed package', () async {
     final harness = _Harness();

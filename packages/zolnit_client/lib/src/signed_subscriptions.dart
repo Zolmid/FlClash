@@ -171,6 +171,118 @@ class ZolnitSignedSubscriptions {
     return true;
   }
 
+  Future<T?> restoreCached<T>(
+    XboardClient api, {
+    required String accountId,
+    required String identityScope,
+    required FutureOr<T> Function(Json) validate,
+    required bool Function() isCurrent,
+  }) async {
+    final checkSignedCurrent = _checkCurrent(api);
+    void checkCurrent() {
+      checkSignedCurrent();
+      if (!isCurrent()) throw const ClientFailure('superseded');
+    }
+
+    final verifier = await (_verifier ??= _loadVerifier());
+    if (!verifier.hasPins || await vault.readSignOutPending()) return null;
+    await _intentTail;
+    checkCurrent();
+    final intent = await owner.available();
+    if (intent == null) return null;
+    final installation = await vault.readInstallationId();
+    final enrollment = await _enrollment(api.origin.origin);
+    return _projectCached(
+      installation: installation,
+      enrollment: enrollment,
+      identityScope: identityScope,
+      expectedAccountId: accountId,
+      intent: intent,
+      checkCurrent: checkCurrent,
+      validate: validate,
+    );
+  }
+
+  void Function() _checkCurrent(XboardClient api) {
+    final generation = api.generation;
+    final revision = _revision;
+    return () {
+      if (generation != api.generation || revision != _revision) {
+        throw const ClientFailure('superseded');
+      }
+    };
+  }
+
+  Future<T?> _projectCached<T>({
+    required String? installation,
+    required _Enrollment? enrollment,
+    required String? identityScope,
+    required String? expectedAccountId,
+    required int intent,
+    required void Function() checkCurrent,
+    required FutureOr<T> Function(Json) validate,
+  }) async {
+    checkCurrent();
+    if (installation == null ||
+        !_installation.hasMatch(installation) ||
+        enrollment == null ||
+        identityScope == null ||
+        enrollment.identityScope != identityScope ||
+        (expectedAccountId != null &&
+            enrollment.accountId != expectedAccountId)) {
+      return null;
+    }
+    final accountId = enrollment.accountId;
+    final deviceId = enrollment.deviceId;
+    bool usable(ZolnitSignedState state) =>
+        state.available &&
+        state.hasFloor &&
+        state.installed &&
+        !state.expired &&
+        !state.revoked &&
+        !state.needsRefresh &&
+        (state.serial ?? 0) > 0;
+    final cached = await owner.status(accountId: accountId, deviceId: deviceId);
+    checkCurrent();
+    if (!usable(cached)) return null;
+
+    final Json projected;
+    try {
+      projected = await owner.project(accountId: accountId, deviceId: deviceId);
+    } on ClientFailure catch (error) {
+      if (error.code == 'signed_projection_unavailable') return null;
+      rethrow;
+    }
+    checkCurrent();
+    if (projected['account_id'] != accountId) {
+      throw const ClientFailure('client_bundle_binding_mismatch');
+    }
+    final validated = await validate(projected);
+    checkCurrent();
+    final latest = await owner.status(accountId: accountId, deviceId: deviceId);
+    checkCurrent();
+    if (!usable(latest) ||
+        latest.serial != cached.serial ||
+        latest.bundleId != cached.bundleId) {
+      return null;
+    }
+    final currentIntent = await owner.available();
+    checkCurrent();
+    if (currentIntent != intent) {
+      throw const ClientFailure('signed_subscription_stale_owner');
+    }
+    _active = (
+      accountId: accountId,
+      device: ZolnitClientDevice(
+        deviceId: deviceId,
+        installationId: installation,
+      ),
+      serial: cached.serial!,
+      intent: intent,
+    );
+    return validated;
+  }
+
   /// Returns a projected v1 bundle object, or null when signed subscriptions
   /// are not negotiated for this installation and the legacy path applies.
   Future<Json?> bundle(
@@ -180,12 +292,7 @@ class ZolnitSignedSubscriptions {
     String? identityScope,
   }) async {
     final generation = api.generation;
-    final revision = _revision;
-    void checkCurrent() {
-      if (generation != api.generation || revision != _revision) {
-        throw const ClientFailure('superseded');
-      }
-    }
+    final checkCurrent = _checkCurrent(api);
 
     final verifier = await (_verifier ??= _loadVerifier());
     if (await vault.readSignOutPending()) {
@@ -220,47 +327,17 @@ class ZolnitSignedSubscriptions {
     final origin = api.origin.origin;
     final enrollment = await _enrollment(origin);
     checkCurrent();
-    if (platform == 'ios' &&
-        _active == null &&
-        storedInstallation != null &&
-        _installation.hasMatch(storedInstallation) &&
-        enrollment != null &&
-        identityScope != null &&
-        enrollment.identityScope == identityScope &&
-        (expectedAccountId == null ||
-            enrollment.accountId == expectedAccountId)) {
-      final cached = await owner.status(
-        accountId: enrollment.accountId,
-        deviceId: enrollment.deviceId,
+    if (_active == null) {
+      final cached = await _projectCached(
+        installation: storedInstallation,
+        enrollment: enrollment,
+        identityScope: identityScope,
+        expectedAccountId: expectedAccountId,
+        intent: intent,
+        checkCurrent: checkCurrent,
+        validate: (projection) => projection,
       );
-      checkCurrent();
-      final serial = cached.serial;
-      if (cached.available &&
-          cached.installed &&
-          !cached.expired &&
-          !cached.revoked &&
-          !cached.needsRefresh &&
-          serial != null) {
-        try {
-          final projected = await owner.project(
-            accountId: enrollment.accountId,
-            deviceId: enrollment.deviceId,
-          );
-          checkCurrent();
-          _active = (
-            accountId: enrollment.accountId,
-            device: ZolnitClientDevice(
-              deviceId: enrollment.deviceId,
-              installationId: storedInstallation,
-            ),
-            serial: serial,
-            intent: intent,
-          );
-          return projected;
-        } on ClientFailure catch (error) {
-          if (error.code != 'signed_projection_unavailable') rethrow;
-        }
-      }
+      if (cached != null) return cached;
     }
     final installation = await _installationId(storedInstallation);
     checkCurrent();

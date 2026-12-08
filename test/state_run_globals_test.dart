@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:mocktail/mocktail.dart';
 import 'package:zolnit_client/zolnit_client.dart';
@@ -46,13 +48,18 @@ class _StartupSetup extends SetupAction {
   _StartupSetup([this.events]);
   final List<String>? events;
   bool? autoRunAllowed;
+  bool? currentAtInitialization;
   var starts = 0;
 
   @override
   void build() {}
 
   @override
-  Future<void> initStatus({bool allowAutoRun = true}) async {
+  Future<void> initStatus({
+    bool allowAutoRun = true,
+    bool Function()? isCurrent,
+  }) async {
+    currentAtInitialization = isCurrent?.call();
     autoRunAllowed = allowAutoRun;
     events?.add(allowAutoRun ? 'autoRunAllowed' : 'autoRunBlocked');
     starts++;
@@ -107,6 +114,7 @@ void main() {
   tearDown(() {
     container.dispose();
     globalState.isAttach = false;
+    globalState.needInitStatus = true;
   });
 
   void setGlobalUa(String value) {
@@ -174,6 +182,7 @@ void main() {
       expect(core.starts, 1);
       expect(setup.starts, 1);
       expect(setup.autoRunAllowed, isFalse);
+      expect(setup.currentAtInitialization, isTrue);
       expect(system.exits, 0);
       expect(container.read(initProvider), isTrue);
       expect(globalState.isAttach, isTrue);
@@ -182,20 +191,28 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    for (final remainsSignedIn in [true, false]) {
+    for (final change in ['none', 'logout', 'profile selection']) {
       testWidgets(
-        'startup gates auto-connect after managed sync (valid: $remainsSignedIn)',
+        'attach stays ready while restore and profile sync wait ($change)',
         (tester) async {
           final events = <String>[];
           final session = _StartupSession();
           final api = _StartupApi();
+          final restore = Completer<void>();
+          final sync = Completer<int>();
           var authenticated = false;
           var generation = 0;
+          var accountGeneration = 0;
           when(() => session.api).thenReturn(api);
           when(() => api.generation).thenAnswer((_) => generation);
           when(() => session.authenticated).thenAnswer((_) => authenticated);
+          when(
+            () => session.accountGeneration,
+          ).thenAnswer((_) => accountGeneration);
           when(() => session.restore()).thenAnswer((_) async {
             events.add('restore');
+            await restore.future;
+            generation++;
             authenticated = true;
           });
           final core = _StartupCore(events);
@@ -207,11 +224,7 @@ void main() {
               zolnitSessionProvider.overrideWithValue(session),
               zolnitSyncProfileProvider.overrideWithValue(() async {
                 events.add('managedSync');
-                if (!remainsSignedIn) {
-                  authenticated = false;
-                  generation++;
-                }
-                return 71;
+                return sync.future;
               }),
               appSettingProvider.overrideWithBuild(
                 (_, _) => const AppSettingProps(autoRun: true),
@@ -235,19 +248,36 @@ void main() {
           );
           container.listen(currentProfileIdProvider, (_, _) {});
           await bootstrap.attach();
+          expect(globalState.isAttach, isTrue);
+          expect(container.read(initProvider), isTrue);
+          expect(events, ['ownerReady', 'restore']);
+          expect(setup.autoRunAllowed, isNull);
+
+          restore.complete();
+          await tester.pump();
+          expect(events, ['ownerReady', 'restore', 'managedSync']);
+          expect(setup.autoRunAllowed, isNull);
+          switch (change) {
+            case 'logout':
+              authenticated = false;
+              generation++;
+              accountGeneration++;
+            case 'profile selection':
+              container.read(currentProfileIdProvider.notifier).value = 23;
+          }
+          sync.complete(71);
           await tester.pump();
           await tester.pump(const Duration(seconds: 1));
-          expect(events, [
-            'ownerReady',
-            'restore',
-            'managedSync',
-            remainsSignedIn ? 'autoRunAllowed' : 'autoRunBlocked',
-          ]);
-          expect(setup.autoRunAllowed, remainsSignedIn);
+          expect(setup.autoRunAllowed, change == 'none' ? true : isNull);
           expect(
-            container.read(currentProfileIdProvider),
-            remainsSignedIn ? 71 : null,
+            setup.currentAtInitialization,
+            change == 'none' ? true : isNull,
           );
+          expect(container.read(currentProfileIdProvider), switch (change) {
+            'none' => 71,
+            'profile selection' => 23,
+            _ => null,
+          });
         },
       );
     }

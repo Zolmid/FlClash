@@ -38,7 +38,9 @@ class ZolnitSessionController extends ChangeNotifier {
     this.onAuthenticationInvalidated,
     this.vaultTimeout = const Duration(seconds: 5),
     this.authenticationTimeout = const Duration(seconds: 30),
-  }) : _billing = billing {
+    DateTime Function()? clock,
+  }) : _billing = billing,
+       _clock = clock ?? DateTime.now {
     checkout.addListener(_checkoutChanged);
   }
 
@@ -51,6 +53,7 @@ class ZolnitSessionController extends ChangeNotifier {
   final Future<void> Function()? onAuthenticationInvalidated;
   final Duration vaultTimeout;
   final Duration authenticationTimeout;
+  final DateTime Function() _clock;
   final Map<String, Future<dynamic>> _flights = {};
   final Map<String, String?> _intents = {};
   final _quoteFlights =
@@ -65,6 +68,11 @@ class ZolnitSessionController extends ChangeNotifier {
   int _ordersRead = 0;
   int _billingRead = 0;
   bool _authenticated = false;
+  String? _authorizationDigest;
+  ZolnitVerifiedIdentity? _cachedIdentity;
+  ZolnitVerifiedIdentity? _persistedIdentity;
+  Timer? _cachedIdentityExpiry;
+  bool _restoredBundlePending = false;
   String? _secondFactorFlow;
   ZolnitClientBundle? _clientBundle;
   int _clientBundleRead = 0;
@@ -310,21 +318,11 @@ class ZolnitSessionController extends ChangeNotifier {
               error is ClientFailure &&
               error.code == 'unauthenticated';
           if (invalid) {
-            final deletion = _invalidate();
-            final invalidatedEpoch = _epoch;
-            _restoreState = ZolnitRestoreState.expired;
-            _failure = 'unauthenticated';
-            notifyListeners();
-            try {
-              await Future.wait<void>([
-                deletion,
-                Future<void>.sync(() async {
-                  if (!_disposed && _epoch == invalidatedEpoch) {
-                    await onAuthenticationInvalidated?.call();
-                  }
-                }),
-              ]).timeout(vaultTimeout);
-            } catch (_) {}
+            await _retireAuthentication(
+              state: ZolnitRestoreState.expired,
+              failure: 'unauthenticated',
+              deleteAuthorization: true,
+            );
             return fallback;
           }
           if (clientBundle) {
@@ -436,8 +434,7 @@ class ZolnitSessionController extends ChangeNotifier {
         if (authorization is! String || authorization.isEmpty) {
           throw const ClientFailure('invalid_authorization');
         }
-        api.setAuthorization(authorization);
-        work.generation = api.generation;
+        _setAuthorization(work, authorization);
         await _loadIdentity(work);
         if (!_current(work)) return;
         final hydration = _startOptionalLoad(work);
@@ -479,19 +476,24 @@ class ZolnitSessionController extends ChangeNotifier {
     final vault = this.vault;
     if (vault == null) return Future.value();
     _restoreState = ZolnitRestoreState.restoring;
-    notifyListeners();
     final work = _SessionWork(_epoch, api.generation, ++_sequence);
     late final Future<void> operation;
     operation = Future<void>.microtask(() async {
       try {
-        final authorization = await _readAuthorization(vault);
         if (!_current(work)) return;
+        final stored = await _readStoredSession(vault);
+        if (!_current(work)) return;
+        final authorization = stored.authorization;
         if (authorization == null || authorization.isEmpty) {
           _restoreState = ZolnitRestoreState.signedOut;
           return;
         }
-        api.setAuthorization(authorization);
-        work.generation = api.generation;
+        _setAuthorization(work, authorization);
+        if (await _restoreSignedSession(work, stored.identity)) {
+          if (_current(work)) unawaited(refresh());
+          return;
+        }
+        if (!_current(work)) return;
         await _loadIdentity(work);
         if (!_current(work)) return;
         final hydration = _startOptionalLoad(work);
@@ -534,17 +536,132 @@ class ZolnitSessionController extends ChangeNotifier {
       }
     });
     _flights['restore'] = operation;
+    notifyListeners();
     return operation;
   }
 
-  Future<String?> _readAuthorization(ZolnitSessionVault vault) async {
+  void _setAuthorization(_SessionWork work, String authorization) {
+    api.setAuthorization(authorization);
+    work.generation = api.generation;
+    _authorizationDigest = _digest(authorization);
+  }
+
+  static String _digest(String value) =>
+      sha256.convert(utf8.encode(value)).toString();
+
+  Future<ZolnitStoredSession> _readStoredSession(
+    ZolnitSessionVault vault,
+  ) async {
     try {
       await _vaultTail.timeout(vaultTimeout);
-      return await vault.readAuthorization().timeout(vaultTimeout);
+      if (vault is ZolnitSessionIdentityVault) {
+        return await vault.readSession().timeout(vaultTimeout);
+      }
+      return (
+        authorization: await vault.readAuthorization().timeout(vaultTimeout),
+        identity: null,
+      );
     } catch (error) {
       if (error is ClientFailure) rethrow;
       throw const ClientFailure('storage_unavailable');
     }
+  }
+
+  Future<bool> _restoreSignedSession(
+    _SessionWork work,
+    ZolnitVerifiedIdentity? identity,
+  ) async {
+    final signed = signedSubscriptions;
+    if (signed == null ||
+        identity == null ||
+        identity.authorizationDigest != _authorizationDigest ||
+        identity.origin != api.origin.origin ||
+        identity.accountUuid.isEmpty ||
+        identity.accountId.isEmpty) {
+      return false;
+    }
+    var pending = true;
+    try {
+      final parsed = await signed
+          .restoreCached(
+            api,
+            accountId: identity.accountId,
+            identityScope: _digest(identity.accountUuid),
+            isCurrent: () => pending && _current(work),
+            validate: (raw) => compute(_parseClientBundle, (
+              raw: raw,
+              now: _clock(),
+              accountId: identity.accountId,
+              panelNodes: const <Json>[],
+            )),
+          )
+          .timeout(vaultTimeout);
+      if (!_current(work) || parsed == null) return false;
+      final now = _clock();
+      if (!parsed.bundle.isFresh(now)) return false;
+      _account = Map.unmodifiable({'uuid': identity.accountUuid});
+      _clientBundle = parsed.bundle;
+      _clientBundleNodes = parsed.nodes;
+      _clientBundleAccountId = identity.accountId;
+      _clientBundleGeneration = work.generation;
+      _cachedIdentity = identity;
+      _persistedIdentity = identity;
+      _restoredBundlePending = true;
+      _authenticated = true;
+      _restoreState = ZolnitRestoreState.signedIn;
+      _cachedIdentityExpiry = Timer(
+        parsed.bundle.expiresAt.difference(now),
+        () {
+          if (_current(work) && _cachedIdentity == identity) {
+            unawaited(
+              _retireAuthentication(
+                state: ZolnitRestoreState.offline,
+                failure: 'subscription_expired',
+                deleteAuthorization: false,
+              ),
+            );
+          }
+        },
+      );
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      pending = false;
+    }
+  }
+
+  void _saveVerifiedIdentity(_SessionWork work, ZolnitClientBundle bundle) {
+    final vault = this.vault;
+    final digest = _authorizationDigest;
+    final uuid = _account?['uuid'];
+    final binding = signedSubscriptions?.active;
+    if (vault is! ZolnitSessionIdentityVault ||
+        _cachedIdentity != null ||
+        binding?.accountId != bundle.accountId ||
+        digest == null ||
+        uuid is! String ||
+        uuid.isEmpty) {
+      return;
+    }
+    final identity = (
+      origin: api.origin.origin,
+      authorizationDigest: digest,
+      accountId: bundle.accountId,
+      accountUuid: uuid,
+    );
+    if (_persistedIdentity == identity) return;
+    unawaited(
+      _queueVaultMutation(() async {
+        if (!_current(work) ||
+            _account?['uuid'] != uuid ||
+            signedSubscriptions?.active?.accountId != bundle.accountId) {
+          return;
+        }
+        await vault.writeVerifiedIdentity(identity);
+        if (_current(work)) _persistedIdentity = identity;
+      }).catchError((Object _) {}),
+    );
   }
 
   Future<void> _writeAuthorization(_SessionWork work, String authorization) {
@@ -612,6 +729,10 @@ class ZolnitSessionController extends ChangeNotifier {
 
   void _clearSnapshots() {
     _clearQuotePreviews();
+    _clearCachedIdentity();
+    _authorizationDigest = null;
+    _persistedIdentity = null;
+    _restoredBundlePending = false;
     _authenticated = false;
     _setOnlineDevices(null);
     _clientBundle = null;
@@ -668,6 +789,28 @@ class ZolnitSessionController extends ChangeNotifier {
     });
   }
 
+  Future<void> _retireAuthentication({
+    required ZolnitRestoreState state,
+    required String failure,
+    required bool deleteAuthorization,
+  }) async {
+    final deletion = _invalidate(deleteAuthorization: deleteAuthorization);
+    final invalidatedEpoch = _epoch;
+    _restoreState = state;
+    _failure = failure;
+    notifyListeners();
+    try {
+      await Future.wait<void>([
+        deletion,
+        Future<void>.sync(() async {
+          if (!_disposed && _epoch == invalidatedEpoch) {
+            await onAuthenticationInvalidated?.call();
+          }
+        }),
+      ]).timeout(vaultTimeout);
+    } catch (_) {}
+  }
+
   /// An explicit user logout also removes this installation's signed
   /// credentials; a server-forced sign-out keeps them for reauthentication.
   Future<void> logout({bool clearSignedCredentials = true}) {
@@ -701,7 +844,20 @@ class ZolnitSessionController extends ChangeNotifier {
 
   Future<void> _loadIdentity(_SessionWork work) async {
     final account = _object(await api.account().timeout(authenticationTimeout));
-    if (_current(work)) _account = account;
+    if (!_current(work)) return;
+    if (_persistedIdentity case final verified?) {
+      if (account['uuid'] != verified.accountUuid) {
+        throw const ClientFailure('unauthenticated');
+      }
+    }
+    _clearCachedIdentity();
+    _account = account;
+  }
+
+  void _clearCachedIdentity() {
+    _cachedIdentityExpiry?.cancel();
+    _cachedIdentityExpiry = null;
+    _cachedIdentity = null;
   }
 
   void _setOnlineDevices(Json? state) {
@@ -816,10 +972,35 @@ class ZolnitSessionController extends ChangeNotifier {
     (work) async {
       final read = work.bundleRead!;
       bool currentBundleRead() => _current(work) && read == _clientBundleRead;
+      final now = clock ?? _clock;
+      if (readNative == null &&
+          (_cachedIdentity != null || _restoredBundlePending)) {
+        final restored = clientBundle;
+        final binding = signedSubscriptions?.active;
+        if (restored != null &&
+            binding?.accountId == restored.accountId &&
+            restored.isFresh(now())) {
+          if (prepare != null) await prepare(restored);
+          if (!currentBundleRead()) return null;
+          if (signedSubscriptions?.active != binding) {
+            throw const ClientFailure('signed_subscription_stale_owner');
+          }
+          if (!restored.isFresh(now())) {
+            throw const ClientFailure('client_bundle_expired');
+          }
+          publish?.call(restored);
+          _restoredBundlePending = false;
+          return restored;
+        }
+        _restoredBundlePending = false;
+        if (_cachedIdentity != null) {
+          throw const ClientFailure('signed_projection_unavailable');
+        }
+      }
       final accountIdentity = _account?['uuid'];
       final identityScope =
           accountIdentity is String && accountIdentity.isNotEmpty
-          ? sha256.convert(utf8.encode(accountIdentity)).toString()
+          ? _digest(accountIdentity)
           : null;
       final signed = readNative != null
           ? await readNative()
@@ -841,7 +1022,7 @@ class ZolnitSessionController extends ChangeNotifier {
         if (signed == null &&
             currentBundleRead() &&
             previous != null &&
-            previous.isFresh(clock?.call() ?? DateTime.now()) &&
+            previous.isFresh(now()) &&
             error is ClientFailure &&
             const {
               'invalid_client_bundle',
@@ -857,7 +1038,7 @@ class ZolnitSessionController extends ChangeNotifier {
       try {
         parsed = await compute(_parseClientBundle, (
           raw: raw,
-          now: clock?.call() ?? DateTime.now(),
+          now: now(),
           accountId: clientBundleAccountId,
           panelNodes: _nodes,
         ));
@@ -885,15 +1066,16 @@ class ZolnitSessionController extends ChangeNotifier {
       _clientBundleFailure = null;
       _clientBundleFailureGeneration = work.generation;
       publish?.call(bundle);
+      if (signed != null) _saveVerifiedIdentity(work, bundle);
       return bundle;
     },
     clientBundle: true,
   );
 
   Future<void> refresh() => _run<void>('refresh', null, (work) async {
-    final hydration = _startOptionalLoad(work);
+    final hydration = _cachedIdentity == null ? _startOptionalLoad(work) : null;
     await _loadIdentity(work);
-    if (_current(work)) await hydration;
+    if (_current(work)) await (hydration ?? _startOptionalLoad(work));
   });
 
   Future<void> _loadBilling(_SessionWork work) async {

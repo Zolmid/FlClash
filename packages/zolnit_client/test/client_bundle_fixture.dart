@@ -55,6 +55,7 @@ class ClientBundleSessionFixture {
     String clientPlatform = 'macos',
     ZolnitSignedSubscriptions? signedSubscriptions,
     Future<http.Response?> Function(http.Request)? onRequest,
+    DateTime Function()? clock,
   }) {
     api = XboardClient(
       origin: Uri.parse('https://panel.example.invalid'),
@@ -105,6 +106,7 @@ class ClientBundleSessionFixture {
       onAuthenticationInvalidated: () async {
         invalidations++;
       },
+      clock: clock,
     );
   }
   late final XboardClient api;
