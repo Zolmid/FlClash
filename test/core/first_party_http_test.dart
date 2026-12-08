@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:fl_clash/core/first_party_http.dart';
 import 'package:fl_clash/core/method.dart';
@@ -135,6 +136,75 @@ void main() {
     expect((await client.get(uri)).body, 'ready');
     expect(calls, 1);
   });
+
+  test(
+    'VPN-off login works with system DNS and no configured origin',
+    () async {
+      const certificate = 'test/fixtures/owned_dns_origin_cert.pem';
+      final context = SecurityContext()
+        ..useCertificateChain(certificate)
+        ..usePrivateKey('test/fixtures/update_tls_key.pem');
+      final server = await HttpServer.bindSecure(
+        InternetAddress.loopbackIPv4,
+        0,
+        context,
+      );
+      addTearDown(() => server.close(force: true));
+      final submissions = <Object?>[];
+      server.listen((request) async {
+        expect(request.uri.path, '/api/v1/passport/auth/login');
+        expect(request.headers.host, 'link.zolmid.com');
+        expect(request.method, 'POST');
+        submissions.add(jsonDecode(await utf8.decoder.bind(request).join()));
+        request.response.write('{"data":{"auth_data":"test-session"}}');
+        await request.response.close();
+      });
+
+      final steps = <String>[];
+      final resolver = OwnedDnsResolver(
+        hosts: const {'link.zolmid.com'},
+        lookup: (_) async {
+          steps.add('encrypted DNS');
+          throw const SocketException('resolver unavailable');
+        },
+        systemLookup: (host) async {
+          expect(host, 'link.zolmid.com');
+          steps.add('system DNS');
+          return [InternetAddress('104.21.80.199')];
+        },
+      );
+      final api = XboardClient(
+        origin: Uri.parse('https://link.zolmid.com'),
+        client: CoreFirstPartyHttpClient(
+          invoke: (_) async => throw StateError('unexpected Core request'),
+          cancel: (_, _) async => true,
+          useCore: () => false,
+          createDirectHttpClient: ({required allowApiSystemDnsFallback}) =>
+              resolver.createHttpClient(
+                allowApiSystemDnsFallback: allowApiSystemDnsFallback,
+                context: SecurityContext(withTrustedRoots: false)
+                  ..setTrustedCertificates(certificate),
+                startConnect: (address, port) {
+                  steps.add('${address.address}:$port');
+                  return Socket.startConnect(
+                    InternetAddress.loopbackIPv4,
+                    server.port,
+                  );
+                },
+              ),
+        ),
+      );
+      addTearDown(api.close);
+      expect(api.originHttpDns, isNull);
+      expect(await api.login('tester@example.com', 'fixture-password'), {
+        'auth_data': 'test-session',
+      });
+      expect(steps, ['encrypted DNS', 'system DNS', '104.21.80.199:443']);
+      expect(submissions, [
+        {'email': 'tester@example.com', 'password': 'fixture-password'},
+      ]);
+    },
+  );
 
   test('a body stream that never ends is bounded before dispatch', () async {
     var dispatched = false;
