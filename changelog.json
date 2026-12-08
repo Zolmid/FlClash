@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.1.4",
+      "tag": "v2.1.4",
+      "date": "2026-12-08",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "f14ca05",
+              "scope": "network",
+              "text": "Keep login and subscription requests working when encrypted DNS is unavailable and the system can resolve a verified Cloudflare address."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.1.3",
       "tag": "v2.1.3",
       "date": "2026-12-08",
