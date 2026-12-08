@@ -4,6 +4,21 @@ const zolnitPasskeyFinishPath = '/api/v1/zolnit-security/login/passkey/finish';
 const zolnitPasskeyAppPath = '/api/v1/zolnit-security/login/passkey/app';
 const zolnitSecurityOrigin = 'https://link.zolmid.com';
 
+String? zolnitOriginLoginMode(Uri uri, String method) {
+  if (method != 'POST' ||
+      uri.origin != zolnitSecurityOrigin ||
+      uri.userInfo.isNotEmpty ||
+      uri.hasFragment ||
+      uri.hasQuery) {
+    return null;
+  }
+  return switch (uri.path) {
+    '/api/v1/passport/auth/login' => 'password',
+    zolnitTotpLoginPath => 'totp',
+    _ => null,
+  };
+}
+
 bool isZolnitSecurityLoginOrigin(Uri uri, String method, String value) =>
     method == 'POST' &&
     uri.origin == zolnitSecurityOrigin &&

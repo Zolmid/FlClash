@@ -82,7 +82,9 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
       if (!_useCore()) return _fallback.send(_copyRequest(request, body));
       final binding = ownedDnsBinding;
       final generation = binding?.resolver.generation;
-      final addresses = await binding?.resolver.resolve(request.url.host);
+      final addresses = await binding?.resolver.resolveApiAddresses(
+        request.url,
+      );
       _ensureOpen();
       if (cancelled.isCompleted || generation != binding?.resolver.generation) {
         throw const ClientFailure('superseded');

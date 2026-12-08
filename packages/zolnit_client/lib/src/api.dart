@@ -113,7 +113,9 @@ class XboardClient {
     this.userAgent = 'ZolNit/0',
     this.contentLanguage,
     this.originHttpDns,
+    http.Client? systemDnsApiClient,
   }) : _client = client ?? createClient(origin: origin),
+       _systemDnsApiClient = systemDnsApiClient,
        origin = _validateOrigin(origin) {
     if ((clientPlatform != null &&
             !{
@@ -138,6 +140,7 @@ class XboardClient {
   final String userAgent;
   final String Function()? contentLanguage;
   final ZolnitOriginHttpDns? originHttpDns;
+  http.Client? _systemDnsApiClient;
   String? _authorization;
   int _generation = 0;
   bool _closed = false;
@@ -276,7 +279,7 @@ class XboardClient {
         try {
           final stream = await _client.send(request);
           return await http.Response.fromStream(stream);
-        } on OriginEnrollmentRequired {
+        } on OriginEnrollmentRequired catch (enrollment) {
           final httpDns = originHttpDns;
           final mode = zolnitOriginLoginMode(request.url, method);
           if (authenticated ||
@@ -285,16 +288,27 @@ class XboardClient {
               body == null) {
             rethrow;
           }
-          final bootstrap = await httpDns.bootstrapSession(
-            mode: mode,
-            credentials: body,
-            headers: request.headers,
-            current: () => !_closed && generation == _generation,
-          );
-          return http.Response.bytes(
-            utf8.encode(jsonEncode(bootstrap.result)),
-            bootstrap.status,
-          );
+          bool current() => !_closed && generation == _generation;
+          try {
+            final bootstrap = await httpDns.bootstrapSession(
+              mode: mode,
+              credentials: body,
+              headers: request.headers,
+              current: current,
+            );
+            return http.Response.bytes(
+              utf8.encode(jsonEncode(bootstrap.result)),
+              bootstrap.status,
+            );
+          } on RequestNotSent {
+            if (!enrollment.allowSystemDnsFallback || !current()) rethrow;
+            final fallback = _systemDnsApiClient ??= createSystemDnsApiClient();
+            final retry = http.Request(method, request.url)
+              ..followRedirects = false
+              ..headers.addAll(request.headers)
+              ..bodyBytes = request.bodyBytes;
+            return http.Response.fromStream(await fallback.send(retry));
+          }
         }
       })().timeout(timeout);
       statusCode = response.statusCode;
@@ -952,5 +966,6 @@ class XboardClient {
     _liveReads = null;
     _generation++;
     _client.close();
+    _systemDnsApiClient?.close();
   }
 }

@@ -3,9 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'edge_system_dns.dart';
 import 'owned_dns_sdk.dart';
 import 'owned_dns_config.dart';
 import 'owned_dns_loopback.dart';
+import 'request_failure.dart';
+import 'security_login.dart';
 
 final class OwnedDnsAnswer {
   OwnedDnsAnswer(List<String> addresses, this.ttl)
@@ -38,6 +41,22 @@ final class OwnedDnsAnswer {
 
 typedef OwnedDnsLookup = Future<OwnedDnsAnswer> Function(String host);
 typedef OwnedDnsOriginLookup = Future<OwnedDnsOriginRoute> Function();
+typedef SystemDnsLookup = Future<List<InternetAddress>> Function(String host);
+
+Future<OwnedDnsAnswer> lookupZolnitApiEdge(
+  String host, {
+  SystemDnsLookup lookup = InternetAddress.lookup,
+}) async {
+  if (host != 'link.zolmid.com') {
+    throw const SocketException('Invalid API DNS hostname');
+  }
+  final result = await lookup(host).timeout(const Duration(seconds: 2));
+  final addresses = result.where(isCloudflareEdgeAddress).take(32);
+  if (addresses.isEmpty) {
+    throw const SocketException('System DNS returned no Cloudflare addresses');
+  }
+  return OwnedDnsAnswer(addresses.map((ip) => ip.address).toList(), 0);
+}
 
 final class OwnedDnsOriginRoute {
   OwnedDnsOriginRoute({
@@ -61,6 +80,7 @@ final class OwnedDnsResolver {
     required this.lookup,
     this.strict = true,
     this.transportLookup,
+    this.systemLookup = InternetAddress.lookup,
     DateTime Function()? now,
   }) : hosts = Set.unmodifiable(hosts.map(_host)),
        _now = now ?? DateTime.now;
@@ -69,6 +89,7 @@ final class OwnedDnsResolver {
   final bool strict;
   final OwnedDnsLookup lookup;
   final OwnedDnsLookup? transportLookup;
+  final SystemDnsLookup systemLookup;
   final invalidationListeners = <void Function()>{};
   final DateTime Function() _now;
   final _cache = <String, (OwnedDnsAnswer, DateTime)>{};
@@ -102,6 +123,24 @@ final class OwnedDnsResolver {
 
   Future<List<InternetAddress>> resolve(String name) async =>
       (await resolveAnswer(name)).addresses;
+
+  Future<List<InternetAddress>> resolveApiAddresses(Uri uri) async {
+    final epoch = _epoch;
+    try {
+      return await resolve(uri.host);
+    } on Exception catch (error) {
+      if (_epoch != epoch ||
+          !isZolnitApiUri(uri) ||
+          !_isConnectionFailure(error)) {
+        rethrow;
+      }
+    }
+    final answer = await lookupZolnitApiEdge(uri.host, lookup: systemLookup);
+    if (_epoch != epoch) {
+      throw const SocketException('Owned DNS session changed');
+    }
+    return answer.addresses;
+  }
 
   Future<OwnedDnsAnswer> resolveAnswer(String name) async {
     final epoch = _epoch;
@@ -223,6 +262,7 @@ final class OwnedDnsResolver {
   HttpClient createHttpClient({
     SecurityContext? context,
     OwnedDnsOriginLookup? originLookup,
+    bool allowApiSystemDnsFallback = false,
     Future<ConnectionTask<Socket>> Function(List<InternetAddress>, int)?
     connect,
     Future<ConnectionTask<Socket>> Function(InternetAddress, int)? startConnect,
@@ -246,8 +286,16 @@ final class OwnedDnsResolver {
       }
       if (proxyHost != null) throw const SocketException('Owned DNS proxy');
       final epoch = _epoch;
+      final systemFallback = allowApiSystemDnsFallback && isZolnitApiUri(uri);
+      var primaryDnsFailed = false;
       Future<ConnectionTask<Socket>> primary() async {
-        final answer = await _resolveTransport(uri.host);
+        final OwnedDnsAnswer answer;
+        try {
+          answer = await _resolveTransport(uri.host);
+        } on Exception catch (error) {
+          primaryDnsFailed = _isConnectionFailure(error);
+          rethrow;
+        }
         if (epoch != _epoch) {
           throw const SocketException('Owned DNS session changed');
         }
@@ -267,8 +315,17 @@ final class OwnedDnsResolver {
               );
       }
 
-      final task = originLookup != null && connect == null && _isOrigin(uri)
-          ? _connectWithOriginFallback(uri, primary, startConnect, originLookup)
+      final task =
+          connect == null &&
+              ((originLookup != null && _isOrigin(uri)) || systemFallback)
+          ? _connectWithFallback(
+              uri,
+              primary,
+              startConnect,
+              originLookup,
+              context: context,
+              useSystemDns: () => systemFallback && primaryDnsFailed,
+            )
           : await primary();
       if (epoch != _epoch) {
         task.cancel();
@@ -289,12 +346,14 @@ final class OwnedDnsResolver {
     return client;
   }
 
-  ConnectionTask<Socket> _connectWithOriginFallback(
+  ConnectionTask<Socket> _connectWithFallback(
     Uri uri,
     Future<ConnectionTask<Socket>> Function() primary,
     Future<ConnectionTask<Socket>> Function(InternetAddress, int)? startConnect,
-    OwnedDnsOriginLookup lookupOrigin,
-  ) {
+    OwnedDnsOriginLookup? lookupOrigin, {
+    required SecurityContext? context,
+    required bool Function() useSystemDns,
+  }) {
     final epoch = _epoch;
     var cancelled = false;
     ConnectionTask<Socket>? active;
@@ -316,24 +375,47 @@ final class OwnedDnsResolver {
         return await use(primary());
       } on Exception catch (error) {
         if (!current() ||
-            (error is! SocketException &&
-                error is! TimeoutException &&
-                error is! HandshakeException)) {
+            !_isConnectionFailure(error) ||
+            (lookupOrigin == null && !useSystemDns())) {
           rethrow;
         }
       }
-      final route = await lookupOrigin().timeout(const Duration(seconds: 9));
+      if (lookupOrigin != null) {
+        try {
+          final route = await lookupOrigin().timeout(
+            const Duration(seconds: 9),
+          );
+          if (!current()) {
+            throw const SocketException('Owned DNS session changed');
+          }
+          return await use(
+            _connect(
+              route.answer.addresses,
+              uri.replace(port: route.port),
+              route.clientContext,
+              startConnect,
+              null,
+              preferAddress: false,
+            ),
+          );
+        } on OriginEnrollmentRequired {
+          if (!current() || !useSystemDns()) rethrow;
+          if (zolnitOriginLoginMode(uri, 'POST') != null) {
+            throw const OriginEnrollmentRequired(allowSystemDnsFallback: true);
+          }
+        } on Exception catch (error) {
+          if (!current() ||
+              !useSystemDns() ||
+              !(_isConnectionFailure(error) ||
+                  error is HttpException ||
+                  error is FormatException)) {
+            rethrow;
+          }
+        }
+      }
+      final edge = await lookupZolnitApiEdge(uri.host, lookup: systemLookup);
       if (!current()) throw const SocketException('Owned DNS session changed');
-      return use(
-        _connect(
-          route.answer.addresses,
-          uri.replace(port: route.port),
-          route.clientContext,
-          startConnect,
-          null,
-          preferAddress: false,
-        ),
-      );
+      return use(_connect(edge.addresses, uri, context, startConnect, null));
     }
 
     return ConnectionTask.fromSocket(dial(), () {
@@ -344,6 +426,11 @@ final class OwnedDnsResolver {
 
   static bool _isOrigin(Uri uri) =>
       uri.scheme == 'https' && uri.host == 'link.zolmid.com' && uri.port == 443;
+
+  static bool _isConnectionFailure(Object error) =>
+      error is SocketException ||
+      error is TimeoutException ||
+      error is HandshakeException;
 
   Future<ConnectionTask<Socket>> _connect(
     List<InternetAddress> addresses,

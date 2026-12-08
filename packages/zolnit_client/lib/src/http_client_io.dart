@@ -25,11 +25,11 @@ http.Client createClient({
       origin == Uri.parse('https://link.zolmid.com')) {
     return AndroidFirstPartyClient(
       nativeRequest: nativeRequest ?? _invokeNativeRequest,
-      fallback: _createDirectClient(originLookup),
+      fallback: _createDirectClient(origin, originLookup),
       preferDirect: preferDirect,
     );
   }
-  return _createDirectClient(originLookup);
+  return _createDirectClient(origin, originLookup);
 }
 
 final _directClients = <DirectGenerationClient>{};
@@ -41,20 +41,35 @@ void notifyFirstPartyNetworkChanged() {
   }
 }
 
-http.Client _createDirectClient(OwnedDnsOriginLookup? originLookup) =>
-    DirectGenerationClient(
-      resolver: ownedDnsBinding?.resolver,
-      originLookup: originLookup,
-    );
+http.Client _createDirectClient(
+  Uri? origin,
+  OwnedDnsOriginLookup? originLookup,
+) => DirectGenerationClient(
+  resolver: ownedDnsBinding?.resolver,
+  originLookup: originLookup,
+  allowApiSystemDnsFallback: origin == Uri.parse('https://link.zolmid.com'),
+);
+
+http.Client createSystemDnsApiClient() => DirectGenerationClient(
+  resolver: OwnedDnsResolver(
+    hosts: const {'link.zolmid.com'},
+    lookup: lookupZolnitApiEdge,
+  ),
+);
 
 class DirectGenerationClient extends http.BaseClient {
-  DirectGenerationClient({this.resolver, this.originLookup}) {
+  DirectGenerationClient({
+    this.resolver,
+    this.originLookup,
+    this.allowApiSystemDnsFallback = false,
+  }) {
     _directClients.add(this);
     resolver?.invalidationListeners.add(rotate);
   }
 
   final OwnedDnsResolver? resolver;
   final OwnedDnsOriginLookup? originLookup;
+  final bool allowApiSystemDnsFallback;
   _DirectGeneration? _current;
   final _draining = <_DirectGeneration>{};
   String? _authorization;
@@ -91,7 +106,10 @@ class DirectGenerationClient extends http.BaseClient {
       _authorization = authorization;
     }
     final generation = _current ??= _DirectGeneration(
-      (resolver?.createHttpClient(originLookup: originLookup) ??
+      (resolver?.createHttpClient(
+              originLookup: originLookup,
+              allowApiSystemDnsFallback: allowApiSystemDnsFallback,
+            ) ??
             _DirectHttpOverrides().createHttpClient(null))
         ..badCertificateCallback = ((certificate, host, port) => false)
         ..findProxy = ((_) => 'DIRECT'),
@@ -307,7 +325,9 @@ class AndroidFirstPartyClient extends http.BaseClient {
     try {
       final binding = ownedDnsBinding;
       final generation = binding?.resolver.generation;
-      final addresses = await binding?.resolver.resolve(request.url.host);
+      final addresses = await binding?.resolver.resolveApiAddresses(
+        request.url,
+      );
       _ensureOpen();
       if (!_pending.containsKey(requestId) ||
           generation != binding?.resolver.generation) {
