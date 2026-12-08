@@ -237,7 +237,9 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
 
   static http.Client _directClient() {
     final client =
-        ownedDnsBinding?.resolver.createHttpClient() ??
+        ownedDnsBinding?.resolver.createHttpClient(
+          allowApiSystemDnsFallback: true,
+        ) ??
         _DirectHttpOverrides().createHttpClient(null);
     client.badCertificateCallback = (_, _, _) => false;
     client.findProxy = (_) => 'DIRECT';
