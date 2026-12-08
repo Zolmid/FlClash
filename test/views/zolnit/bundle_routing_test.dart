@@ -13,6 +13,7 @@ import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_routing.dart';
 import 'package:fl_clash/ui/ui.dart';
 import 'package:fl_clash/views/zolnit/bundle_routing.dart';
+import 'package:fl_clash/views/zolnit/glass.dart';
 import 'package:fl_clash/views/zolnit/data.dart';
 import 'package:fl_clash/views/zolnit/node_groups.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
@@ -181,34 +182,44 @@ void main() {
   });
 
   final modePicker = find.byKey(const ValueKey('bundle-routing-mode'));
-  SegmentedButton<String> modeControl(WidgetTester tester) =>
-      tester.widget<SegmentedButton<String>>(modePicker);
+  ZolnitGlassSegments<String> modeControl(WidgetTester tester) =>
+      tester.widget<ZolnitGlassSegments<String>>(modePicker);
 
   Future<void> mount(
     WidgetTester tester, {
     ZolnitSkin skin = ZolnitSkin.macos,
+    bool dark = false,
+    bool glass = false,
   }) async {
     final bundle = fixture.session.clientBundle;
     if (bundle != null) {
       await tester.runAsync(() => loadZolnitRouteMetadata(bundle));
     }
+    final content = Material(
+      child: ZolnitSkinScope(
+        skin: skin,
+        child: ZolnitBundleRoutingPanel(
+          session: fixture.session,
+          selectedServiceId: 'ai',
+          onServiceChanged: (_) {},
+        ),
+      ),
+    );
     await tester.pumpWidget(
       UncontrolledProviderScope(
         container: container,
         child: TestApp(
           includeNavigatorKey: false,
           locale: const Locale('en'),
-          theme: ThemeData().withAppShapes.withAppTypography.withAppSurfaces,
-          child: Material(
-            child: ZolnitSkinScope(
-              skin: skin,
-              child: ZolnitBundleRoutingPanel(
-                session: fixture.session,
-                selectedServiceId: 'ai',
-                onServiceChanged: (_) {},
-              ),
-            ),
-          ),
+          theme: ThemeData(
+            brightness: dark ? Brightness.dark : Brightness.light,
+          ).withAppShapes.withAppTypography.withAppSurfaces,
+          child: glass
+              ? LiquidGlassScope(
+                  enabled: true,
+                  child: LiquidGlassHost(enabled: true, child: content),
+                )
+              : content,
         ),
       ),
     );
@@ -548,7 +559,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.text('Auto').last);
     await tester.pumpAndSettle();
-    expect(modeControl(tester).selected, {'zn.service.ai.auto'});
+    expect(modeControl(tester).value, 'zn.service.ai.auto');
     verify(core.getRoutingLease).called(1);
   });
 
@@ -725,10 +736,10 @@ void main() {
     final owner = container.read(proxiesActionProvider.notifier) as _Recording;
     final result = Completer<bool>();
     owner.selectionResult = () => result.future;
-    modeControl(tester).onSelectionChanged!({'zn.service.ai.manual'});
+    modeControl(tester).onChanged!('zn.service.ai.manual');
     await tester.pump();
     expect(find.byKey(const ValueKey('bundle-mode-pending')), findsOneWidget);
-    expect(modeControl(tester).selected, {'zn.service.ai.manual'});
+    expect(modeControl(tester).value, 'zn.service.ai.manual');
     result.complete(false);
     await tester.pump();
     expect(find.byKey(const ValueKey('bundle-mode-pending')), findsNothing);
@@ -744,15 +755,15 @@ void main() {
     final second = Completer<bool>();
     var calls = 0;
     owner.selectionResult = () => calls++ == 0 ? first.future : second.future;
-    modeControl(tester).onSelectionChanged!({'zn.service.ai.manual'});
+    modeControl(tester).onChanged!('zn.service.ai.manual');
     await tester.pump();
-    modeControl(tester).onSelectionChanged!({'DIRECT'});
+    modeControl(tester).onChanged!('DIRECT');
     await tester.pump();
     first.complete(false);
     await tester.pump();
     expect(find.byKey(const ValueKey('bundle-mode-pending')), findsOneWidget);
     expect(find.byKey(const ValueKey('bundle-mode-error')), findsNothing);
-    expect(modeControl(tester).selected, {'DIRECT'});
+    expect(modeControl(tester).value, 'DIRECT');
     second.complete(true);
     await tester.pump();
     await tester.pumpAndSettle();
@@ -847,59 +858,81 @@ void main() {
       expect(status, contains('out of date'));
       expect(status, contains("couldn't be loaded"));
       final mode = modeControl(tester);
-      expect(mode.onSelectionChanged, isNotNull);
-      expect(mode.segments.map((segment) => segment.enabled), [
-        false,
-        true,
-        true,
-      ]);
+      expect(mode.onChanged, isNotNull);
+      expect(mode.disabledValues, {'zn.service.ai.auto'});
     },
   );
 
-  testWidgets('AI auto does not depend on prequalified nodes', (tester) async {
-    fixture.onBundle = (_) async {
-      final raw = clientBundleFixture(bundleId: 'without-qualification');
-      (raw['routing'] as Map)['nodes'] = <Object>[];
-      return clientBundleResponse(raw);
-    };
-    await tester.runAsync(
-      () => fixture.session.refreshClientBundle(
-        coreVersion: 'v1.19.32',
-        clock: () => now,
-      ),
+  for (final dark in [false, true]) {
+    testWidgets(
+      'AI mode drags back to auto in ${dark ? 'dark' : 'light'} without prequalified nodes',
+      (tester) async {
+        fixture.onBundle = (_) async {
+          final raw = clientBundleFixture(bundleId: 'without-qualification');
+          (raw['routing'] as Map)['nodes'] = <Object>[];
+          return clientBundleResponse(raw);
+        };
+        await tester.runAsync(
+          () => fixture.session.refreshClientBundle(
+            coreVersion: 'v1.19.32',
+            clock: () => now,
+          ),
+        );
+        profile = profile.copyWith(
+          zolnitBundleId: fixture.session.clientBundle!.bundleId,
+        );
+        container.read(profilesProvider.notifier).put(profile);
+        final groups = container.read(groupsProvider.notifier);
+        groups.value = [
+          for (final group in groups.value)
+            if (group.name == 'zn.service.ai.auto')
+              group.copyWith(
+                now: 'REJECT',
+                all: [const Proxy(name: 'REJECT', type: 'Reject')],
+              )
+            else
+              group,
+        ];
+        await mount(tester, skin: ZolnitSkin.ios, dark: dark, glass: true);
+        expect(find.text('No routes for automatic selection.'), findsNothing);
+        final scroll = await tester.startGesture(
+          tester.getCenter(find.text('Manual')),
+        );
+        await scroll.moveBy(const Offset(0, 40));
+        await scroll.up();
+        await tester.pumpAndSettle();
+        expect(modeControl(tester).value, 'zn.service.ai.auto');
+        await tester.tap(find.text('Manual'));
+        await tester.pumpAndSettle();
+        expect(modeControl(tester).value, 'zn.service.ai.manual');
+        final gesture = await tester.startGesture(
+          tester.getCenter(find.text('Manual')),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        final lens = find.descendant(
+          of: modePicker,
+          matching: find.byType(LiquidGlass),
+        );
+        expect(lens, findsOneWidget);
+        await gesture.moveTo(tester.getCenter(find.text('Auto')));
+        await tester.pump(const Duration(milliseconds: 120));
+        expect(modeControl(tester).value, 'zn.service.ai.manual');
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(find.byType(AlertDialog), findsNothing);
+        expect(modeControl(tester).value, 'zn.service.ai.auto');
+        expect(
+          (container.read(proxiesActionProvider.notifier) as _Recording)
+              .selections,
+          [
+            ('zn.service.ai', 'zn.service.ai.manual'),
+            ('zn.service.ai', 'zn.service.ai.auto'),
+          ],
+        );
+      },
     );
-    profile = profile.copyWith(
-      zolnitBundleId: fixture.session.clientBundle!.bundleId,
-    );
-    container.read(profilesProvider.notifier).put(profile);
-    final groups = container.read(groupsProvider.notifier);
-    groups.value = [
-      for (final group in groups.value)
-        if (group.name == 'zn.service.ai.auto')
-          group.copyWith(
-            now: 'REJECT',
-            all: [const Proxy(name: 'REJECT', type: 'Reject')],
-          )
-        else
-          group,
-    ];
-    await mount(tester);
-    expect(find.text('No routes for automatic selection.'), findsNothing);
-    await tester.tap(find.text('Manual'));
-    await tester.pumpAndSettle();
-    expect(modeControl(tester).selected, {'zn.service.ai.manual'});
-    await tester.tap(find.text('Auto'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsNothing);
-    expect(modeControl(tester).selected, {'zn.service.ai.auto'});
-    expect(
-      (container.read(proxiesActionProvider.notifier) as _Recording).selections,
-      [
-        ('zn.service.ai', 'zn.service.ai.manual'),
-        ('zn.service.ai', 'zn.service.ai.auto'),
-      ],
-    );
-  });
+  }
 
   testWidgets('a foreign account profile exposes no service controls', (
     tester,

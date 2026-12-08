@@ -1,15 +1,15 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui show Gradient;
 
 import 'package:fl_clash/ui/context.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
+import 'package:fl_clash/ui/motion.dart';
 import 'package:fl_clash/ui/shape.dart';
 import 'package:fl_clash/ui/surface.dart';
 import 'package:fl_clash/ui/typography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/rendering.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_color_utilities/material_color_utilities.dart'
     show Hct;
@@ -62,18 +62,6 @@ final _pressSpring = SpringDescription.withDampingRatio(
   stiffness: 311,
   ratio: 0.593,
 );
-final _followSpring = SpringDescription.withDampingRatio(
-  mass: 1,
-  stiffness: 1024,
-  ratio: 0.9,
-);
-final _liftSpring = SpringDescription.withDurationAndBounce(
-  duration: const Duration(milliseconds: 250),
-);
-final _travelSpring = SpringDescription.withDurationAndBounce(
-  duration: const Duration(milliseconds: 400),
-  bounce: 0.15,
-);
 final _jellySpring = SpringDescription.withDampingRatio(
   mass: 1,
   stiffness: 100,
@@ -98,6 +86,7 @@ final _glowOutSpring = SpringDescription.withDurationAndBounce(
 );
 
 double _rubberBand(double overshoot, double limit) {
+  if (limit == 0) return 0;
   final pull = 1 - 1 / (overshoot.abs() * 0.55 / limit + 1);
   return limit * pull * overshoot.sign;
 }
@@ -140,80 +129,6 @@ Rect _lensRect({
   final lens = math.min(_minLensWidth, span);
   final closed = (span - lens) / (count - 1);
   return (pitch: closed, lens: lens, inset: (lens - closed) / 2);
-}
-
-/// A value that springs toward a target the finger may move every frame.
-///
-/// [AnimationController.animateWith] restarts its ticker, whose first frame
-/// reads no elapsed time, so retargeting it on every pointer move holds the
-/// value still for as long as the finger keeps moving.
-class _Spring extends ChangeNotifier implements ValueListenable<double> {
-  _Spring(TickerProvider vsync, this._value) {
-    _ticker = vsync.createTicker(_tick);
-  }
-
-  late final Ticker _ticker;
-  double _value;
-  double _target = 0;
-  SpringSimulation? _simulation;
-  SpringDescription? _spring;
-  double _now = 0;
-  double _start = 0;
-
-  @override
-  double get value => _value;
-
-  double get target => _simulation == null ? _value : _target;
-
-  double get velocity => _simulation?.dx(_now - _start) ?? 0;
-
-  double get acceleration {
-    final spring = _spring;
-    if (_simulation == null || spring == null) {
-      return 0;
-    }
-    return (spring.stiffness * (_target - _value) - spring.damping * velocity) /
-        spring.mass;
-  }
-
-  void springTo(double target, SpringDescription spring) {
-    _simulation = SpringSimulation(spring, _value, target, velocity);
-    _spring = spring;
-    _target = target;
-    if (_ticker.isActive) {
-      _start = _now;
-      return;
-    }
-    _now = _start = 0;
-    _ticker.start();
-  }
-
-  void jumpTo(double value) {
-    _simulation = null;
-    _ticker.stop();
-    _value = value;
-    notifyListeners();
-  }
-
-  void _tick(Duration elapsed) {
-    _now = elapsed.inMicroseconds / Duration.microsecondsPerSecond;
-    final simulation = _simulation!;
-    final time = _now - _start;
-    if (simulation.isDone(time)) {
-      _value = _target;
-      _simulation = null;
-      _ticker.stop();
-    } else {
-      _value = simulation.x(time);
-    }
-    notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    super.dispose();
-  }
 }
 
 // A soft, wide drop in the manner of iOS rather than a Material elevation.
@@ -435,6 +350,7 @@ class ElasticPress extends StatefulWidget {
     this.maxGrowth = _maxPressGrowth,
     this.maxPull,
     this.panelOf,
+    this.highlightShape,
     required this.child,
   });
 
@@ -450,6 +366,7 @@ class ElasticPress extends StatefulWidget {
   final bool pullPastEdges;
   final double maxGrowth;
   final double? maxPull;
+  final ShapeBorder? highlightShape;
 
   /// Where the pressed panel lies in this box, when the box is larger.
   final Rect Function(RenderBox box)? panelOf;
@@ -495,9 +412,9 @@ abstract interface class ElasticPressHandle {
 class _ElasticPressState extends State<ElasticPress>
     with TickerProviderStateMixin
     implements ElasticPressHandle {
-  late final _Spring _lift = _Spring(this, 0);
-  late final _Spring _pullX = _Spring(this, 0);
-  late final _Spring _pullY = _Spring(this, 0);
+  late final MotionSpring _lift = MotionSpring(this, 0);
+  late final MotionSpring _pullX = MotionSpring(this, 0);
+  late final MotionSpring _pullY = MotionSpring(this, 0);
   late final Listenable _motion = Listenable.merge([_lift, _pullX, _pullY]);
   int? _pointer;
   Offset _origin = Offset.zero;
@@ -601,6 +518,7 @@ class _ElasticPressState extends State<ElasticPress>
 
   @override
   Widget build(BuildContext context) {
+    final shape = widget.highlightShape;
     return Listener(
       onPointerDown: _handlePointerDown,
       onPointerMove: _handlePointerMove,
@@ -613,12 +531,53 @@ class _ElasticPressState extends State<ElasticPress>
           pull: Offset(_pullX.value, _pullY.value),
           maxGrowth: widget.maxGrowth,
           panelOf: widget.panelOf,
-          child: child,
+          child: shape != null
+              ? CustomPaint(
+                  foregroundPainter: _PressHighlight(
+                    shape: shape,
+                    origin: _origin,
+                    strength: widget.enabled ? _lift.value : 0,
+                  ),
+                  child: child,
+                )
+              : child,
         ),
         child: widget.child,
       ),
     );
   }
+}
+
+class _PressHighlight extends CustomPainter {
+  const _PressHighlight({
+    required this.shape,
+    required this.origin,
+    required this.strength,
+  });
+
+  final ShapeBorder shape;
+  final Offset origin;
+  final double strength;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (strength <= 0 || size.isEmpty) return;
+    final paint = Paint()
+      ..shader = ui.Gradient.radial(origin, size.shortestSide * .75, [
+        Colors.white.withValues(alpha: .22 * strength.clamp(0, 1)),
+        Colors.transparent,
+      ]);
+    canvas.drawPath(shape.getOuterPath(Offset.zero & size), paint);
+  }
+
+  @override
+  bool shouldRepaint(_PressHighlight oldDelegate) =>
+      oldDelegate.shape != shape ||
+      oldDelegate.origin != origin ||
+      oldDelegate.strength != strength;
+
+  @override
+  bool hitTest(Offset position) => false;
 }
 
 /// Leaves a press on the filled button inside to [ElasticPress]; one whose
@@ -778,15 +737,15 @@ class FloatingNavigationBar extends StatefulWidget {
 
 class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     with TickerProviderStateMixin {
-  late final _Spring _lens = _Spring(this, _selectedIndex.toDouble());
-  late final _Spring _lift = _Spring(this, 0);
-  late final _Spring _hover = _Spring(this, 0);
-  late final _Spring _hoverShow = _Spring(this, 0);
-  late final _Spring _swell = _Spring(this, 0);
-  late final _Spring _stretch = _Spring(this, 0);
-  late final _Spring _jelly = _Spring(this, 0);
-  late final _Spring _glow = _Spring(this, 0);
-  late final _Spring _glowSpread = _Spring(this, 0);
+  late final MotionSpring _lens = MotionSpring(this, _selectedIndex.toDouble());
+  late final MotionSpring _lift = MotionSpring(this, 0);
+  late final MotionSpring _hover = MotionSpring(this, 0);
+  late final MotionSpring _hoverShow = MotionSpring(this, 0);
+  late final MotionSpring _swell = MotionSpring(this, 0);
+  late final MotionSpring _stretch = MotionSpring(this, 0);
+  late final MotionSpring _jelly = MotionSpring(this, 0);
+  late final MotionSpring _glow = MotionSpring(this, 0);
+  late final MotionSpring _glowSpread = MotionSpring(this, 0);
   final ValueNotifier<LiquidGlassGlow> _touchGlow = ValueNotifier(
     LiquidGlassGlow.none,
   );
@@ -794,7 +753,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
   late final Listenable _barMotion = Listenable.merge([_swell, _stretch]);
   late final Listenable _motion = Listenable.merge([_lens, _lift, _jelly]);
   late final Listenable _hoverMotion = Listenable.merge([_hover, _hoverShow]);
-  final List<_Spring> _parallax = [];
+  final List<MotionSpring> _parallax = [];
   bool _lifted = false;
   int? _pointer;
   int? _pressedIndex;
@@ -836,7 +795,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     _leanContent();
     final rest = _lensRest;
     if (_pressedIndex == null && _lens.target != rest) {
-      _lens.springTo(rest, _travelSpring);
+      _lens.springTo(rest, controlTravelSpring);
     }
   }
 
@@ -888,7 +847,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
       _parallax.removeLast().dispose();
     }
     while (_parallax.length < count) {
-      _parallax.add(_Spring(this, 0));
+      _parallax.add(MotionSpring(this, 0));
     }
   }
 
@@ -921,7 +880,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
       return;
     }
     _dropping = false;
-    _lift.springTo(0, _liftSpring);
+    _lift.springTo(0, controlLiftSpring);
   }
 
   double _positionAt(Offset localPosition) {
@@ -1064,8 +1023,8 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     _pressX = localPosition.dx;
     _dragging = false;
     _dropping = false;
-    _lift.springTo(1, _liftSpring);
-    _lens.springTo(index.toDouble(), _travelSpring);
+    _lift.springTo(1, controlLiftSpring);
+    _lens.springTo(index.toDouble(), controlTravelSpring);
   }
 
   void _slide(Offset localPosition) {
@@ -1086,7 +1045,7 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
       _trackSpring,
     );
     final position = _positionAt(localPosition);
-    _lens.springTo(position, _followSpring);
+    _lens.springTo(position, controlFollowSpring);
     final index = _indexAt(position);
     if (index != _pressedIndex) {
       HapticFeedback.selectionClick();
@@ -1127,7 +1086,10 @@ class _FloatingNavigationBarState extends State<FloatingNavigationBar>
     _pressedIndex = null;
     _dragging = false;
     _dropping = true;
-    _lens.springTo((commit ? index : _selectedIndex).toDouble(), _travelSpring);
+    _lens.springTo(
+      (commit ? index : _selectedIndex).toDouble(),
+      controlTravelSpring,
+    );
     _dropLift();
     if (commit && index != widget.selectedIndex) {
       widget.onSelected(index);
@@ -1556,7 +1518,7 @@ class _FloatingBarItem extends StatefulWidget {
   /// Only [_LensPart.inside] is drawn bare: it stands over the lens, while
   /// the destination it copies takes the presses and the focus.
   final _LensPart part;
-  final _Spring lens;
+  final MotionSpring lens;
   final double lensWidth;
   final ValueListenable<double> jelly;
   final ValueListenable<double> parallax;
@@ -1687,7 +1649,7 @@ class _LensTint extends SingleChildRenderObjectWidget {
   });
 
   final _LensPart part;
-  final _Spring lens;
+  final MotionSpring lens;
   final double lensWidth;
   final ValueListenable<double> jelly;
   final ValueListenable<double> lift;
@@ -1729,7 +1691,7 @@ class _LensTint extends SingleChildRenderObjectWidget {
 class _RenderLensTint extends RenderProxyBox {
   _RenderLensTint({
     required _LensPart part,
-    required _Spring lens,
+    required MotionSpring lens,
     required double lensWidth,
     required ValueListenable<double> jelly,
     required ValueListenable<double> lift,
@@ -1762,8 +1724,8 @@ class _RenderLensTint extends RenderProxyBox {
     markNeedsPaint();
   }
 
-  _Spring _lens;
-  set lens(_Spring value) {
+  MotionSpring _lens;
+  set lens(MotionSpring value) {
     if (value == _lens) {
       return;
     }

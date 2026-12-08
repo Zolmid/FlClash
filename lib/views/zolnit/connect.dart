@@ -635,75 +635,94 @@ class _ConnectPanel extends ConsumerWidget {
                             color: Colors.white.withValues(alpha: .25),
                           ),
                   );
+                  final animatePress =
+                      !blocked &&
+                      !highContrast &&
+                      !MediaQuery.disableAnimationsOf(context);
                   return Center(
                     child: Semantics(
                       button: true,
                       enabled: !blocked,
                       child: FocusRing(
                         shape: shape,
-                        child: Material(
-                          color: blocked ? colors.disabledFill : fill,
-                          shape: shape,
-                          child: Ink(
-                            decoration: highContrast || blocked
-                                ? null
-                                : ShapeDecoration(
-                                    shape: AppShape.circle,
-                                    gradient: LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: [
-                                        Colors.white.withValues(alpha: .18),
-                                        Colors.transparent,
-                                        Colors.black.withValues(alpha: .08),
-                                      ],
-                                    ),
-                                  ),
-                            child: InkWell(
-                              key: const ValueKey('zolnit-connect-action'),
-                              customBorder: shape,
-                              onTap: blocked
+                        child: ElasticPress(
+                          enabled: animatePress,
+                          maxGrowth: 5,
+                          maxPull: 0,
+                          highlightShape: shape,
+                          child: Material(
+                            color: blocked ? colors.disabledFill : fill,
+                            shape: shape,
+                            child: Ink(
+                              decoration: highContrast || blocked
                                   ? null
-                                  : () {
-                                      if (!running && !skin.desktop) {
-                                        unawaited(HapticFeedback.lightImpact());
-                                      }
-                                      unawaited(connect());
-                                    },
-                              child: SizedBox.square(
-                                dimension: diameter,
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 7,
-                                  ),
-                                  child: Column(
-                                    mainAxisSize: MainAxisSize.min,
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      GlyphIcon(
-                                        running
-                                            ? AppGlyphs.close
-                                            : AppGlyphs.power,
-                                        size: 20,
-                                        color: foreground,
+                                  : ShapeDecoration(
+                                      shape: AppShape.circle,
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [
+                                          Colors.white.withValues(alpha: .18),
+                                          Colors.transparent,
+                                          Colors.black.withValues(alpha: .08),
+                                        ],
                                       ),
-                                      const SizedBox(height: 6),
-                                      Flexible(
-                                        child: Text(
-                                          actionLabel,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          textAlign: TextAlign.center,
-                                          style: zolnitText(
-                                            context,
-                                            14,
-                                            weight: FontWeight.w600,
-                                            color: foreground,
+                                    ),
+                              child: InkWell(
+                                key: const ValueKey('zolnit-connect-action'),
+                                customBorder: shape,
+                                splashFactory: animatePress
+                                    ? NoSplash.splashFactory
+                                    : null,
+                                highlightColor: animatePress
+                                    ? Colors.transparent
+                                    : null,
+                                onTap: blocked
+                                    ? null
+                                    : () {
+                                        if (!running && !skin.desktop) {
+                                          unawaited(
+                                            HapticFeedback.lightImpact(),
+                                          );
+                                        }
+                                        unawaited(connect());
+                                      },
+                                child: SizedBox.square(
+                                  dimension: diameter,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 14,
+                                      vertical: 7,
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.center,
+                                      children: [
+                                        GlyphIcon(
+                                          running
+                                              ? AppGlyphs.close
+                                              : AppGlyphs.power,
+                                          size: 20,
+                                          color: foreground,
+                                        ),
+                                        const SizedBox(height: 6),
+                                        Flexible(
+                                          child: Text(
+                                            actionLabel,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            textAlign: TextAlign.center,
+                                            style: zolnitText(
+                                              context,
+                                              14,
+                                              weight: FontWeight.w600,
+                                              color: foreground,
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
                               ),
@@ -908,11 +927,9 @@ class _ModeControlState extends ConsumerState<_ModeControl> {
       text.zolnitConnectionModeLabel,
       style: zolnitText(context, 13, weight: FontWeight.w600),
     );
-    final options = ZolnitSegmented<Mode>(
-      expanded: true,
-      homeTrack: true,
+    final options = ZolnitGlassSegments<Mode>(
       value: ready ? mode : null,
-      options: [
+      segments: [
         (Mode.rule, text.zolnitModeSmart),
         (Mode.global, text.zolnitModeGlobal),
       ],

@@ -10,11 +10,11 @@ import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_routing.dart';
 import 'package:fl_clash/providers/zolnit_return_route.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
-import 'package:fl_clash/ui/shape.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
+import 'glass.dart';
 import 'kit.dart';
 import 'node_groups.dart';
 import 'skin.dart';
@@ -423,49 +423,20 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SegmentedButton<String>(
+        ZolnitGlassSegments<String>(
           key: const ValueKey('bundle-routing-mode'),
-          selected: {?selected},
-          emptySelectionAllowed: true,
-          showSelectedIcon: false,
-          expandedInsets: EdgeInsets.zero,
-          style: ButtonStyle(
-            shape: WidgetStatePropertyAll(AppShape.all(AppCorner.full)),
-            side: WidgetStatePropertyAll(BorderSide(color: colors.line(.18))),
-            backgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? colors.accent
-                  : colors.soft,
-            ),
-            foregroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.disabled)
-                  ? colors.muted
-                  : states.contains(WidgetState.selected)
-                  ? colors.onAccent
-                  : colors.ink,
-            ),
-          ),
+          value: selected,
+          disabledValues: {
+            if (!widget.autoEnabled) widget.service.route.groupName,
+          },
           segments: [
-            ButtonSegment(
-              value: widget.service.route.groupName,
-              enabled: widget.autoEnabled,
-              label: Text(text.auto, textAlign: TextAlign.center),
-            ),
-            ButtonSegment(
-              value: widget.service.manualGroup,
-              label: Text(text.manual, textAlign: TextAlign.center),
-            ),
-            ButtonSegment(
-              value: 'DIRECT',
-              label: Text(text.direct, textAlign: TextAlign.center),
-            ),
+            (widget.service.route.groupName, text.auto),
+            (widget.service.manualGroup, text.manual),
+            ('DIRECT', text.direct),
           ],
-          onSelectionChanged: !widget.available
-              ? null
-              : (values) {
-                  final value = values.firstOrNull;
-                  if (value != null) unawaited(_chooseMode(value));
-                },
+          onChanged: widget.available
+              ? (value) => unawaited(_chooseMode(value))
+              : null,
         ),
         if (selected == widget.service.manualGroup) ...[
           DropdownButton<String>(

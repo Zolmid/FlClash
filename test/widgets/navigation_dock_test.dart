@@ -608,6 +608,49 @@ void main() {
     expect(painted(), resting);
   });
 
+  for (final (direction, delta) in [
+    ('horizontal', const Offset(12, 0)),
+    ('vertical', const Offset(0, 12)),
+  ]) {
+    testWidgets(
+      'zero pull keeps a $direction drag centered and returns to rest',
+      (tester) async {
+        await tester.pumpWidget(
+          const TestApp(
+            child: Center(
+              child: ElasticPress(
+                maxGrowth: 5,
+                maxPull: 0,
+                child: ColoredBox(
+                  color: Colors.blue,
+                  child: SizedBox.square(dimension: 92),
+                ),
+              ),
+            ),
+          ),
+        );
+        final press = find.byType(ElasticPress);
+        final resting = tester.getRect(press);
+        Rect painted() => _painted(tester, tester.renderObject(press), resting);
+
+        final gesture = await tester.startGesture(resting.center);
+        await tester.pump();
+        await gesture.moveBy(delta);
+        await tester.pump(const Duration(milliseconds: 150));
+        final swollen = painted();
+        expect(swollen.isFinite, isTrue);
+        expect(swollen.width, greaterThan(resting.width));
+        expect(swollen.center.dx, closeTo(resting.center.dx, .001));
+        expect(swollen.center.dy, closeTo(resting.center.dy, .001));
+
+        await gesture.up();
+        await tester.pumpAndSettle();
+        expect(painted(), resting);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets(
     'an elastic button leaves a press to the swell and keeps the icon theme',
     (tester) async {
