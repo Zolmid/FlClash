@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.1.2",
+      "tag": "v2.1.2",
+      "date": "2026-12-08",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "686e59a",
+              "scope": "release",
+              "text": "Ship the simplified All Routes controls, AI mode switcher, and stable Connect button from the 2.1.1 candidate. Resume macOS notarization after a build retry when the prior attempt never started signing."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.1.1",
       "tag": "v2.1.1",
       "date": "2026-12-08",
