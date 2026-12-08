@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:fl_clash/ui/ui.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:material_ui/material_ui.dart';
 
 import 'backdrop_motion.dart';
@@ -23,6 +24,50 @@ class ZolnitAccessPanel extends StatelessWidget {
     tintOpacity: .67,
     child: Padding(padding: padding, child: child),
   );
+}
+
+class ZolnitGlassSegments<T> extends StatelessWidget {
+  const ZolnitGlassSegments({
+    super.key,
+    required this.segments,
+    required this.value,
+    required this.onChanged,
+    this.disabledValues = const {},
+  });
+
+  final List<(T, String)> segments;
+  final T? value;
+  final ValueChanged<T>? onChanged;
+  final Set<T> disabledValues;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ZolnitColors.of(context);
+    final translucent = LiquidGlassScope.of(context);
+    final onChanged = this.onChanged;
+    return GlassSegmentedControl<T>(
+      segments: segments,
+      value: value,
+      disabledValues: disabledValues,
+      onChanged: onChanged == null
+          ? null
+          : (option) {
+              if (!ZolnitSkin.of(context).desktop) {
+                unawaited(HapticFeedback.selectionClick());
+              }
+              onChanged(option);
+            },
+      trackColor: translucent
+          ? colors.ink.withValues(alpha: colors.isDark ? .07 : .06)
+          : colors.soft,
+      selectionColor: translucent
+          ? Colors.white.withValues(alpha: colors.isDark ? .17 : .74)
+          : colors.solid,
+      foregroundColor: colors.ink,
+      disabledColor: colors.muted,
+      borderColor: colors.line(.16),
+    );
+  }
 }
 
 class ZolnitGlassSurface extends StatelessWidget {

@@ -19,7 +19,6 @@ import 'package:fl_clash/views/zolnit/catalogue.dart';
 import 'package:fl_clash/views/zolnit/connect.dart';
 import 'package:fl_clash/views/zolnit/glass.dart';
 import 'package:fl_clash/views/zolnit/home.dart';
-import 'package:fl_clash/views/zolnit/kit.dart';
 import 'package:fl_clash/views/zolnit/native_registration.dart';
 import 'package:fl_clash/views/zolnit/replay_frame.dart';
 import 'package:fl_clash/views/zolnit/shell.dart';
@@ -767,7 +766,7 @@ void main() {
     await session.login('client@example.com', 'password123');
     await mount(tester);
     final controls = find.descendant(
-      of: find.byType(ZolnitSegmented<Mode>),
+      of: find.byType(ZolnitGlassSegments<Mode>),
       matching: find.byType(InkWell),
     );
     expect(controls, findsNWidgets(2));

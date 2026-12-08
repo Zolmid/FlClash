@@ -11,7 +11,8 @@ import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_connection.dart';
 import 'package:fl_clash/state.dart';
 import 'package:fl_clash/views/zolnit/connect.dart';
-import 'package:fl_clash/views/zolnit/kit.dart';
+import 'package:fl_clash/ui/liquid_glass.dart';
+import 'package:fl_clash/views/zolnit/glass.dart';
 import 'package:fl_clash/views/zolnit/skin.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -93,6 +94,7 @@ void main() {
     WidgetTester tester, {
     bool syncing = false,
     bool dark = false,
+    bool glass = false,
     ZolnitSkin skin = ZolnitSkin.macos,
   }) async {
     reply = Completer<String>();
@@ -100,6 +102,7 @@ void main() {
       tester,
       skin,
       dark: dark,
+      glass: glass,
       child: CoreManager(
         child: ZolnitConnectPage(
           session: harness.session,
@@ -117,7 +120,7 @@ void main() {
   }
 
   Mode? displayed(WidgetTester tester) => tester
-      .widget<ZolnitSegmented<Mode>>(find.byType(ZolnitSegmented<Mode>))
+      .widget<ZolnitGlassSegments<Mode>>(find.byType(ZolnitGlassSegments<Mode>))
       .value;
 
   for (final state in [
@@ -188,32 +191,91 @@ void main() {
     expect(buttonColor(), disconnected);
   });
 
-  testWidgets('iOS dark connection action keeps its bounds and contrast', (
-    tester,
-  ) async {
-    await mount(tester, skin: ZolnitSkin.ios, dark: true);
-    final action = find.byKey(const ValueKey('zolnit-connect-action'));
-    Color buttonColor() => tester
-        .widget<Material>(
-          find.ancestor(of: action, matching: find.byType(Material)).first,
-        )
-        .color!;
-    final disconnectedColor = buttonColor();
-    final disconnectedRect = tester.getRect(action);
-    await harness.capture(tester, 'connection-dark-disconnected');
-    container.read(runTimeProvider.notifier).value = 4000;
-    phase = ZolnitConnectionPhase.connected;
-    container.invalidate(zolnitConnectionPhaseProvider);
-    await tester.pumpAndSettle();
-    expect(find.text('00:00:04'), findsOneWidget);
-    expect(tester.getRect(action), disconnectedRect);
-    expect(
-      (buttonColor().computeLuminance() + .05) /
-          (disconnectedColor.computeLuminance() + .05),
-      greaterThanOrEqualTo(3),
+  for (final dark in [false, true]) {
+    final appearance = dark ? 'dark' : 'light';
+    testWidgets(
+      'iOS $appearance connection action keeps its bounds and contrast',
+      (tester) async {
+        await mount(tester, skin: ZolnitSkin.ios, dark: dark, glass: true);
+        final action = find.byKey(const ValueKey('zolnit-connect-action'));
+        Color buttonColor() => tester
+            .widget<Material>(
+              find.ancestor(of: action, matching: find.byType(Material)).first,
+            )
+            .color!;
+        final disconnectedColor = buttonColor();
+        final disconnectedRect = tester.getRect(action);
+        await harness.capture(tester, 'connection-$appearance-disconnected');
+        final tap = await tester.startGesture(
+          disconnectedRect.center - const Offset(16, 12),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 150));
+        expect(tester.getRect(action), disconnectedRect);
+        expect(buttonColor(), disconnectedColor);
+        expect(connectionRequests, 0);
+        await harness.capture(tester, 'connection-$appearance-pressed');
+        await tap.up();
+        await tester.pumpAndSettle();
+        expect(connectionRequests, 1);
+        expect(tester.getRect(action), disconnectedRect);
+        container.read(runTimeProvider.notifier).value = 4000;
+        phase = ZolnitConnectionPhase.connected;
+        container.invalidate(zolnitConnectionPhaseProvider);
+        await tester.pumpAndSettle();
+        expect(find.text('00:00:04'), findsOneWidget);
+        expect(tester.getRect(action), disconnectedRect);
+        expect(buttonColor(), isNot(disconnectedColor));
+        if (dark) {
+          expect(
+            (buttonColor().computeLuminance() + .05) /
+                (disconnectedColor.computeLuminance() + .05),
+            greaterThanOrEqualTo(3),
+          );
+        }
+        await harness.capture(tester, 'connection-$appearance-connected');
+      },
     );
-    await harness.capture(tester, 'connection-dark-connected');
-  });
+
+    testWidgets('iOS $appearance home mode drags and commits once on release', (
+      tester,
+    ) async {
+      await mount(tester, skin: ZolnitSkin.ios, dark: dark, glass: true);
+      final scope = find.byType(ZolnitGlassSegments<Mode>);
+      final lens = find.descendant(
+        of: scope,
+        matching: find.byType(LiquidGlass),
+      );
+      final rule = tester.getCenter(find.text('智能分流'));
+      final global = tester.getCenter(find.text('全局模式'));
+      final gesture = await tester.startGesture(rule);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 140));
+      expect(lens, findsOneWidget);
+      final start = tester.getCenter(lens).dx;
+      await gesture.moveTo(global);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 140));
+      expect(tester.getCenter(lens).dx, greaterThan(start + 12));
+      expect(calls, isEmpty);
+      await harness.capture(tester, 'mode-$appearance-dragged');
+      await gesture.up();
+      await tester.pump();
+      expect(calls.single.mode, Mode.global);
+      reply.complete('');
+      await tester.pumpAndSettle();
+      expect(displayed(tester), Mode.global);
+      expect(lens, findsNothing);
+
+      final cancelled = await tester.startGesture(global);
+      await cancelled.moveTo(rule);
+      await cancelled.cancel();
+      await tester.pumpAndSettle();
+      expect(calls, hasLength(1));
+      expect(displayed(tester), Mode.global);
+      expect(lens, findsNothing);
+    });
+  }
 
   for (final skin in ZolnitSkin.values) {
     testWidgets(
@@ -359,7 +421,9 @@ void main() {
     (tester) async {
       await mount(tester);
       final callback = tester
-          .widget<ZolnitSegmented<Mode>>(find.byType(ZolnitSegmented<Mode>))
+          .widget<ZolnitGlassSegments<Mode>>(
+            find.byType(ZolnitGlassSegments<Mode>),
+          )
           .onChanged!;
       container.read(coreStatusProvider.notifier).value = CoreStatus.connecting;
       callback(Mode.global);
@@ -373,8 +437,8 @@ void main() {
 
   testWidgets('syncing mode control cannot change preferences', (tester) async {
     await mount(tester, syncing: true);
-    final control = tester.widget<ZolnitSegmented<Mode>>(
-      find.byType(ZolnitSegmented<Mode>),
+    final control = tester.widget<ZolnitGlassSegments<Mode>>(
+      find.byType(ZolnitGlassSegments<Mode>),
     );
     expect(control.onChanged, isNull);
     expect(control.value, isNull);
