@@ -1,5 +1,18 @@
 # Changelog
 
+## v2.1.3 (2026-12-08)
+
+**Features**
+
+- **zolnit** Drag and release the glass selectors for connection mode and AI routing. The Connect button lights under your touch and springs back. (91bf2fd)
+
+**Bug Fixes**
+
+- **zolnit** Keep the Connect button centered during a horizontal or vertical drag. (903447b)
+- **routing** Choose an AI route after checking its actual exit region. Automatic selection excludes Hong Kong exits. (4d7d077)
+- **routing** Recheck AI routes after a network change and simplify the All Routes screen. (f8be3ee)
+- **startup** Open the app with a valid signed session and refresh account data in the background. (0257703)
+
 ## v2.1.2 (2026-12-08)
 
 **Bug Fixes**
