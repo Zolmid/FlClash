@@ -1,5 +1,14 @@
 # Changelog
 
+## v2.1.1 (2026-12-08)
+
+**Bug Fixes**
+
+- **routing** Preserve the existing automatic routing rules for services other than AI. (1dac3a2)
+- **ui** Keep the Connect button in place when the timer appears and make its states easier to distinguish in dark mode. (f598601)
+- **routing** Switch AI routing between automatic, manual, and direct, with a clear prompt when no qualified automatic route exists. (eda1f8f)
+- **ui** Simplify All Routes, put speed testing beside the route list, and move failed routes into the filter menu. (2dce918)
+
 ## v2.1.0 (2026-12-07)
 
 **Features**
