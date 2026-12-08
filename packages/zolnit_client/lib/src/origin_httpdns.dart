@@ -6,30 +6,14 @@ import 'dart:typed_data';
 import 'package:cryptography/cryptography.dart';
 
 import 'owned_dns.dart';
-import 'security_login.dart';
+import 'request_failure.dart';
+
+export 'request_failure.dart' show OriginEnrollmentRequired;
+export 'security_login.dart' show zolnitOriginLoginMode;
 
 const _host = 'link.zolmid.com';
 const zolnitOriginHttpDnsPort = 18445;
 const zolnitOriginHttpsPort = 18443;
-
-class OriginEnrollmentRequired implements Exception {
-  const OriginEnrollmentRequired();
-}
-
-String? zolnitOriginLoginMode(Uri uri, String method) {
-  if (method != 'POST' ||
-      uri.origin != zolnitSecurityOrigin ||
-      uri.userInfo.isNotEmpty ||
-      uri.hasFragment ||
-      uri.hasQuery) {
-    return null;
-  }
-  return switch (uri.path) {
-    '/api/v1/passport/auth/login' => 'password',
-    zolnitTotpLoginPath => 'totp',
-    _ => null,
-  };
-}
 
 abstract interface class ZolnitOriginIdentityStore {
   Future<String?> read();
@@ -273,7 +257,20 @@ final class ZolnitOriginHttpDns {
         path: path,
         queryParameters: body == null ? const {'host': _host} : null,
       );
-      final request = await client.openUrl(body == null ? 'GET' : 'POST', uri);
+      final HttpClientRequest request;
+      try {
+        request = await client
+            .openUrl(body == null ? 'GET' : 'POST', uri)
+            .timeout(_operationTimeout);
+      } on Exception catch (error) {
+        if (allowRejectedStatus &&
+            (error is SocketException ||
+                error is TimeoutException ||
+                error is HandshakeException)) {
+          throw const RequestNotSent();
+        }
+        rethrow;
+      }
       request.followRedirects = false;
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       for (final entry in headers.entries) {

@@ -49,6 +49,7 @@ final zolnitSessionProvider = Provider<ZolnitSessionController>((ref) {
                 : DirectGenerationClient(
                     resolver: ownedDnsBinding?.resolver,
                     originLookup: originHttpDns.lookup,
+                    allowApiSystemDnsFallback: true,
                   ),
           ),
     originHttpDns: originHttpDns,
@@ -148,7 +149,10 @@ final zolnitProfileDownloaderProvider = Provider<Dio>((ref) {
   if (ownedDnsBinding case final binding?) {
     downloader.httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: () =>
-          binding.resolver.createHttpClient(originLookup: originHttpDns?.lookup)
+          binding.resolver.createHttpClient(
+              originLookup: originHttpDns?.lookup,
+              allowApiSystemDnsFallback: true,
+            )
             ..findProxy = (uri) => binding.resolver.owns(uri.host)
                 ? 'DIRECT'
                 : FlClashHttpOverrides.findProxyForReader(ref.read, uri),

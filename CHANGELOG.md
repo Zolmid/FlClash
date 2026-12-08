@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.4 (2026-12-08)
+
+**Bug Fixes**
+
+- **network** Keep login and subscription requests working when encrypted DNS is unavailable and the system can resolve a verified Cloudflare address. (f14ca05)
+
 ## v2.1.3 (2026-12-08)
 
 **Features**

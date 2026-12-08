@@ -6,4 +6,7 @@ http.Client createClient({
   bool? isAndroid,
 }) => http.Client();
 
+http.Client createSystemDnsApiClient() =>
+    throw UnsupportedError('System DNS API client is unavailable');
+
 void notifyFirstPartyNetworkChanged() {}

@@ -4,11 +4,202 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:http/io_client.dart';
+import 'package:http/testing.dart';
+import 'package:zolnit_client/src/api.dart';
 import 'package:zolnit_client/src/origin_httpdns.dart';
 import 'package:zolnit_client/src/owned_dns.dart';
 
 void main() {
+  test(
+    'system API DNS accepts only Cloudflare IPv4 and IPv6 addresses',
+    () async {
+      final answer = await lookupZolnitApiEdge(
+        'link.zolmid.com',
+        lookup: (_) async => [
+          for (final ip in [
+            '127.0.0.1',
+            '192.168.0.1',
+            '203.0.113.1',
+            '104.24.0.1',
+            '104.28.0.1',
+            '172.64.0.1',
+            '172.72.0.1',
+            '2606:4700::1',
+            '2606:4701::1',
+            '::ffff:104.24.0.1',
+          ])
+            InternetAddress(ip),
+        ],
+      );
+      expect(answer.ttl, 0);
+      expect(answer.addresses.map((ip) => ip.address), [
+        '104.24.0.1',
+        '172.64.0.1',
+        '2606:4700::1',
+      ]);
+    },
+  );
+
+  test(
+    'native API resolution cannot use system DNS for other hosts or ports',
+    () async {
+      var calls = 0;
+      final resolver = OwnedDnsResolver(
+        hosts: const {'link.zolmid.com', 'node.example'},
+        lookup: (_) async =>
+            throw const SocketException('encrypted DNS offline'),
+        systemLookup: (_) async {
+          calls++;
+          return [InternetAddress('104.24.0.1')];
+        },
+      );
+      for (final url in [
+        'https://node.example/api/v1/test',
+        'https://link.zolmid.com:18443/api/v1/test',
+        'https://link.zolmid.com/client/releases.json',
+      ]) {
+        await expectLater(
+          resolver.resolveApiAddresses(Uri.parse(url)),
+          throwsA(isA<SocketException>()),
+        );
+      }
+      expect(calls, 0);
+      final answer = await resolver.resolveApiAddresses(
+        Uri.https('link.zolmid.com', '/api/v1/test'),
+      );
+      expect(answer.single.address, '104.24.0.1');
+      expect(calls, 1);
+    },
+  );
+
+  for (final validCertificate in [true, false]) {
+    test(
+      'system DNS follows failed origin and validates TLS ($validCertificate)',
+      () async {
+        final certificate = validCertificate
+            ? 'test/fixtures/owned_dns_origin_cert.pem'
+            : 'test/fixtures/update_tls_cert.pem';
+        final server = await HttpServer.bindSecure(
+          InternetAddress.loopbackIPv4,
+          0,
+          SecurityContext()
+            ..useCertificateChain(certificate)
+            ..usePrivateKey('test/fixtures/update_tls_key.pem'),
+        );
+        addTearDown(() => server.close(force: true));
+        final requests = <String>[];
+        server.listen((request) async {
+          expect(
+            request.headers.value(HttpHeaders.hostHeader),
+            'link.zolmid.com',
+          );
+          requests.add(await utf8.decoder.bind(request).join());
+          request.response.statusCode = HttpStatus.serviceUnavailable;
+          await request.response.close();
+        }, onError: (Object _) {});
+        final steps = <String>[];
+        final resolver = OwnedDnsResolver(
+          hosts: const {'link.zolmid.com'},
+          lookup: (_) async {
+            steps.add('encrypted DNS');
+            throw const SocketException('encrypted DNS offline');
+          },
+          systemLookup: (_) async {
+            steps.add('system DNS');
+            return [
+              InternetAddress('192.168.0.2'),
+              InternetAddress('104.24.0.1'),
+            ];
+          },
+        );
+        final client = IOClient(
+          resolver.createHttpClient(
+            context: SecurityContext(withTrustedRoots: false)
+              ..setTrustedCertificates(certificate),
+            allowApiSystemDnsFallback: true,
+            originLookup: () async {
+              steps.add('origin');
+              throw const SocketException('origin unavailable');
+            },
+            startConnect: (ip, port) {
+              steps.add('${ip.address}:$port');
+              return Socket.startConnect(
+                InternetAddress.loopbackIPv4,
+                server.port,
+              );
+            },
+          ),
+        );
+        addTearDown(client.close);
+        final response = client.post(
+          Uri.https('link.zolmid.com', '/api/v1/test'),
+          body: 'one submission',
+        );
+        if (validCertificate) {
+          expect((await response).statusCode, HttpStatus.serviceUnavailable);
+          expect(requests, ['one submission']);
+        } else {
+          await expectLater(response, throwsA(isA<HandshakeException>()));
+          expect(requests, isEmpty);
+        }
+        expect(steps, [
+          'encrypted DNS',
+          'origin',
+          'system DNS',
+          '104.24.0.1:443',
+        ]);
+      },
+    );
+  }
+
+  test(
+    'first login tries system DNS after origin cannot start sending',
+    () async {
+      final steps = <String>[];
+      final resolver = OwnedDnsResolver(
+        hosts: const {'link.zolmid.com'},
+        lookup: (_) async =>
+            throw const SocketException('encrypted DNS offline'),
+        systemLookup: (_) async =>
+            throw StateError('login must try origin first'),
+      );
+      final origin = ZolnitOriginHttpDns(
+        bootstrap: InternetAddress('192.0.2.1'),
+        store: _EmptyOriginStore(),
+        startConnect: (_, port) async {
+          steps.add('origin:$port');
+          throw const SocketException('origin bootstrap offline');
+        },
+      );
+      final client = XboardClient(
+        origin: Uri.https('link.zolmid.com', ''),
+        originHttpDns: origin,
+        client: IOClient(
+          resolver.createHttpClient(
+            originLookup: origin.lookup,
+            allowApiSystemDnsFallback: true,
+          ),
+        ),
+        systemDnsApiClient: MockClient((request) async {
+          steps.add('edge:${request.url.path}');
+          expect(request.method, 'POST');
+          expect(jsonDecode(request.body), {
+            'email': 'tester@example.com',
+            'password': 'fixture-password',
+          });
+          return http.Response('{"data":{"auth_data":"test-session"}}', 200);
+        }),
+      );
+      addTearDown(client.close);
+      expect(await client.login('tester@example.com', 'fixture-password'), {
+        'auth_data': 'test-session',
+      });
+      expect(steps, ['origin:18445', 'edge:/api/v1/passport/auth/login']);
+    },
+  );
+
   test(
     'exhausted edge TLS preserves the enrollment signal before HTTP',
     () async {
@@ -742,4 +933,13 @@ void main() {
       );
     },
   );
+}
+
+class _EmptyOriginStore implements ZolnitOriginIdentityStore {
+  @override
+  Future<String?> read() async => null;
+
+  @override
+  Future<void> write(String value) async =>
+      throw StateError('Unexpected write');
 }

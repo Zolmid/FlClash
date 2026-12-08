@@ -17,11 +17,13 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
     required Future<bool> Function(String, String) cancel,
     required bool Function() useCore,
     http.Client? fallback,
+    HttpClient Function({required bool allowApiSystemDnsFallback})?
+    createDirectHttpClient,
     this.requestTimeout = const Duration(seconds: 24),
   }) : _invoke = invoke,
        _cancel = cancel,
        _useCore = useCore,
-       _fallback = fallback ?? _directClient();
+       _fallback = fallback ?? _directClient(createDirectHttpClient);
 
   static const _allowedHeaders = {
     'accept',
@@ -82,7 +84,9 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
       if (!_useCore()) return _fallback.send(_copyRequest(request, body));
       final binding = ownedDnsBinding;
       final generation = binding?.resolver.generation;
-      final addresses = await binding?.resolver.resolve(request.url.host);
+      final addresses = await binding?.resolver.resolveApiAddresses(
+        request.url,
+      );
       _ensureOpen();
       if (cancelled.isCompleted || generation != binding?.resolver.generation) {
         throw const ClientFailure('superseded');
@@ -233,9 +237,12 @@ class CoreFirstPartyHttpClient extends http.BaseClient {
     if (_closed) throw const ClientFailure('superseded');
   }
 
-  static http.Client _directClient() {
+  static http.Client _directClient(
+    HttpClient Function({required bool allowApiSystemDnsFallback})? create,
+  ) {
+    create ??= ownedDnsBinding?.resolver.createHttpClient;
     final client =
-        ownedDnsBinding?.resolver.createHttpClient() ??
+        create?.call(allowApiSystemDnsFallback: true) ??
         _DirectHttpOverrides().createHttpClient(null);
     client.badCertificateCallback = (_, _, _) => false;
     client.findProxy = (_) => 'DIRECT';
