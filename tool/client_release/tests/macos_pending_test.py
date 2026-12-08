@@ -224,6 +224,49 @@ class PendingTest(unittest.TestCase):
         github.get = mock.Mock(return_value={'total_count': len(history), 'jobs': history})
         return github, {'GITHUB_RUN_ID': '100', 'GITHUB_RUN_ATTEMPT': '2'}, job
 
+    def test_formal_retry_can_make_first_submission_after_build_failed(self):
+        for arch in ('arm64', 'x64'):
+            with self.subTest(arch=arch):
+                github, env, job = self.retry_fixture()
+                job['name'] = 'Developer ID and notarization · ${{ matrix.arch }}'
+                self.assertIsNone(pending.select_checkpoint(
+                    github, '', None, arch, self.root, env, allow_unstarted_app=True))
+                github.get.assert_called_once_with(
+                    'repos/Zolmid/FlClash/actions/runs/100/attempts/1/jobs?per_page=100&page=1')
+                with self.assertRaisesRegex(pending.PendingError, 'no checkpoint'):
+                    pending.select_checkpoint(github, '', None, arch, self.root, env)
+
+    def test_formal_retry_requires_the_signing_step_to_be_skipped(self):
+        github, env, job = self.retry_fixture()
+        job.update(name='Developer ID and notarization · arm64 / macOS app · arm64', conclusion='failure')
+        step = {'name': 'Verify and perform app stage', 'status': 'completed', 'conclusion': 'skipped'}
+        job['steps'] = [step]
+        self.assertIsNone(pending.select_checkpoint(
+            github, '', None, 'arm64', self.root, env, allow_unstarted_app=True))
+        for steps in ([], [{**step, 'conclusion': 'success'}], [{**step, 'conclusion': 'failure'}]):
+            with self.subTest(steps=steps):
+                job['steps'] = steps
+                with self.assertRaisesRegex(pending.PendingError, 'no checkpoint'):
+                    pending.select_checkpoint(
+                        github, '', None, 'arm64', self.root, env, allow_unstarted_app=True)
+
+    def test_formal_retry_requires_positive_skip_evidence(self):
+        github, env, job = self.retry_fixture()
+        with self.assertRaisesRegex(pending.PendingError, 'app stage history unavailable'):
+            pending.select_checkpoint(github, '', None, 'arm64', self.root, env, allow_unstarted_app=True)
+        job.update(name='Developer ID and notarization · ${{ matrix.arch }}', conclusion='cancelled')
+        with self.assertRaisesRegex(pending.PendingError, 'no checkpoint'):
+            pending.select_checkpoint(github, '', None, 'arm64', self.root, env, allow_unstarted_app=True)
+
+    def test_formal_retry_with_checkpoint_does_not_start_a_new_submission(self):
+        record = {'name': 'macos-notary-checkpoint-arm64-100-1-app', 'id': 9}
+        github, env, _ = self.retry_fixture([record])
+        with mock.patch.object(pending, 'download_checkpoint', return_value='verified') as fetch:
+            self.assertEqual(pending.select_checkpoint(
+                github, '', None, 'arm64', self.root, env, allow_unstarted_app=True), 'verified')
+        self.assertEqual(fetch.call_args.args[1], 9)
+        github.get.assert_not_called()
+
     def test_dmg_retry_prefers_saved_dmg_or_final_over_explicit_upstream_app(self):
         saved = self.root / 'saved-dmg'
         saved.mkdir()

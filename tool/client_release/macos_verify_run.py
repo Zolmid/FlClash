@@ -93,7 +93,8 @@ def verify_and_sign(github, run_id, tag, arch, output, *, pending_output=None, r
         else:
             context, entitlements = verified_context(github, run_id, tag, scratch)
         signing.phase('artifact-verification')
-        resume = pending.select_checkpoint(github, resume_artifact, context, arch, scratch, os.environ, mode)
+        resume = pending.select_checkpoint(github, resume_artifact, context, arch, scratch, os.environ, mode,
+                                           allow_unstarted_app=official and start_new)
         pending.require(resume is not None or start_new and mode in ('all', 'app'),
                         'new app submission requires explicit approval')
         directory = None

@@ -34,6 +34,7 @@ def safe_error(error):
         'checkpoint repository mismatch', 'checkpoint artifact name mismatch',
         'previous DMG stage ran without a checkpoint; reconcile with Apple before retrying',
         'previous DMG stage history unavailable; reconcile with Apple before retrying',
+        'previous app stage history unavailable; reconcile with Apple before retrying',
     }
     return message if message in allowed else 'details withheld'
 
@@ -181,20 +182,54 @@ def source_evidence(directory, context, arch):
                                          'source_provenance_sha256', 'input_sha256')}
 
 
+def attempt_jobs(github, run_id, attempt, unavailable):
+    jobs, page, total = [], 1, None
+    while total is None or len(jobs) < total:
+        body = github.get(f'repos/{release.REPOSITORY}/actions/runs/{run_id}/attempts/{attempt}/jobs?per_page=100&page={page}')
+        batch, count = body.get('jobs'), body.get('total_count')
+        require(isinstance(batch, list) and isinstance(count, int) and count > 0 and batch and
+                (total is None or total == count), unavailable)
+        total = count
+        jobs.extend(batch)
+        require(len(jobs) <= total, unavailable)
+        page += 1
+    require(all(isinstance(job, dict) and job.get('run_id') == int(run_id) and
+                job.get('run_attempt') == attempt for job in jobs), unavailable)
+    return jobs
+
+
+def previous_app_stages_skipped(github, run_id, attempt, arch):
+    unavailable = 'previous app stage history unavailable; reconcile with Apple before retrying'
+    wrapper = 'Developer ID and notarization · ${{ matrix.arch }}'
+    prefix = f'Developer ID and notarization · {arch} / macOS app · '
+    concrete = prefix + arch
+    targets = {wrapper, concrete, prefix + '${{ inputs.arch }}'}
+    signing_step = 'Verify and perform app stage'
+
+    def skipped(item):
+        return item.get('status') == 'completed' and item.get('conclusion') == 'skipped'
+
+    for previous in range(1, attempt):
+        jobs = attempt_jobs(github, run_id, previous, unavailable)
+        relevant = [job for job in jobs if job.get('name') in targets]
+        require(len(relevant) == 1, unavailable)
+        job = relevant[0]
+        steps = job.get('steps')
+        require(isinstance(steps, list), unavailable)
+        if skipped(job) and all(skipped(step) for step in steps):
+            continue
+        if job.get('name') != concrete or job.get('status') != 'completed':
+            return False
+        stages = [step for step in steps if step.get('name') == signing_step]
+        if len(stages) != 1 or not skipped(stages[0]):
+            return False
+    return True
+
+
 def previous_dmg_stage_ran(github, run_id, attempt, arch):
     unavailable = 'previous DMG stage history unavailable; reconcile with Apple before retrying'
     for previous in range(1, attempt):
-        jobs, page, total = [], 1, None
-        while total is None or len(jobs) < total:
-            body = github.get(f'repos/{release.REPOSITORY}/actions/runs/{run_id}/attempts/{previous}/jobs?per_page=100&page={page}')
-            batch, count = body.get('jobs'), body.get('total_count')
-            require(isinstance(batch, list) and isinstance(count, int) and count > 0 and batch and
-                    (total is None or total == count), unavailable)
-            total = count
-            jobs.extend(batch)
-            require(len(jobs) <= total, unavailable)
-            page += 1
-        require(all(job.get('run_id') == int(run_id) and job.get('run_attempt') == previous for job in jobs), unavailable)
+        jobs = attempt_jobs(github, run_id, previous, unavailable)
         stage_name = 'Verify and perform dmg stage'
         for job in jobs:
             name = job.get('name', '').split(' / ')[-1]
@@ -228,7 +263,7 @@ def require_dmg_checkpoint(directory):
             'submission outcome unknown; reconcile with Apple before retrying')
 
 
-def select_checkpoint(github, explicit, context, arch, work, env, mode='app'):
+def select_checkpoint(github, explicit, context, arch, work, env, mode='app', *, allow_unstarted_app=False):
     if explicit and mode == 'final':
         return download_checkpoint(github, explicit, context, arch, work)
     attempt = env.get('GITHUB_RUN_ATTEMPT', '1')
@@ -248,6 +283,9 @@ def select_checkpoint(github, explicit, context, arch, work, env, mode='app'):
                         'previous DMG stage ran without a checkpoint; reconcile with Apple before retrying')
                 require(explicit, 'retry has no checkpoint; reconcile with Apple before retrying')
                 return download_checkpoint(github, explicit, context, arch, work)
+        if mode == 'app' and allow_unstarted_app and not matches and not explicit:
+            if previous_app_stages_skipped(github, run_id, int(attempt), arch):
+                return None
         require(matches, 'retry has no checkpoint; reconcile with Apple before retrying')
         latest = max(a for a, _ in matches)
         candidates = [i for a, i in matches if a == latest]
