@@ -49,9 +49,13 @@ class SourcePolicyTest(unittest.TestCase):
         job = self.jobs['adjudicate']
         self.assertEqual(job['needs'], ['scope', 'codeql'])
         self.assertEqual([step.get('id') or step['uses'].split('@')[0] for step in job['steps']],
-                         ['actions/checkout', 'policy', 'actions/download-artifact', 'review'])
+                         ['actions/checkout', 'policy', 'reports', 'actions/download-artifact', 'review'])
         self.assertFalse(any('review_sarif.py' in step.get('run', '') for step in self.jobs['codeql']['steps']))
-        self.assertEqual(job['steps'][2]['with']['pattern'], 'codeql-*-${{ github.run_id }}-${{ github.run_attempt }}')
+        self.assertEqual(job['steps'][3]['with'], {
+            'name': '${{ steps.reports.outputs.name }}',
+            'pattern': '${{ steps.reports.outputs.pattern }}',
+            'path': '${{ steps.reports.outputs.path }}',
+        })
         report = {'version': '2.1.0', 'runs': [{'tool': {'driver': {'name': 'CodeQL'}}, 'results': []}]}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -74,3 +78,19 @@ class SourcePolicyTest(unittest.TestCase):
             self.assertEqual(review(), 0)
             current.write_text('{}')
             self.assertNotEqual(review(), 0)
+
+    def test_download_layout_matches_single_and_multiple_reports(self):
+        layout = self.jobs['adjudicate']['steps'][2]['run']
+        with tempfile.TemporaryDirectory() as tmp:
+            result = Path(tmp) / 'outputs'
+            root = Path(tmp) / 'codeql-reports'
+            env = dict(os.environ, GITHUB_RUN_ID='12', GITHUB_RUN_ATTEMPT='2', RUNNER_TEMP=tmp,
+                       GITHUB_OUTPUT=str(result))
+            for languages, expected in (
+                (['python'], {'name': 'codeql-python-12-2', 'path': str(root / 'codeql-python-12-2')}),
+                (['go', 'rust'], {'pattern': 'codeql-*-12-2', 'path': str(root)}),
+            ):
+                with self.subTest(languages=languages):
+                    result.write_text('')
+                    subprocess.run(['bash', '-c', layout], env=dict(env, LANGUAGES=json.dumps(languages)), check=True)
+                    self.assertEqual(dict(line.split('=', 1) for line in result.read_text().splitlines()), expected)
