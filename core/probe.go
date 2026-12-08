@@ -167,6 +167,7 @@ type probeRequest struct {
 	method    string
 	url       string
 	proxyName string
+	proxy     constant.Proxy
 	headers   map[string]string
 	body      []byte
 	timeout   time.Duration
@@ -202,8 +203,8 @@ func runProbe(parent context.Context, req probeRequest) *ProbeResult {
 		return result
 	}
 
-	dialer := &probeDialer{}
-	if req.proxyName != "" {
+	dialer := &probeDialer{proxy: req.proxy}
+	if dialer.proxy == nil && req.proxyName != "" {
 		dialer.proxy = lookupProxy(req.proxyName)
 		if dialer.proxy == nil {
 			return fail(fmt.Errorf("proxy %q is not part of the applied config", req.proxyName))

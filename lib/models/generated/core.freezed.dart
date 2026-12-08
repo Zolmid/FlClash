@@ -3608,7 +3608,7 @@ as bool,
 /// @nodoc
 mixin _$RouteSnapshot {
 
-@JsonKey(name: 'core-epoch') int get coreEpoch;@JsonKey(name: 'picks-version') int get picksVersion; Map<String, String> get picks;
+@JsonKey(name: 'core-epoch') int get coreEpoch;@JsonKey(name: 'picks-version') int get picksVersion; Map<String, String> get picks;@JsonKey(name: 'ai-unavailable') Map<String, bool> get aiUnavailable;
 /// Create a copy of RouteSnapshot
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -3622,20 +3622,20 @@ $RouteSnapshotCopyWith<RouteSnapshot> get copyWith => _$RouteSnapshotCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as RouteSnapshot;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is RouteSnapshot&&(identical(other.coreEpoch, _this.coreEpoch) || other.coreEpoch == _this.coreEpoch)&&(identical(other.picksVersion, _this.picksVersion) || other.picksVersion == _this.picksVersion)&&const DeepCollectionEquality().equals(other.picks, _this.picks));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is RouteSnapshot&&(identical(other.coreEpoch, _this.coreEpoch) || other.coreEpoch == _this.coreEpoch)&&(identical(other.picksVersion, _this.picksVersion) || other.picksVersion == _this.picksVersion)&&const DeepCollectionEquality().equals(other.picks, _this.picks)&&const DeepCollectionEquality().equals(other.aiUnavailable, _this.aiUnavailable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as RouteSnapshot;
-  return Object.hash(runtimeType,_this.coreEpoch,_this.picksVersion,const DeepCollectionEquality().hash(_this.picks));
+  return Object.hash(runtimeType,_this.coreEpoch,_this.picksVersion,const DeepCollectionEquality().hash(_this.picks),const DeepCollectionEquality().hash(_this.aiUnavailable));
 }
 
 @override
 String toString() {
   final _this = this as RouteSnapshot;
-  return 'RouteSnapshot(coreEpoch: ${_this.coreEpoch}, picksVersion: ${_this.picksVersion}, picks: ${_this.picks})';
+  return 'RouteSnapshot(coreEpoch: ${_this.coreEpoch}, picksVersion: ${_this.picksVersion}, picks: ${_this.picks}, aiUnavailable: ${_this.aiUnavailable})';
 }
 
 
@@ -3646,7 +3646,7 @@ abstract mixin class $RouteSnapshotCopyWith<$Res>  {
   factory $RouteSnapshotCopyWith(RouteSnapshot value, $Res Function(RouteSnapshot) _then) = _$RouteSnapshotCopyWithImpl;
 @useResult
 $Res call({
-@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'picks-version') int picksVersion, Map<String, String> picks
+@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'picks-version') int picksVersion, Map<String, String> picks,@JsonKey(name: 'ai-unavailable') Map<String, bool> aiUnavailable
 });
 
 
@@ -3663,12 +3663,13 @@ class _$RouteSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of RouteSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? coreEpoch = null,Object? picksVersion = null,Object? picks = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? coreEpoch = null,Object? picksVersion = null,Object? picks = null,Object? aiUnavailable = null,}) {
   return _then(RouteSnapshot(
 coreEpoch: null == coreEpoch ? _self.coreEpoch : coreEpoch // ignore: cast_nullable_to_non_nullable
 as int,picksVersion: null == picksVersion ? _self.picksVersion : picksVersion // ignore: cast_nullable_to_non_nullable
 as int,picks: null == picks ? _self.picks : picks // ignore: cast_nullable_to_non_nullable
-as Map<String, String>,
+as Map<String, String>,aiUnavailable: null == aiUnavailable ? _self.aiUnavailable : aiUnavailable // ignore: cast_nullable_to_non_nullable
+as Map<String, bool>,
   ));
 }
 
@@ -3753,10 +3754,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'picks-version')  int picksVersion,  Map<String, String> picks)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function(@JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'picks-version')  int picksVersion,  Map<String, String> picks, @JsonKey(name: 'ai-unavailable')  Map<String, bool> aiUnavailable)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _RouteSnapshot() when $default != null:
-return $default(_that.coreEpoch,_that.picksVersion,_that.picks);case _:
+return $default(_that.coreEpoch,_that.picksVersion,_that.picks,_that.aiUnavailable);case _:
   return orElse();
 
 }
@@ -3774,10 +3775,10 @@ return $default(_that.coreEpoch,_that.picksVersion,_that.picks);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'picks-version')  int picksVersion,  Map<String, String> picks)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function(@JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'picks-version')  int picksVersion,  Map<String, String> picks, @JsonKey(name: 'ai-unavailable')  Map<String, bool> aiUnavailable)  $default,) {final _that = this;
 switch (_that) {
 case _RouteSnapshot():
-return $default(_that.coreEpoch,_that.picksVersion,_that.picks);case _:
+return $default(_that.coreEpoch,_that.picksVersion,_that.picks,_that.aiUnavailable);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -3794,10 +3795,10 @@ return $default(_that.coreEpoch,_that.picksVersion,_that.picks);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'picks-version')  int picksVersion,  Map<String, String> picks)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function(@JsonKey(name: 'core-epoch')  int coreEpoch, @JsonKey(name: 'picks-version')  int picksVersion,  Map<String, String> picks, @JsonKey(name: 'ai-unavailable')  Map<String, bool> aiUnavailable)?  $default,) {final _that = this;
 switch (_that) {
 case _RouteSnapshot() when $default != null:
-return $default(_that.coreEpoch,_that.picksVersion,_that.picks);case _:
+return $default(_that.coreEpoch,_that.picksVersion,_that.picks,_that.aiUnavailable);case _:
   return null;
 
 }
@@ -3809,7 +3810,7 @@ return $default(_that.coreEpoch,_that.picksVersion,_that.picks);case _:
 @JsonSerializable()
 
 class _RouteSnapshot implements RouteSnapshot {
-  const _RouteSnapshot({@JsonKey(name: 'core-epoch') this.coreEpoch = 0, @JsonKey(name: 'picks-version') this.picksVersion = 0,  Map<String, String> picks = const {}}): _picks = picks;
+  const _RouteSnapshot({@JsonKey(name: 'core-epoch') this.coreEpoch = 0, @JsonKey(name: 'picks-version') this.picksVersion = 0,  Map<String, String> picks = const {}, @JsonKey(name: 'ai-unavailable')  Map<String, bool> aiUnavailable = const {}}): _picks = picks,_aiUnavailable = aiUnavailable;
   factory _RouteSnapshot.fromJson(Map<String, dynamic> json) => _$RouteSnapshotFromJson(json);
 
 @override@JsonKey(name: 'core-epoch') final  int coreEpoch;
@@ -3819,6 +3820,13 @@ class _RouteSnapshot implements RouteSnapshot {
   if (_picks is EqualUnmodifiableMapView) return _picks;
   // ignore: implicit_dynamic_type
   return EqualUnmodifiableMapView(_picks);
+}
+
+ final  Map<String, bool> _aiUnavailable;
+@override@JsonKey(name: 'ai-unavailable') Map<String, bool> get aiUnavailable {
+  if (_aiUnavailable is EqualUnmodifiableMapView) return _aiUnavailable;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_aiUnavailable);
 }
 
 
@@ -3835,18 +3843,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RouteSnapshot&&(identical(other.coreEpoch, coreEpoch) || other.coreEpoch == coreEpoch)&&(identical(other.picksVersion, picksVersion) || other.picksVersion == picksVersion)&&const DeepCollectionEquality().equals(other.picks, _picks));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _RouteSnapshot&&(identical(other.coreEpoch, coreEpoch) || other.coreEpoch == coreEpoch)&&(identical(other.picksVersion, picksVersion) || other.picksVersion == picksVersion)&&const DeepCollectionEquality().equals(other.picks, _picks)&&const DeepCollectionEquality().equals(other.aiUnavailable, _aiUnavailable));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,coreEpoch,picksVersion,const DeepCollectionEquality().hash(_picks));
+    return Object.hash(runtimeType,coreEpoch,picksVersion,const DeepCollectionEquality().hash(_picks),const DeepCollectionEquality().hash(_aiUnavailable));
 }
 
 @override
 String toString() {
-    return 'RouteSnapshot(coreEpoch: $coreEpoch, picksVersion: $picksVersion, picks: $picks)';
+    return 'RouteSnapshot(coreEpoch: $coreEpoch, picksVersion: $picksVersion, picks: $picks, aiUnavailable: $aiUnavailable)';
 }
 
 
@@ -3857,7 +3865,7 @@ abstract mixin class _$RouteSnapshotCopyWith<$Res> implements $RouteSnapshotCopy
   factory _$RouteSnapshotCopyWith(_RouteSnapshot value, $Res Function(_RouteSnapshot) _then) = __$RouteSnapshotCopyWithImpl;
 @override @useResult
 $Res call({
-@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'picks-version') int picksVersion, Map<String, String> picks
+@JsonKey(name: 'core-epoch') int coreEpoch,@JsonKey(name: 'picks-version') int picksVersion, Map<String, String> picks,@JsonKey(name: 'ai-unavailable') Map<String, bool> aiUnavailable
 });
 
 
@@ -3874,12 +3882,13 @@ class __$RouteSnapshotCopyWithImpl<$Res>
 
 /// Create a copy of RouteSnapshot
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? coreEpoch = null,Object? picksVersion = null,Object? picks = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? coreEpoch = null,Object? picksVersion = null,Object? picks = null,Object? aiUnavailable = null,}) {
   return _then(_RouteSnapshot(
 coreEpoch: null == coreEpoch ? _self.coreEpoch : coreEpoch // ignore: cast_nullable_to_non_nullable
 as int,picksVersion: null == picksVersion ? _self.picksVersion : picksVersion // ignore: cast_nullable_to_non_nullable
 as int,picks: null == picks ? _self._picks : picks // ignore: cast_nullable_to_non_nullable
-as Map<String, String>,
+as Map<String, String>,aiUnavailable: null == aiUnavailable ? _self._aiUnavailable : aiUnavailable // ignore: cast_nullable_to_non_nullable
+as Map<String, bool>,
   ));
 }
 

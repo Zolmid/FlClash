@@ -240,6 +240,19 @@ class ZolnitRouting with WidgetsBindingObserver {
     return proxy == null ? null : {...prepared, GroupName.GLOBAL.name: proxy};
   }
 
+  List<String> _aiAutoProxies(_RoutingPlan plan) {
+    final session = _session;
+    final bundle = session?.clientBundle;
+    if (!ref.read(zolnitClientBundleAutomaticProvider) ||
+        bundle == null ||
+        bundle.bundleId != plan.bundleId ||
+        bundle.accountId != plan.accountId ||
+        session?.api.generation != plan.accountGeneration) {
+      return const [];
+    }
+    return [for (final outbound in bundle.outbounds) outbound.proxyName];
+  }
+
   Map<String, dynamic>? preparedLease(int profileId, String digest) {
     final plan = _preparedPlans[(profileId, digest)];
     if (plan == null ||
@@ -251,6 +264,7 @@ class ZolnitRouting with WidgetsBindingObserver {
       return null;
     }
     final signed = _session?.signedSubscriptions?.active;
+    final raceProxies = _aiAutoProxies(plan);
     return {
       'accountId': plan.accountId,
       'accountGeneration': plan.accountGeneration,
@@ -275,12 +289,15 @@ class ZolnitRouting with WidgetsBindingObserver {
             'groupName': service.groupName,
             'automaticGroup': service.route.groupName,
             'manualGroup': service.manualGroup,
-            'allowedProxies':
-                plan.engine
-                    ?.candidates(service.route.id)
-                    .map((n) => n.proxyName)
-                    .toList() ??
-                <String>[],
+            if (service.route.isAi && raceProxies.isNotEmpty)
+              'aiAutoProxies': raceProxies
+            else
+              'allowedProxies':
+                  plan.engine
+                      ?.candidates(service.route.id)
+                      .map((n) => n.proxyName)
+                      .toList() ??
+                  <String>[],
           },
       ],
     };
@@ -1202,9 +1219,11 @@ class ZolnitRouting with WidgetsBindingObserver {
       final owner = ref.read(proxiesActionProvider.notifier);
       await owner.updateGroups();
       final activeDemand = _probeDemand();
+      final coreRacesAi = guard != null && _aiAutoProxies(_active!).isNotEmpty;
       final probeAllowed =
           manifest.services.any(
             (service) =>
+                !(coreRacesAi && service.route.isAi) &&
                 _automatic(service) &&
                 _engine.candidates(service.route.id).isNotEmpty,
           ) &&
@@ -1221,7 +1240,9 @@ class ZolnitRouting with WidgetsBindingObserver {
         final service = manifest
             .services[(start + serviceIndex) % manifest.services.length];
         if (!_current(epoch, intent)) return;
-        if (!_automatic(service)) continue;
+        if ((coreRacesAi && service.route.isAi) || !_automatic(service)) {
+          continue;
+        }
         final id = service.route.id;
         final group = ref
             .read(groupsProvider)

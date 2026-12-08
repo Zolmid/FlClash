@@ -645,8 +645,25 @@ void main() {
               : group,
       ];
       await mount(tester);
-      expect(find.text('No route selected. Try Manual.'), findsOneWidget);
+      expect(find.text('No route selected. Try Manual.'), findsNothing);
       expect(find.textContaining('Current route:'), findsNothing);
+      expect(find.text('No routes for automatic selection.'), findsNothing);
+
+      container
+          .read(routeTrackerProvider.notifier)
+          .applySnapshot(
+            const RouteSnapshot(
+              coreEpoch: 1,
+              picksVersion: 1,
+              picks: {
+                'zn.service.ai': 'zn.service.ai.auto',
+                'zn.service.ai.auto': 'REJECT',
+              },
+              aiUnavailable: {'zn.service.ai.auto': true},
+            ),
+          );
+      await tester.pumpAndSettle();
+      expect(find.text('No routes for automatic selection.'), findsOneWidget);
 
       container
           .read(routeTrackerProvider.notifier)
@@ -839,9 +856,7 @@ void main() {
     },
   );
 
-  testWidgets('an empty AI pool allows an explicit automatic selection', (
-    tester,
-  ) async {
+  testWidgets('AI auto does not depend on prequalified nodes', (tester) async {
     fixture.onBundle = (_) async {
       final raw = clientBundleFixture(bundleId: 'without-qualification');
       (raw['routing'] as Map)['nodes'] = <Object>[];
@@ -869,22 +884,13 @@ void main() {
           group,
     ];
     await mount(tester);
-    expect(
-      tester.widget<Text>(find.byKey(const ValueKey('bundle-status'))).data,
-      equals('No routes for automatic selection.'),
-    );
+    expect(find.text('No routes for automatic selection.'), findsNothing);
     await tester.tap(find.text('Manual'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Auto'));
-    await tester.pumpAndSettle();
-    expect(find.byType(AlertDialog), findsOneWidget);
-    await tester.tap(find.text('Cancel'));
     await tester.pumpAndSettle();
     expect(modeControl(tester).selected, {'zn.service.ai.manual'});
     await tester.tap(find.text('Auto'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Confirm'));
-    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
     expect(modeControl(tester).selected, {'zn.service.ai.auto'});
     expect(
       (container.read(proxiesActionProvider.notifier) as _Recording).selections,

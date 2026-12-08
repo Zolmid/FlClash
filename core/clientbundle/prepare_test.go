@@ -71,6 +71,16 @@ func TestPreparePreservesManualAndAppPreferencesWithoutInventingQualifications(t
 		if len(service.AllowedProxies) != 0 {
 			t.Fatal("missing server qualification was inferred locally")
 		}
+		if strings.Contains(service.GroupName, ".ai") {
+			if len(service.AIAutoProxies) != len(prepared.Bundle.Outbounds) {
+				t.Fatal("core cannot verify the full authorized AI pool")
+			}
+			for _, outbound := range prepared.Bundle.Outbounds {
+				if !slices.Contains(service.AIAutoProxies, outbound.Name) {
+					t.Fatal("authorized outbound is not available to verify")
+				}
+			}
+		}
 	}
 	if prepared.Bundle.Expires != 1010 {
 		t.Fatal("short server TTL was extended")

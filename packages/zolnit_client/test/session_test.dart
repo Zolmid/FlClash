@@ -109,6 +109,7 @@ class _Vault implements ZolnitSessionVault {
   Completer<void>? pendingWrite;
   Completer<void>? pendingRead;
   Completer<void>? pendingDelete;
+  int reads = 0;
   final deleteStarted = Completer<void>();
 
   @override
@@ -120,6 +121,7 @@ class _Vault implements ZolnitSessionVault {
 
   @override
   Future<String?> readAuthorization() async {
+    reads++;
     await pendingRead?.future;
     return value;
   }
@@ -666,6 +668,53 @@ void main() {
     expect(restored.session.authenticated, isFalse);
     expect(restored.requests, isEmpty);
   });
+
+  test('restore publishes one flight before notifying listeners', () async {
+    final gate = Completer<void>();
+    final vault = _Vault()
+      ..value = 'Bearer restored'
+      ..pendingRead = gate;
+    final restored = _Fixture(vault: vault);
+    addTearDown(restored.session.dispose);
+    Future<void>? joined;
+    void observeRestore() {
+      if (!restored.session.restoring) return;
+      restored.session.removeListener(observeRestore);
+      joined = restored.session.restore();
+    }
+
+    restored.session.addListener(observeRestore);
+    final automatic = restored.session.restore();
+    expect(joined, same(automatic));
+    expect(restored.session.busy, isTrue);
+    expect(restored.session.authenticated, isFalse);
+
+    gate.complete();
+    await automatic;
+    expect(vault.reads, 1);
+    expect(restored.session.authenticated, isTrue);
+  });
+
+  test(
+    'logout from a restore listener cancels before reading the vault',
+    () async {
+      final vault = _Vault()..value = 'Bearer stale';
+      final restored = _Fixture(vault: vault);
+      addTearDown(restored.session.dispose);
+      Future<void>? logout;
+      restored.session.addListener(() {
+        if (restored.session.restoring) logout = restored.session.logout();
+      });
+
+      await restored.session.restore();
+      await logout;
+      expect(logout, isNotNull);
+      expect(vault.reads, 0);
+      expect(vault.value, isNull);
+      expect(restored.session.restoreState, ZolnitRestoreState.signedOut);
+      expect(restored.requests, isEmpty);
+    },
+  );
 
   test('a never completing vault read is bounded', () async {
     final vault = _Vault()..pendingRead = Completer<void>();

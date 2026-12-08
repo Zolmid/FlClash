@@ -336,6 +336,11 @@ _RouteSnapshot _$RouteSnapshotFromJson(Map<String, dynamic> json) =>
             (k, e) => MapEntry(k, e as String),
           ) ??
           const {},
+      aiUnavailable:
+          (json['ai-unavailable'] as Map<String, dynamic>?)?.map(
+            (k, e) => MapEntry(k, e as bool),
+          ) ??
+          const {},
     );
 
 Map<String, dynamic> _$RouteSnapshotToJson(_RouteSnapshot instance) =>
@@ -343,6 +348,7 @@ Map<String, dynamic> _$RouteSnapshotToJson(_RouteSnapshot instance) =>
       'core-epoch': instance.coreEpoch,
       'picks-version': instance.picksVersion,
       'picks': instance.picks,
+      'ai-unavailable': instance.aiUnavailable,
     };
 
 _CoreEvent _$CoreEventFromJson(Map<String, dynamic> json) => _CoreEvent(

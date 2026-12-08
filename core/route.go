@@ -18,6 +18,7 @@ type routeTracker struct {
 	epoch            uint64
 	picksVersion     uint64
 	picks            map[string]string
+	aiUnavailable    map[string]bool
 	providerVersions map[string]uint32
 	ruleSets         map[string]any
 	watched          bool
@@ -39,9 +40,10 @@ func routeStateLocked() RouteState {
 		picks = map[string]string{}
 	}
 	return RouteState{
-		CoreEpoch:    currentRoute.epoch,
-		PicksVersion: currentRoute.picksVersion,
-		Picks:        maps.Clone(picks),
+		CoreEpoch:     currentRoute.epoch,
+		PicksVersion:  currentRoute.picksVersion,
+		Picks:         maps.Clone(picks),
+		AIUnavailable: maps.Clone(currentRoute.aiUnavailable),
 	}
 }
 
@@ -88,6 +90,14 @@ func readRuleSets() map[string]any {
 func refreshRouteLocked(structural bool) {
 	normalizeReturnRouteLocked(tunnel.AllProxies())
 	picks, versions := readPicks()
+	unavailable := make(map[string]bool)
+	if state := activeRoutingLease; state != nil && !state.revoked {
+		for _, service := range state.serviceOrder {
+			if service.aiAutoUnavailable {
+				unavailable[service.automaticGroup] = true
+			}
+		}
+	}
 	ruleSets := readRuleSets()
 
 	currentRoute.mu.Lock()
@@ -103,8 +113,9 @@ func refreshRouteLocked(structural bool) {
 		currentRoute.epoch++
 	}
 	changed := structural
-	if !maps.Equal(picks, currentRoute.picks) {
+	if !maps.Equal(picks, currentRoute.picks) || !maps.Equal(unavailable, currentRoute.aiUnavailable) {
 		currentRoute.picks = picks
+		currentRoute.aiUnavailable = unavailable
 		currentRoute.picksVersion++
 		changed = true
 	}

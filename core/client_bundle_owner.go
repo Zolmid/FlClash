@@ -349,9 +349,18 @@ func routingLeaseForPrepared(prepared *clientbundle.Prepared, previous *RoutingL
 		BundleID: prepared.Bundle.ID, ConfigurationDigest: prepared.Digest, ExpiresAt: time.Unix(prepared.Bundle.Expires, 0).UnixMilli(),
 		ConnectionDigest: prepared.Bundle.Connection.SHA, MetadataDigest: prepared.MetadataDigest,
 		RenewalOverlay: previous.RenewalOverlay, ReturnRoute: prepared.ReturnRoute}
+	aiGroups := map[string]bool{}
+	for _, service := range previous.Services {
+		aiGroups[service.AutomaticGroup] = len(service.AIAutoProxies) > 0
+	}
 	for _, service := range prepared.Services {
+		proxies := service.AIAutoProxies
+		if !aiGroups[service.AutomaticGroup] {
+			proxies = nil
+		}
 		lease.Services = append(lease.Services, RoutingLeaseServiceSpec{GroupName: service.GroupName,
-			AutomaticGroup: service.AutomaticGroup, ManualGroup: service.ManualGroup, AllowedProxies: service.AllowedProxies})
+			AutomaticGroup: service.AutomaticGroup, ManualGroup: service.ManualGroup,
+			AllowedProxies: service.AllowedProxies, AIAutoProxies: proxies})
 	}
 	return lease
 }

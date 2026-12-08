@@ -608,7 +608,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
           );
     final regions = _regions(entries);
     final selector = _findSelector(ref);
-    final selectorReady = selector.groupName != null;
     final activePath = _activePath(selector);
     final leaf = activePath.lastOrNull;
     final active = selector.members.contains(leaf) ? leaf : null;
@@ -657,20 +656,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     final currentEntry = active == null
         ? null
         : entries.where((entry) => entry.contains(active)).firstOrNull;
-    final scopeMessage = switch (mode) {
-      Mode.global => l10n.zolnitNodesScopeGlobal,
-      Mode.direct => l10n.zolnitNodesScopeDirect,
-      Mode.rule => l10n.zolnitNodesScopeRule,
-    };
-    final selectionNote = !selectorReady
-        ? null
-        : mode == Mode.direct
-        ? scopeMessage
-        : !selector.manual
-        ? l10n.zolnitNodesAutomaticPolicy
-        : !canTest
-        ? l10n.zolnitNodesSavedChoice
-        : null;
     final bundleMessage = zolnitConfigurationMessage(
       context,
       widget.session,
@@ -701,6 +686,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                   children: [
                     if (currentEntry != null) ...[
                       _CurrentRoute(
+                        key: const ValueKey('zolnit-current-route'),
                         entry: currentEntry,
                         status: automatic ? l10n.auto : l10n.manual,
                         delay: delayOf(shown[currentEntry.key]!),
@@ -733,7 +719,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                       onQueryChanged: (value) => setState(() => _query = value),
                       allLabel: l10n.zolnitAllRegions,
                       searchHint: l10n.zolnitSearchNodes,
-                      action: selectorReady || failed.isNotEmpty || _showFailed
+                      action: failed.isNotEmpty || _showFailed
                           ? PopupMenuButton<bool>(
                               key: const ValueKey('zolnit-nodes-filters'),
                               tooltip: l10n.filter,
@@ -750,11 +736,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                                   checked: _showFailed,
                                   child: Text(l10n.zolnitShowFailedNodes),
                                 ),
-                                if (selectorReady)
-                                  PopupMenuItem(
-                                    enabled: false,
-                                    child: Text(scopeMessage),
-                                  ),
                               ],
                             )
                           : null,
@@ -780,29 +761,13 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                         children: [
                           if (!privateTransport || bundle != null)
                             Expanded(
-                              child: Wrap(
-                                spacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    _showFailed
-                                        ? l10n.zolnitAllNodes
-                                        : l10n.zolnitAvailableRoutes,
-                                    style: zolnitText(
-                                      context,
-                                      13,
-                                      weight: FontWeight.w600,
-                                    ),
-                                  ),
-                                  Text(
-                                    l10n.zolnitNodesCount(filtered.length),
-                                    style: zolnitText(
-                                      context,
-                                      11,
-                                      color: colors.muted,
-                                    ),
-                                  ),
-                                ],
+                              child: Text(
+                                '${_showFailed ? l10n.zolnitAllNodes : l10n.zolnitAvailableRoutes} (${filtered.length})',
+                                style: zolnitText(
+                                  context,
+                                  13,
+                                  weight: FontWeight.w600,
+                                ),
                               ),
                             )
                           else
@@ -829,14 +794,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                             ),
                         ],
                       ),
-                      if (selectionNote != null)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Text(
-                            selectionNote,
-                            style: zolnitText(context, 11, color: colors.muted),
-                          ),
-                        ),
                       if (hosts == null)
                         _EmptyState(message: l10n.loading, colors: colors)
                       else if (filtered.isEmpty)
@@ -1033,11 +990,11 @@ class _Toolbar extends StatelessWidget {
 class _AutomaticButton extends StatelessWidget {
   const _AutomaticButton({required this.onPressed});
 
-  final VoidCallback onPressed;
+  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) => TextButton(
-    key: const ValueKey('zolnit-nodes-auto'),
+    key: onPressed == null ? null : const ValueKey('zolnit-nodes-auto'),
     onPressed: onPressed,
     child: Text(context.appLocalizations.auto),
   );
@@ -1045,6 +1002,7 @@ class _AutomaticButton extends StatelessWidget {
 
 class _CurrentRoute extends StatelessWidget {
   const _CurrentRoute({
+    super.key,
     required this.entry,
     required this.status,
     this.delay,
@@ -1090,7 +1048,13 @@ class _CurrentRoute extends StatelessWidget {
               '$measured ms',
               style: zolnitText(context, 12, color: colors.muted),
             ),
-          if (onAutomatic != null) _AutomaticButton(onPressed: onAutomatic!),
+          Visibility(
+            visible: onAutomatic != null,
+            maintainSize: true,
+            maintainState: true,
+            maintainAnimation: true,
+            child: _AutomaticButton(onPressed: onAutomatic),
+          ),
         ],
       ),
     );

@@ -12,7 +12,7 @@ import (
 
 type ServiceSpec struct {
 	GroupName, AutomaticGroup, ManualGroup string
-	AllowedProxies                         []string
+	AllowedProxies, AIAutoProxies          []string
 }
 
 type Prepared struct {
@@ -94,14 +94,20 @@ func Prepare(body []byte, account, overlay string, now time.Time) (*Prepared, st
 				candidates = append(candidates, name)
 			}
 		}
+		var aiAutoProxies []string
+		autoMembers := candidates
+		if service.Kind == "ai" {
+			aiAutoProxies = allNames[:len(allNames)-1]
+			autoMembers = aiAutoProxies
+		}
 		managed[original.Group] = map[string]any{"name": original.Group, "type": "select",
 			"proxies": []string{original.Auto, original.Manual, "DIRECT"}}
 		managed[original.Auto] = map[string]any{"name": original.Auto, "type": "select",
-			"proxies": append([]string{"REJECT"}, candidates...)}
+			"proxies": append([]string{"REJECT"}, autoMembers...)}
 		managed[original.Manual] = map[string]any{"name": original.Manual, "type": "select",
 			"proxies": allNames}
 		services = append(services, ServiceSpec{GroupName: original.Group,
-			AutomaticGroup: original.Auto, ManualGroup: original.Manual, AllowedProxies: candidates})
+			AutomaticGroup: original.Auto, ManualGroup: original.Manual, AllowedProxies: candidates, AIAutoProxies: aiAutoProxies})
 	}
 	nextGroups := make([]any, 0, len(groups)+2*len(services))
 	for _, value := range groups {

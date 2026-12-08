@@ -196,35 +196,63 @@ class Bootstrap {
             .restoreServiceState(duringStartup: true);
       } catch (_) {}
     }
-    final zolnit = _container.read(zolnitSessionProvider);
-    await zolnit.restore();
-    var managedProfileReady = false;
-    if (zolnit.authenticated) {
-      final generation = zolnit.api.generation;
-      try {
-        final profileId = await _container.read(zolnitSyncProfileProvider)();
-        if (profileId != null &&
-            zolnit.authenticated &&
-            zolnit.api.generation == generation) {
-          _container.read(currentProfileIdProvider.notifier).value = profileId;
-          managedProfileReady = true;
-        }
-      } catch (_) {}
-    }
-    if (!_bootDecision.isDegraded) {
-      await _container
-          .read(setupActionProvider.notifier)
-          .initStatus(allowAutoRun: managedProfileReady);
-    }
+    unawaited(
+      _restoreStartupSession(_container).catchError((Object error) {
+        commonPrint.log(
+          'Session startup failed: ${compactError(error)}',
+          logLevel: LogLevel.warning,
+        );
+      }),
+    );
     _container.read(initProvider.notifier).value = true;
     unawaited(_container.read(resourcesActionProvider.notifier).autoUpdate());
-    await bootGuard.markRunning();
     if (!_container.read(safeModeProvider)) {
       unawaited(
         _container.read(commonActionProvider.notifier).startUpdateDiscovery(),
       );
     }
     unawaited(_container.read(locationPermissionsProvider.notifier).refresh());
+  }
+
+  Future<void> _restoreStartupSession(ProviderContainer container) async {
+    final session = container.read(zolnitSessionProvider);
+    final setup = container.read(setupActionProvider.notifier);
+    final accountGeneration = session.accountGeneration;
+    var selectedProfileId = container.read(currentProfileIdProvider);
+    bool attached() =>
+        identical(container, _container) &&
+        container.exists(zolnitSessionProvider);
+    bool current() =>
+        attached() &&
+        setup.canInitializeStatus &&
+        session.accountGeneration == accountGeneration &&
+        container.read(currentProfileIdProvider) == selectedProfileId;
+
+    try {
+      await session.restore();
+      if (!current()) return;
+      final generation = session.api.generation;
+      bool sameSession() => current() && session.api.generation == generation;
+      var managedProfileReady = false;
+      if (session.authenticated) {
+        try {
+          final profileId = await container.read(zolnitSyncProfileProvider)();
+          if (profileId != null && sameSession() && session.authenticated) {
+            selectedProfileId = profileId;
+            container.read(currentProfileIdProvider.notifier).value = profileId;
+            managedProfileReady = true;
+          }
+        } catch (_) {}
+      }
+      if (!_bootDecision.isDegraded && sameSession()) {
+        await setup.initStatus(
+          allowAutoRun: managedProfileReady,
+          isCurrent: sameSession,
+        );
+      }
+    } finally {
+      if (attached()) await bootGuard.markRunning();
+    }
   }
 
   Future<void> _showCrashRecoveryTip() async {

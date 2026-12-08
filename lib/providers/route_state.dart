@@ -23,6 +23,7 @@ class RouteState {
     this.coreEpoch = 0,
     this.picksVersion = 0,
     this.picks = const {},
+    this.aiUnavailable = const {},
     this.hostEpoch = 0,
     this.proxied = false,
     this.synced = false,
@@ -33,6 +34,7 @@ class RouteState {
   final int coreEpoch;
   final int picksVersion;
   final Map<String, String> picks;
+  final Map<String, bool> aiUnavailable;
   final int hostEpoch;
   final bool proxied;
   final bool synced;
@@ -43,6 +45,7 @@ class RouteState {
     int? coreEpoch,
     int? picksVersion,
     Map<String, String>? picks,
+    Map<String, bool>? aiUnavailable,
     int? hostEpoch,
     bool? proxied,
     bool? synced,
@@ -53,6 +56,7 @@ class RouteState {
       coreEpoch: coreEpoch ?? this.coreEpoch,
       picksVersion: picksVersion ?? this.picksVersion,
       picks: picks ?? this.picks,
+      aiUnavailable: aiUnavailable ?? this.aiUnavailable,
       hostEpoch: hostEpoch ?? this.hostEpoch,
       proxied: proxied ?? this.proxied,
       synced: synced ?? this.synced,
@@ -94,6 +98,7 @@ class RouteState {
       other.coreEpoch == coreEpoch &&
       other.picksVersion == picksVersion &&
       mapEquals(other.picks, picks) &&
+      mapEquals(other.aiUnavailable, aiUnavailable) &&
       other.hostEpoch == hostEpoch &&
       other.proxied == proxied &&
       other.synced == synced &&
@@ -107,6 +112,7 @@ class RouteState {
     Object.hashAllUnordered(
       picks.entries.map((entry) => Object.hash(entry.key, entry.value)),
     ),
+    Object.hashAllUnordered(aiUnavailable.keys),
     hostEpoch,
     proxied,
     synced,
@@ -241,6 +247,7 @@ class RouteTracker extends _$RouteTracker {
       coreEpoch: snapshot.coreEpoch,
       picksVersion: snapshot.picksVersion,
       picks: snapshot.picks,
+      aiUnavailable: snapshot.aiUnavailable,
       hostEpoch: state.synced ? state.hostEpoch : state.hostEpoch + 1,
       synced: true,
       live: true,

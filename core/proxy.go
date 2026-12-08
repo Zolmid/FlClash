@@ -179,6 +179,11 @@ func handleChangeProxy(params *ChangeProxyParams) *ChangeProxyResult {
 		return &ChangeProxyResult{Message: err.Error()}
 	}
 	changed := selector.Now() != before
+	if changed && activeRoutingLease != nil {
+		if service := activeRoutingLease.policyGroups[params.GroupName]; service != nil {
+			reconcileAIAutoRaceLocked(activeRoutingLease, service)
+		}
+	}
 	if params.CloseConnections {
 		closeConnectionsForSelection(params.GroupName, selector.Now())
 	}

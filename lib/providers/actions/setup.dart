@@ -168,10 +168,6 @@ class SetupAction extends _$SetupAction {
               startTime.millisecondsSinceEpoch;
   }
 
-  Future<void> _updateStartTime() async {
-    _startTime = await service?.getRunTime();
-  }
-
   void syncRunningState(bool running, {DateTime? startTime}) {
     if (running && startTime != null) {
       _startTime = startTime;
@@ -208,16 +204,22 @@ class SetupAction extends _$SetupAction {
     syncRunningState(startTime != null, startTime: startTime);
   }
 
-  Future<void> initStatus({bool allowAutoRun = true}) async {
-    if (!globalState.needInitStatus) {
-      return;
-    }
+  bool get canInitializeStatus =>
+      ref.mounted && globalState.needInitStatus && _latestRunRequest == null;
+
+  Future<void> initStatus({
+    bool allowAutoRun = true,
+    bool Function()? isCurrent,
+  }) async {
+    bool current() => canInitializeStatus && isCurrent?.call() != false;
+    if (!current()) return;
     if (system.isMobile) {
-      await _updateStartTime();
+      final startTime = await service?.getRunTime();
+      if (!current()) return;
+      _startTime = startTime;
     }
     if (!allowAutoRun) return;
-    final shouldRun =
-        _isRunning || (allowAutoRun && ref.read(appSettingProvider).autoRun);
+    final shouldRun = _isRunning || ref.read(appSettingProvider).autoRun;
     if (shouldRun) {
       await setRunning(true, initialize: true);
     } else {

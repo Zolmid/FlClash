@@ -89,22 +89,23 @@ class _ZolnitBundleRoutingPanelState
     final now = ref.read(zolnitBundleClockProvider)();
     final eligible =
         service != null &&
-        bundle!.routingManifest.nodes.any(
-          (node) =>
-              node.enabled &&
-              node.verified &&
-              node.failureDomain.isNotEmpty &&
-              node.services.contains(service.route.id) &&
-              service.route.allowedCountries.contains(node.countryCode) &&
-              (!service.route.isAi || node.countryCode != 'HK'),
-        );
+        (service.route.isAi
+            ? bundle!.outbounds.isNotEmpty
+            : bundle!.routingManifest.nodes.any(
+                (node) =>
+                    node.enabled &&
+                    node.verified &&
+                    node.failureDomain.isNotEmpty &&
+                    node.services.contains(service.route.id) &&
+                    service.route.allowedCountries.contains(node.countryCode),
+              ));
     final automaticAllowed = ref.watch(zolnitClientBundleAutomaticProvider);
     final leaseReady = ref.watch(zolnitCoreLeaseReadyProvider);
     final autoEnabled =
         automaticAllowed &&
         available &&
         bundle!.isFresh(now) &&
-        (eligible || service?.route.isAi == true) &&
+        eligible &&
         !{
           ZolnitBundleStatus.expired,
           ZolnitBundleStatus.forbidden,
@@ -147,7 +148,7 @@ class _ZolnitBundleRoutingPanelState
         ? const <String>[]
         : [service.route.groupName, service.manualGroup, 'DIRECT'];
     final mode = values.contains(policy?.realNow) ? policy!.realNow : null;
-    final liveAutoExit =
+    final autoStatus =
         available &&
             leaseReady &&
             service != null &&
@@ -157,7 +158,10 @@ class _ZolnitBundleRoutingPanelState
               (route) =>
                   route.live &&
                       route.picks[service.groupName] == service.route.groupName
-                  ? route.picks[service.route.groupName]
+                  ? (
+                      route.picks[service.route.groupName],
+                      route.aiUnavailable[service.route.groupName] == true,
+                    )
                   : null,
             ),
           )
@@ -167,7 +171,7 @@ class _ZolnitBundleRoutingPanelState
         : zolnitAppliedRoute(
             groups,
             service.groupName,
-            picks: {service.route.groupName: ?liveAutoExit},
+            picks: {service.route.groupName: ?autoStatus?.$1},
           );
     final manualGroup = service == null
         ? null
@@ -249,7 +253,6 @@ class _ZolnitBundleRoutingPanelState
                     mode: mode,
                     available: available,
                     autoEnabled: autoEnabled,
-                    hasCandidates: eligible,
                     leaseReady: leaseReady,
                     session: session,
                     manualNodes: manualNodes,
@@ -285,7 +288,11 @@ class _ZolnitBundleRoutingPanelState
                 )
               else if (target == 'DIRECT' && mode != service.manualGroup)
                 currentLabel(l10n.zolnitRouteCurrent(l10n.direct))
-              else if (mode == service.route.groupName && message == null)
+              else if (service.route.isAi && autoStatus?.$2 == true)
+                currentLabel(l10n.zolnitBundleNoCandidates)
+              else if (mode == service.route.groupName &&
+                  !service.route.isAi &&
+                  message == null)
                 currentLabel(
                   groups.getGroup(service.route.groupName) == null
                       ? l10n.zolnitRoutePreparing
@@ -306,7 +313,6 @@ class _ServiceModeControl extends ConsumerStatefulWidget {
     required this.mode,
     required this.available,
     required this.autoEnabled,
-    required this.hasCandidates,
     required this.leaseReady,
     required this.session,
     required this.manualNodes,
@@ -319,7 +325,6 @@ class _ServiceModeControl extends ConsumerStatefulWidget {
   final String? mode;
   final bool available;
   final bool autoEnabled;
-  final bool hasCandidates;
   final bool leaseReady;
   final ZolnitSessionController session;
 
@@ -336,32 +341,7 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
 
   Future<void> _chooseMode(String value) async {
     if (!widget.available || value == (_pending ?? widget.mode)) return;
-    if (value == widget.service.route.groupName) {
-      if (!widget.autoEnabled) return;
-      if (!widget.hasCandidates) {
-        final text = context.appLocalizations;
-        final accepted = await showDialog<bool>(
-          context: context,
-          builder: (context) => AlertDialog(
-            title: Text(text.auto),
-            content: Text(
-              '${text.zolnitBundleNoCandidates}\n${text.zolnitRouteUnverified}',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(text.cancel),
-              ),
-              TextButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(text.confirm),
-              ),
-            ],
-          ),
-        );
-        if (accepted != true || !mounted || !widget.autoEnabled) return;
-      }
-    }
+    if (value == widget.service.route.groupName && !widget.autoEnabled) return;
     await _change(value);
   }
 

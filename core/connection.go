@@ -76,7 +76,21 @@ func handleResetNetwork() {
 	if owned := activeOwnedDNS.Load(); owned != nil {
 		owned.invalidateCache()
 	}
-	bumpRouteEpoch()
+	selectMu.Lock()
+	defer selectMu.Unlock()
+	ensureRoutingLeaseFreshLocked()
+	if state := activeRoutingLease; state != nil && !state.revoked {
+		stopAIAutoRacesLocked(state)
+		for _, service := range state.serviceOrder {
+			if len(service.aiAutoProxies) == 0 {
+				continue
+			}
+			service.aiAutoUnavailable = false
+			setSelectorRejectLocked(service.automaticGroup, service.automaticSelector)
+			reconcileAIAutoRaceLocked(state, service)
+		}
+	}
+	refreshRouteLocked(true)
 }
 
 func handleCloseConnection(connectionId string) bool {

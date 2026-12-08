@@ -335,6 +335,7 @@ void main() {
     routing.activate(profile.id, built.md5);
     safe = false;
     container.invalidate(safeModeProvider);
+    picks['zn.service.ai.auto'] = 'zn.node.vless.7';
     return routing;
   }
 
@@ -774,6 +775,8 @@ void main() {
       expect(group('zn.service.ai.auto')['proxies'], [
         'REJECT',
         'zn.node.vless.7',
+        'zn.node.hysteria.8',
+        'zn.node.trojan.9',
       ]);
       expect(group('zn.service.media.auto')['proxies'], [
         'REJECT',
