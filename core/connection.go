@@ -1,6 +1,8 @@
 package core
 
 import (
+	"slices"
+
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel/statistic"
@@ -44,6 +46,17 @@ func handleCloseConnections() bool {
 func closeConnectionsForSelection(groupName, proxyName string) {
 	statistic.DefaultManager.Range(func(connection statistic.Tracker) bool {
 		if chainUsesOtherSelection(connection.Info().Chain, groupName, proxyName) {
+			_ = connection.Close()
+		}
+		return true
+	})
+}
+
+func closeConnectionsForExcludedSelection(groupName, proxyName string) {
+	statistic.DefaultManager.Range(func(connection statistic.Tracker) bool {
+		chain := connection.Info().Chain
+		index := slices.Index(chain, groupName)
+		if index > 0 && chain[index-1] == proxyName {
 			_ = connection.Close()
 		}
 		return true

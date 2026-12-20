@@ -71,7 +71,7 @@ func startDefaultAutoLocked() {
 					delay := cachedRouteDelay(proxy, time.Now())
 					return aiRaceResult{delay: delay, valid: delay > 0}
 				},
-				func(name string) bool {
+				func(name string, _ bool) bool {
 					selectMu.Lock()
 					defer selectMu.Unlock()
 					if ctx.Err() != nil || tunnel.AllProxies()[group.Name()] != group {

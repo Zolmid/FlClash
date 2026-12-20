@@ -3,6 +3,7 @@ package core
 import (
 	"context"
 	"fmt"
+	"net"
 	"net/http"
 	"testing"
 	"time"
@@ -10,7 +11,9 @@ import (
 	"core/clientbundle"
 
 	metahttp "github.com/metacubex/http"
+	"github.com/metacubex/mihomo/adapter/outbound"
 	"github.com/metacubex/mihomo/constant"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 func TestAIOutboundRequiresObservedCountryBeforeMeasuring(t *testing.T) {
@@ -104,7 +107,7 @@ func TestAIRaceSelectsFastestVerifiedExitAndRejectsUnverifiedWrites(t *testing.T
 		t.Fatal("next live race did not recover when an exit became reachable")
 	}
 	patchSelectGroup(map[string]string{"AI 服务": "AI 服务 · 手动"})
-	if applyAIAutoWinner(current, state, service, "us-exit", true) {
+	if applyAIAutoWinner(current, state, service, "us-exit", true, false) {
 		t.Fatal("late result applied after manual selection")
 	}
 	if !handleInvalidateRoutingLease(guard) || groupNow(t, fixture.auto) != rejectProxyName {
@@ -134,7 +137,7 @@ func TestRouteRaceAppliesBeforeSlowCandidateFinishes(t *testing.T) {
 				}
 				return aiRaceResult{delay: 20, valid: true}
 			},
-			func(name string) bool { got <- name; return true },
+			func(name string, _ bool) bool { got <- name; return true },
 		)
 		done <- ok
 	}()
@@ -149,6 +152,68 @@ func TestRouteRaceAppliesBeforeSlowCandidateFinishes(t *testing.T) {
 	close(finishSlow)
 	if !<-done || len(got) != 0 {
 		t.Fatal("slower result displaced the route")
+	}
+}
+
+func TestAIRaceClosesOnlyExcludedFlowsBeforeOtherResults(t *testing.T) {
+	fixture := newRoutingLeaseFixture(t)
+	patchSelectGroup(map[string]string{"AI 服务": "AI 服务 · 手动"})
+	spec := fixture.spec(2 * time.Minute)
+	spec.Services[0].AIAutoProxies = []string{"us-exit", "sg-exit"}
+	fixture.install(spec)
+	patchSelectGroup(map[string]string{"AI 服务": "AI 自动", "AI 自动": "us-exit"})
+	state := activeRoutingLease
+	service := state.services["AI 自动"]
+
+	track := func(exit, group constant.Proxy) string {
+		local, peer := net.Pipe()
+		conn := outbound.NewConn(local, exit.Adapter())
+		conn.AppendToChains(group.Adapter())
+		tracker := statistic.NewTCPTracker(conn, statistic.DefaultManager, &constant.Metadata{}, nil, 0, 0, false)
+		t.Cleanup(func() {
+			_ = tracker.Close()
+			_ = peer.Close()
+		})
+		return tracker.ID()
+	}
+	excluded := track(fixture.usExit, fixture.auto)
+	qualified := track(fixture.sgExit, fixture.auto)
+	manual := track(fixture.usExit, fixture.manual)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	results := make(chan aiRaceResult, 2)
+	results <- aiRaceResult{name: "sg-exit", delay: 12, valid: true}
+	results <- aiRaceResult{name: "us-exit", excluded: true}
+	applied := make(chan bool, 1)
+	done := make(chan bool, 1)
+	go func() {
+		winner, ok := selectFromRouteResults(ctx, results, "us-exit", true, func(name string, retireCurrent bool) bool {
+			ok := applyAIAutoWinner(ctx, state, service, name, false, retireCurrent)
+			applied <- ok
+			return ok
+		})
+		done <- ok && winner.name == "sg-exit"
+	}()
+	defer func() {
+		close(results)
+		if !<-done {
+			t.Error("the qualified replacement did not win")
+		}
+	}()
+	select {
+	case ok := <-applied:
+		if !ok || groupNow(t, fixture.auto) != "sg-exit" {
+			t.Fatal("the qualified replacement was not applied")
+		}
+	case <-ctx.Done():
+		t.Fatal("race waited for the remaining probes")
+	}
+	if statistic.DefaultManager.Get(excluded) != nil {
+		t.Fatal("the excluded AI flow remained open after its replacement")
+	}
+	if statistic.DefaultManager.Get(qualified) == nil || statistic.DefaultManager.Get(manual) == nil {
+		t.Fatal("the race closed an unrelated flow")
 	}
 }
 
