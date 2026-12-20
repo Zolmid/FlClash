@@ -771,6 +771,11 @@ jobs:
         if: startsWith(matrix.os, 'windows')
         run: git config --global core.longpaths true
 
+      - name: Ensure Flutter ZIP support on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash tool/ci/ensure_windows_unzip.sh
+
       # Stable publishes no Windows or Linux arm64 archive; master makes the action
       # clone the SDK at the pinned tag and let it fetch the host's own Dart SDK.
       - name: Setup Flutter

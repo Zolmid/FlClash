@@ -60,7 +60,7 @@ bundle 的 TTL 与撤销：bundle 中的过期时间由 `_timestamp` 解析，�
 ### 3.3 路由与返回路由
 
 - 路由：`ZolnitRouting` 持有状态。探测由 [routing_probe_scheduler.dart](../../packages/zolnit_client/lib/src/routing_probe_scheduler.dart) 调度：活动间隔 30 秒，空闲间隔 60 秒，结果缓存 30 秒。健康记录由 [routing_provider_health.dart](../../packages/zolnit_client/lib/src/routing_provider_health.dart) 保留 90 秒。
-- 返回路由：Go 侧 [core/clientbundle/return_route.go](../../core/clientbundle/return_route.go) 与 Dart 侧 [common/zolnit_return_route.dart](../../lib/common/zolnit_return_route.dart)、[providers/zolnit_return_route.dart](../../lib/providers/zolnit_return_route.dart) 同时存在。它描述的是“返回路由的分派绑定”，即哪个 Core 分组被激活，不是支付返回。
+- 历史回国线路：[Core 配置准备](../../core/clientbundle/prepare.go)与 [Flutter 配置准备](../../lib/providers/zolnit_bundle.dart)均识别历史订阅的回国分组。App 自 2.1.5 起隐藏入口，把回国分组切为本地直连并保留规则名称。
 - 测试：`test/common/zolnit_return_route_test.dart` 中的 `explicit dispatch bindings start local and observe both Core parents`（本地分派绑定与两个 Core 父组）。它不覆盖支付返回，支付返回见第 3.5 节。
 
 ### 3.4 实时消息：WebSocket、重连与 HTTP 读取

@@ -646,9 +646,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                             ),
                         ],
                       ),
-                      if (hosts == null)
-                        _EmptyState(message: l10n.loading, colors: colors)
-                      else if (filtered.isEmpty)
+                      if (filtered.isEmpty)
                         _EmptyState(
                           message: nodes.isEmpty
                               ? bundleMessage ?? l10n.zolnitNoNodes
