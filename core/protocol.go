@@ -159,12 +159,12 @@ type SetupBase struct {
 }
 
 type RoutingLeaseServiceSpec struct {
-	AI             bool     `json:"ai,omitempty"`
-	GroupName      string   `json:"groupName"`
-	AutomaticGroup string   `json:"automaticGroup"`
-	ManualGroup    string   `json:"manualGroup"`
-	AllowedProxies []string `json:"allowedProxies"`
-	AIAutoProxies  []string `json:"aiAutoProxies,omitempty"`
+	GroupName       string   `json:"groupName"`
+	UseDefaultRoute bool     `json:"useDefaultRoute,omitempty"`
+	AutomaticGroup  string   `json:"automaticGroup"`
+	ManualGroup     string   `json:"manualGroup"`
+	AllowedProxies  []string `json:"allowedProxies"`
+	AIAutoProxies   []string `json:"aiAutoProxies,omitempty"`
 }
 
 type RoutingLeaseSpec struct {

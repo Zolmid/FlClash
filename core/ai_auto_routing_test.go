@@ -12,9 +12,36 @@ import (
 
 	metahttp "github.com/metacubex/http"
 	"github.com/metacubex/mihomo/adapter/outbound"
+	"github.com/metacubex/mihomo/config"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel/statistic"
 )
+
+func TestManagedGeneralAutoKeepsNestedSubscriptionGroupNames(t *testing.T) {
+	raw := config.DefaultRawConfig()
+	raw.Proxy = []map[string]any{
+		{"name": "hong-kong", "type": "ss"},
+		{"name": "japan", "type": "ss"},
+	}
+	raw.ProxyGroup = []map[string]any{
+		{"name": "catch-all", "type": "select", "proxies": []any{"primary", "DIRECT"}},
+		{"name": "primary", "type": "select", "proxies": []any{"signed-auto", "hong-kong", "japan"}},
+		{"name": "signed-auto", "type": "url-test", "proxies": []any{"hong-kong", "japan"}},
+	}
+	raw.Rule = []string{"RULE-SET,mainland,DIRECT", "RULE-SET,foreign,primary", "MATCH,catch-all"}
+	compiled := withRoutingSelectors(raw, &RoutingLeaseSpec{BundleID: "bundle"})
+	if compiled.ProxyGroup[2]["type"] != "select" || raw.ProxyGroup[2]["type"] != "url-test" {
+		t.Fatal("the compiled automatic selector did not preserve the original subscription group")
+	}
+	picks := compiled.ProxyGroup[2]["proxies"].([]string)
+	general := compiled.ProxyGroup[3]
+	members := general["proxies"].([]string)
+	if len(picks) != 1 || picks[0] != clientbundle.DefaultAutomaticGroup ||
+		general["name"] != clientbundle.DefaultAutomaticGroup || len(members) != 3 ||
+		members[0] != rejectProxyName || members[1] != "hong-kong" || members[2] != "japan" {
+		t.Fatalf("unexpected general automatic configuration: %v, %v", picks, general)
+	}
+}
 
 func TestAIOutboundRequiresObservedCountryBeforeMeasuring(t *testing.T) {
 	proxy := networkNode(t, "HK-labelled-outbound")
@@ -69,6 +96,20 @@ func TestAIOutboundRequiresObservedCountryBeforeMeasuring(t *testing.T) {
 	}
 }
 
+func TestAIAutomaticSelectionIsNotRestoredFromASavedNode(t *testing.T) {
+	lease := &RoutingLeaseSpec{Services: []RoutingLeaseServiceSpec{{
+		GroupName: "AI", AutomaticGroup: "AI auto", ManualGroup: "AI manual",
+	}}}
+	saved := map[string]string{
+		"AI": "AI auto", "AI auto": "old exit", "AI manual": "user choice", "general": "Hong Kong exit",
+	}
+	initial := initialRoutingSelections(lease, saved)
+	if initial["AI auto"] != "" || initial["AI"] != "AI auto" || initial["AI manual"] != saved["AI manual"] ||
+		initial["general"] != saved["general"] || saved["AI auto"] != "old exit" {
+		t.Fatalf("unexpected routing state after restoring selections: %v", initial)
+	}
+}
+
 func TestAIRaceSelectsFastestVerifiedExitAndRejectsUnverifiedWrites(t *testing.T) {
 	fixture := newRoutingLeaseFixture(t)
 	patchSelectGroup(map[string]string{"AI 服务": "AI 服务 · 手动"})
@@ -107,7 +148,7 @@ func TestAIRaceSelectsFastestVerifiedExitAndRejectsUnverifiedWrites(t *testing.T
 		t.Fatal("next live race did not recover when an exit became reachable")
 	}
 	patchSelectGroup(map[string]string{"AI 服务": "AI 服务 · 手动"})
-	if applyAIAutoWinner(current, state, service, "us-exit", true, false) {
+	if applyAIAutoWinner(current, state, service, "us-exit", true) {
 		t.Fatal("late result applied after manual selection")
 	}
 	if !handleInvalidateRoutingLease(guard) || groupNow(t, fixture.auto) != rejectProxyName {
@@ -137,7 +178,7 @@ func TestRouteRaceAppliesBeforeSlowCandidateFinishes(t *testing.T) {
 				}
 				return aiRaceResult{delay: 20, valid: true}
 			},
-			func(name string, _ bool) bool { got <- name; return true },
+			func(name string) bool { got <- name; return true },
 		)
 		done <- ok
 	}()
@@ -155,7 +196,7 @@ func TestRouteRaceAppliesBeforeSlowCandidateFinishes(t *testing.T) {
 	}
 }
 
-func TestAIRaceClosesOnlyExcludedFlowsBeforeOtherResults(t *testing.T) {
+func TestAIRaceMovesNewConnectionsOffExcludedExitWithoutClosingExistingFlows(t *testing.T) {
 	fixture := newRoutingLeaseFixture(t)
 	patchSelectGroup(map[string]string{"AI 服务": "AI 服务 · 手动"})
 	spec := fixture.spec(2 * time.Minute)
@@ -188,8 +229,8 @@ func TestAIRaceClosesOnlyExcludedFlowsBeforeOtherResults(t *testing.T) {
 	applied := make(chan bool, 1)
 	done := make(chan bool, 1)
 	go func() {
-		winner, ok := selectFromRouteResults(ctx, results, "us-exit", true, func(name string, retireCurrent bool) bool {
-			ok := applyAIAutoWinner(ctx, state, service, name, false, retireCurrent)
+		winner, ok := selectFromRouteResults(ctx, results, "us-exit", true, func(name string) bool {
+			ok := applyAIAutoWinner(ctx, state, service, name, false)
 			applied <- ok
 			return ok
 		})
@@ -209,8 +250,8 @@ func TestAIRaceClosesOnlyExcludedFlowsBeforeOtherResults(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("race waited for the remaining probes")
 	}
-	if statistic.DefaultManager.Get(excluded) != nil {
-		t.Fatal("the excluded AI flow remained open after its replacement")
+	if statistic.DefaultManager.Get(excluded) == nil {
+		t.Fatal("an established AI flow was closed when its route became ineligible for new connections")
 	}
 	if statistic.DefaultManager.Get(qualified) == nil || statistic.DefaultManager.Get(manual) == nil {
 		t.Fatal("the race closed an unrelated flow")

@@ -58,18 +58,10 @@ void main() {
               .map((n) => n.countryCode),
           unorderedEquals(['US', 'US', 'JP', 'JP']),
         );
-        final manual = group(prepared.config, service.manualGroup)['proxies'];
-        if (service.route.isAi) {
-          expect(manual.take(2), ['DIRECT', 'REJECT']);
-          expect(
-            manual.skip(2),
-            unorderedEquals(
-              bundle.outbounds.map((outbound) => outbound.proxyName),
-            ),
-          );
-        } else {
-          expect(manual, hasLength(25));
-        }
+        expect(
+          group(prepared.config, service.manualGroup)['proxies'],
+          hasLength(25),
+        );
         expect(
           group(prepared.config, service.route.groupName)['proxies'],
           hasLength(service.route.isAi ? 25 : 5),

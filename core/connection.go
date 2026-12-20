@@ -1,9 +1,6 @@
 package core
 
 import (
-	"slices"
-	"time"
-
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel/statistic"
@@ -53,17 +50,6 @@ func closeConnectionsForSelection(groupName, proxyName string) {
 	})
 }
 
-func closeConnectionsForExcludedSelection(groupName, proxyName string) {
-	statistic.DefaultManager.Range(func(connection statistic.Tracker) bool {
-		chain := connection.Info().Chain
-		index := slices.Index(chain, groupName)
-		if index > 0 && chain[index-1] == proxyName {
-			_ = connection.Close()
-		}
-		return true
-	})
-}
-
 func chainUsesOtherSelection(chain constant.Chain, groupName, proxyName string) bool {
 	for index, name := range chain {
 		if name == groupName {
@@ -78,11 +64,9 @@ func handleResetConnections() bool {
 	return true
 }
 
-// A connection that went out over a network the device has left hangs until
-// TCP gives up on it, and so do the DNS clients' pooled connections.
+// Refresh the resolvers and route probes for new connections after a network change.
 func handleResetNetwork() {
 	firstPartyHTTP.resetIdle()
-	handleCloseConnections()
 	configMu.Lock()
 	defer configMu.Unlock()
 	resolver.ClearCache()
@@ -99,11 +83,9 @@ func handleResetNetwork() {
 	if state := activeRoutingLease; state != nil && !state.revoked {
 		stopAIAutoRacesLocked(state)
 		for _, service := range state.serviceOrder {
-			if !service.ai {
+			if len(service.aiAutoProxies) == 0 {
 				continue
 			}
-			service.aiManual.revision++
-			service.aiManual.verifiedAt = time.Time{}
 			service.aiAutoUnavailable = false
 			reconcileAIAutoRaceLocked(state, service)
 		}

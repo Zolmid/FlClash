@@ -62,7 +62,10 @@ class _ZolnitBundleRoutingPanelState
     final bundle = session.clientBundle;
     final profile = ref.watch(currentProfileProvider);
     final services =
-        bundle?.routingManifest.services ?? const <ManagedRouteService>[];
+        bundle?.routingManifest.services.where(
+          (service) => !service.useDefaultRoute,
+        ) ??
+        const <ManagedRouteService>[];
     final service =
         services
             .where((s) => s.route.id == widget.selectedServiceId)
@@ -403,9 +406,6 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
     final text = context.appLocalizations;
     final colors = ZolnitColors.of(context);
     final selected = _pending ?? widget.mode;
-    final selectedRoute = widget.service.route.isAi
-        ? widget.manualSelection
-        : (_pendingRoute ?? widget.manualSelection);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -429,9 +429,11 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
             key: const ValueKey('bundle-manual-route'),
             value:
                 widget.manualNodes.any(
-                  (node) => node.proxyName == selectedRoute,
+                  (node) =>
+                      node.proxyName ==
+                      (_pendingRoute ?? widget.manualSelection),
                 )
-                ? selectedRoute
+                ? (_pendingRoute ?? widget.manualSelection)
                 : null,
             isExpanded: true,
             hint: Text(text.zolnitChooseRoute),

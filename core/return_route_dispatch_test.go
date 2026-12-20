@@ -69,7 +69,7 @@ func TestDispatchSmartAppRulesUseManagedSelector(t *testing.T) {
 			{"", "198.51.100.10", "", "cn-dispatch"},
 			{"im.qq.com", "", "org.telegram.messenger", "cn-dispatch"},
 			{"telegram.example", "", "org.telegram.messenger", "proxy"},
-			{"", "198.51.100.10", "org.thoughtcrime.securesms", "proxy"},
+			{"", "198.51.100.10", "org.thoughtcrime.securesms", "cn-dispatch"},
 			{"services.googleapis.cn", "", "com.tencent.mm", "proxy"},
 			{"ai.example", "", "com.tencent.mm", "ai"},
 			{"media.example", "", "com.tencent.mm", "media"},

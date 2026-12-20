@@ -281,10 +281,10 @@ class ZolnitRouting with WidgetsBindingObserver {
         for (final service
             in plan.manifest?.services ?? const <ManagedRouteService>[])
           {
-            if (service.route.isAi) 'ai': true,
             'groupName': service.groupName,
             'automaticGroup': service.route.groupName,
             'manualGroup': service.manualGroup,
+            if (service.useDefaultRoute) 'useDefaultRoute': true,
             if (service.route.isAi && raceProxies.isNotEmpty)
               'aiAutoProxies': raceProxies
             else
@@ -1143,6 +1143,7 @@ class ZolnitRouting with WidgetsBindingObserver {
   }
 
   bool _automatic(ManagedRouteService service) {
+    if (_active?.expiresAt != null && service.useDefaultRoute) return false;
     final groups = ref.read(groupsProvider);
     final policy = groups.getGroup(service.groupName);
     final automatic = groups.getGroup(service.route.groupName);

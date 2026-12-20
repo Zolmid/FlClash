@@ -144,7 +144,7 @@ func loadSetupConfig(params *SetupParams) (*config.Config, error) {
 	if params.Base != nil {
 		return loadConfigWithReturnRouteBase(params.Base, path, params.RoutingLease)
 	}
-	if params.RoutingLease == nil || !params.RoutingLease.ReturnRoute.Valid() {
+	if params.RoutingLease == nil {
 		return loadConfig(path)
 	}
 	document, err := os.ReadFile(path)
@@ -155,15 +155,16 @@ func loadSetupConfig(params *SetupParams) (*config.Config, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parsePlatformConfig(withReturnRouteReject(raw, params.RoutingLease))
+	return parsePlatformConfig(withRoutingSelectors(raw, params.RoutingLease))
 }
 
-func withReturnRouteReject(raw *config.RawConfig, lease *RoutingLeaseSpec) *config.RawConfig {
+func withRoutingSelectors(raw *config.RawConfig, lease *RoutingLeaseSpec) *config.RawConfig {
 	if lease == nil {
 		return raw
 	}
 	copied := *raw
-	copied.ProxyGroup = clientbundle.WithReturnRouteReject(raw.ProxyGroup, lease.ReturnRoute)
+	groups := withManagedDefaultAutomaticGroup(raw, lease)
+	copied.ProxyGroup = clientbundle.WithReturnRouteReject(groups, lease.ReturnRoute)
 	return &copied
 }
 
@@ -186,7 +187,7 @@ func applyConfigLocked(params *SetupParams, prepared *clientbundle.Prepared) err
 		if parseErr != nil {
 			return signedMethodError(clientbundle.SubscriptionError("invalid_renewed_configuration"))
 		}
-		cfg, err = parsePlatformConfig(withReturnRouteReject(raw, params.RoutingLease))
+		cfg, err = parsePlatformConfig(withRoutingSelectors(raw, params.RoutingLease))
 		if err != nil {
 			return signedMethodError(clientbundle.SubscriptionError("invalid_renewed_configuration"))
 		}
@@ -245,6 +246,9 @@ func applyParsedConfigLocked(cfg *config.Config, params *SetupParams, applyError
 	if !geoUpdaterAllowed {
 		cfg.General.GeoAutoUpdate = false
 	}
+	if applyError == nil {
+		applyDefaultServiceRoutes(cfg, params.RoutingLease)
+	}
 	smartAppRoutingActive = applyError == nil && installSmartAppRouting(cfg, params.RoutingLease, runtime.GOOS)
 	currentConfig = cfg
 	func() {
@@ -263,7 +267,7 @@ func applyParsedConfigLocked(cfg *config.Config, params *SetupParams, applyError
 			resolver.ProxyServerHostResolver = owned
 		}
 		replaceRulesGenerationLocked(tunnel.Rules())
-		patchSelectGroupLocked(safeAIManualPicks(params.RoutingLease, params.SelectedMap))
+		patchSelectGroupLocked(initialRoutingSelections(params.RoutingLease, params.SelectedMap))
 		if applyError == nil {
 			installRoutingLeaseLocked(params.RoutingLease, params.SelectedMap)
 		} else {

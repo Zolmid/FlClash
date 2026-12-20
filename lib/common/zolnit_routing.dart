@@ -57,7 +57,6 @@ PreparedZolnitRouting prepareZolnitRouting(
   Object? routingMetadata,
   Map<String, String> outboundFingerprints = const {},
   bool raceManagedAi = false,
-  bool guardAiManual = false,
 }) {
   final config = Map<String, dynamic>.of(source);
   final rawProxies = source['proxies'];
@@ -119,7 +118,7 @@ PreparedZolnitRouting prepareZolnitRouting(
         groups[manual] = {
           'name': manual,
           'type': 'select',
-          'proxies': guardAiManual ? ['DIRECT'] : [...proxies, 'DIRECT'],
+          'proxies': [...proxies, 'DIRECT'],
         };
         groups['AI 服务'] = {
           'name': 'AI 服务',
@@ -166,9 +165,7 @@ PreparedZolnitRouting prepareZolnitRouting(
       groups[service.manualGroup] = {
         'name': service.manualGroup,
         'type': 'select',
-        'proxies': service.route.isAi && guardAiManual
-            ? ['DIRECT', 'REJECT', ...routable]
-            : [...proxies, 'DIRECT'],
+        'proxies': [...proxies, 'DIRECT'],
       };
     }
   }

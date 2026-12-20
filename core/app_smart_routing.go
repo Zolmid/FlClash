@@ -15,6 +15,42 @@ type smartAppPolicy struct {
 	proxy    []string
 }
 
+type defaultServiceRule struct {
+	C.Rule
+	target string
+}
+
+func (r defaultServiceRule) Adapter() string { return r.target }
+
+func (r defaultServiceRule) Match(metadata *C.Metadata, helper C.RuleMatchHelper) (bool, string) {
+	matched, _ := r.Rule.Match(metadata, helper)
+	return matched, r.target
+}
+
+func applyDefaultServiceRoutes(cfg *config.Config, lease *RoutingLeaseSpec) {
+	if lease == nil || len(cfg.Rules) == 0 {
+		return
+	}
+	fallback := cfg.Rules[len(cfg.Rules)-1]
+	target := fallback.Adapter()
+	if fallback.RuleType() != C.MATCH || cfg.Proxies[target] == nil {
+		return
+	}
+	shared := map[string]bool{}
+	for _, service := range lease.Services {
+		if service.UseDefaultRoute {
+			shared[service.GroupName] = true
+			shared[service.AutomaticGroup] = true
+			shared[service.ManualGroup] = true
+		}
+	}
+	for i, rule := range cfg.Rules {
+		if rule.Adapter() != target && shared[rule.Adapter()] {
+			cfg.Rules[i] = wrapper.NewRuleWrapper(defaultServiceRule{Rule: rule, target: target})
+		}
+	}
+}
+
 func knownSmartApps(platform string) smartAppPolicy {
 	switch platform {
 	case "android":
@@ -97,7 +133,7 @@ func installSmartAppRouting(cfg *config.Config, lease *RoutingLeaseSpec, platfor
 	if domestic != nil {
 		updated = append(updated, domestic)
 	}
-	cfg.Rules = append(updated, mainland, proxy, chinaIP, fallback)
+	cfg.Rules = append(updated, mainland, chinaIP, proxy, fallback)
 	if cfg.General.FindProcessMode == process.FindProcessOff {
 		cfg.General.FindProcessMode = process.FindProcessStrict
 	}

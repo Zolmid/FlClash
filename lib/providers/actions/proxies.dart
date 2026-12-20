@@ -400,9 +400,11 @@ class ProxiesAction extends _$ProxiesAction {
       () => _currentSelectedName(groupName),
     );
     profilesAction.updateCurrentSelectedMap(groupName, proxyName);
-    final closeConnections = automatic
-        ? proxyName == 'REJECT'
-        : ref.read(appSettingProvider).closeConnections;
+    final profile = ref.read(currentProfileProvider);
+    final preserveConnections =
+        automatic || (profile != null && isZolnitBundleProfile(profile));
+    final closeConnections =
+        !preserveConnections && ref.read(appSettingProvider).closeConnections;
     final params = ChangeProxyParams(
       groupName: groupName,
       proxyName: proxyName,
@@ -435,7 +437,7 @@ class ProxiesAction extends _$ProxiesAction {
     }
     if (!isCurrent()) return false;
     try {
-      if (!automatic && !closeConnections) {
+      if (!preserveConnections && !closeConnections) {
         await _core.resetConnections();
         if (ref.read(appSettingProvider).promptCloseConnections) {
           final context = globalState.navigatorKey.currentContext;

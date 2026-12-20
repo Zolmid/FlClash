@@ -302,7 +302,7 @@ func applyPreparedClientBundleLocked(prepared *clientbundle.Prepared, previous *
 	if err != nil {
 		return false, errors.New("invalid renewed client configuration")
 	}
-	cfg, err := parsePlatformConfig(withReturnRouteReject(raw, lease))
+	cfg, err := parsePlatformConfig(withRoutingSelectors(raw, lease))
 	if err != nil || prepared.Bundle.Expires <= routingLeaseNow().Unix() {
 		return false, errors.New("invalid renewed client configuration")
 	}
@@ -321,14 +321,6 @@ func applyPreparedClientBundleLocked(prepared *clientbundle.Prepared, previous *
 			}
 			if selector, ok := proxy.Adapter().(pickableGroup); ok {
 				params.SelectedMap[name] = selector.Now()
-			}
-		}
-		if state := activeRoutingLease; state != nil &&
-			state.accountID == lease.AccountID && state.accountGeneration == lease.AccountGeneration {
-			for _, service := range state.serviceOrder {
-				if service.ai && service.aiManual.target != "" {
-					params.SelectedMap[service.manualGroup] = service.aiManual.target
-				}
 			}
 		}
 		selectMu.Unlock()
@@ -366,7 +358,7 @@ func routingLeaseForPrepared(prepared *clientbundle.Prepared, previous *RoutingL
 		if !aiGroups[service.AutomaticGroup] {
 			proxies = nil
 		}
-		lease.Services = append(lease.Services, RoutingLeaseServiceSpec{AI: service.AI, GroupName: service.GroupName,
+		lease.Services = append(lease.Services, RoutingLeaseServiceSpec{GroupName: service.GroupName, UseDefaultRoute: service.UseDefaultRoute,
 			AutomaticGroup: service.AutomaticGroup, ManualGroup: service.ManualGroup,
 			AllowedProxies: service.AllowedProxies, AIAutoProxies: proxies})
 	}

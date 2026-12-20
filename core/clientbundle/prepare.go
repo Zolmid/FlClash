@@ -13,7 +13,7 @@ import (
 const DefaultAutomaticGroup = "zn.default.auto"
 
 type ServiceSpec struct {
-	AI                                     bool
+	UseDefaultRoute                        bool
 	GroupName, AutomaticGroup, ManualGroup string
 	AllowedProxies, AIAutoProxies          []string
 }
@@ -99,20 +99,17 @@ func Prepare(body []byte, account, overlay string, now time.Time) (*Prepared, st
 		}
 		var aiAutoProxies []string
 		autoMembers := candidates
-		manualMembers := allNames
-		isAI := service.Kind == "ai"
-		if isAI {
+		if service.Kind == "ai" {
 			aiAutoProxies = allNames[:len(allNames)-1]
 			autoMembers = aiAutoProxies
-			manualMembers = append([]string{"DIRECT", "REJECT"}, aiAutoProxies...)
 		}
 		managed[original.Group] = map[string]any{"name": original.Group, "type": "select",
 			"proxies": []string{original.Auto, original.Manual, "DIRECT"}}
 		managed[original.Auto] = map[string]any{"name": original.Auto, "type": "select",
 			"proxies": append([]string{"REJECT"}, autoMembers...)}
 		managed[original.Manual] = map[string]any{"name": original.Manual, "type": "select",
-			"proxies": manualMembers}
-		services = append(services, ServiceSpec{AI: isAI, GroupName: original.Group,
+			"proxies": allNames}
+		services = append(services, ServiceSpec{GroupName: original.Group, UseDefaultRoute: service.Kind == "media",
 			AutomaticGroup: original.Auto, ManualGroup: original.Manual, AllowedProxies: candidates, AIAutoProxies: aiAutoProxies})
 	}
 	nextGroups := make([]any, 0, len(groups)+2*len(services))

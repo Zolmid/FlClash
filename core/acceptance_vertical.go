@@ -442,7 +442,7 @@ func (s *acceptanceSession) apply(prepared *clientbundle.Prepared, previous *Set
 	if err != nil {
 		return false, err
 	}
-	cfg, err := parsePlatformConfig(withReturnRouteReject(raw, lease))
+	cfg, err := parsePlatformConfig(withRoutingSelectors(raw, lease))
 	if err != nil {
 		return false, err
 	}

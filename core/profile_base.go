@@ -114,7 +114,7 @@ func loadConfigWithReturnRouteBase(base *SetupBase, configPath string, lease *Ro
 	if err := writeConfigDocument(configPath, document); err != nil {
 		return nil, err
 	}
-	return parsePlatformConfig(withReturnRouteReject(raw, lease))
+	return parsePlatformConfig(withRoutingSelectors(raw, lease))
 }
 
 func mergeProfileBase(base *SetupBase) (*yaml.Node, error) {

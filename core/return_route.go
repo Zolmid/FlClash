@@ -177,7 +177,7 @@ func guardReturnDispatchSpecReplacement(next *RoutingLeaseSpec) error {
 		return nil
 	}
 	if selector, ok := returnRouteSelector(before, tunnel.AllProxies()); ok {
-		setSelectorRejectLocked(before.GroupName, selector)
+		setSelectorRejectLocked(selector)
 	}
 	state.returnRoute.blocked = true
 	return errDispatchUnavailable
@@ -204,7 +204,7 @@ func normalizeReturnRouteLocked(proxies map[string]constant.Proxy) {
 	}
 	spec := &state.returnRoute.spec
 	if state.returnRoute.enabled && state.returnRoute.selectedID == "" {
-		setSelectorRejectLocked(spec.GroupName, selector)
+		setSelectorRejectLocked(selector)
 		return
 	}
 	current := selector.Now()
@@ -465,7 +465,7 @@ func normalizeDispatchLocked(proxies map[string]constant.Proxy) {
 	}
 	rr.selectedID = ""
 	if selector, ok := currentReturnRouteSelector(state, proxies); ok {
-		setSelectorRejectLocked(rr.spec.GroupName, selector)
+		setSelectorRejectLocked(selector)
 	}
 }
 

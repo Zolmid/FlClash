@@ -395,7 +395,7 @@ void main() {
   );
 
   testWidgets(
-    'AI manual choice remains unselected until verified and profile switch fences late error',
+    'manual failure restores selection and profile switch fences late error',
     (tester) async {
       container.read(groupsProvider.notifier).value = [
         for (final group in container.read(groupsProvider))
@@ -415,7 +415,10 @@ void main() {
         'zn.node.trojan.9',
       );
       await tester.pump();
-      expect(tester.widget<DropdownButton<String>>(picker).value, isNull);
+      expect(
+        tester.widget<DropdownButton<String>>(picker).value,
+        'zn.node.trojan.9',
+      );
       expect(find.byKey(const ValueKey('bundle-mode-pending')), findsOneWidget);
       container.read(profilesProvider.notifier).put(profile.copyWith(id: 2));
       container.read(currentProfileIdProvider.notifier).value = 2;
