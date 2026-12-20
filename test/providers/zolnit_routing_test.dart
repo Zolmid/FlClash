@@ -526,6 +526,39 @@ void main() {
   });
 
   test(
+    'automatic routing applies an available node while a faster probe is pending',
+    () async {
+      activate();
+      final slow = Completer<Delay?>();
+      final first = Completer<String>();
+      probe = (url, proxy) async => proxy == 'jp-exit'
+          ? slow.future
+          : Delay(name: proxy, url: url, value: 150);
+      when(() => core.changeProxy(any())).thenAnswer((call) async {
+        final params = call.positionalArguments.single as ChangeProxyParams;
+        picks[params.groupName] = params.proxyName;
+        if (params.groupName == 'AI 自动' && !first.isCompleted) {
+          first.complete(params.proxyName);
+        }
+        return const ChangeProxyResult(changed: true);
+      });
+      final cycle = runNormally();
+      try {
+        expect(
+          await first.future.timeout(const Duration(seconds: 5)),
+          'us-exit',
+        );
+      } finally {
+        slow.complete(
+          const Delay(name: 'jp-exit', url: 'https://chatgpt.com/', value: 20),
+        );
+        await cycle;
+      }
+      expect(picks['AI 自动'], 'jp-exit');
+    },
+  );
+
+  test(
     'a manual DIRECT intent invalidates outstanding automatic measurements',
     () async {
       activate();

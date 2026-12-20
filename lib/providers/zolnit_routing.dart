@@ -1268,21 +1268,20 @@ class ZolnitRouting with WidgetsBindingObserver {
         final cachedDelays = ref.read(
           delayDataSourceProvider,
         )[ref.read(realTestUrlProvider())];
-        final orderedCandidates = [...candidates]
+        int probePriority(SmartRouteNode node) {
+          final delay = cachedDelays?[node.proxyName];
+          if (delay == null || delay == 0) return 1 << 29;
+          return delay > 0 ? delay : 1 << 30;
+        }
+
+        final orderedCandidates = candidates.indexed.toList()
           ..sort((a, b) {
-            final da = cachedDelays?[a.proxyName];
-            final db = cachedDelays?[b.proxyName];
-            int rank(int? value) => value != null && value > 0
-                ? value
-                : value != null && value < 0
-                ? 1 << 30
-                : 1 << 29;
-            final result = rank(da).compareTo(rank(db));
-            return result == 0 ? a.id.compareTo(b.id) : result;
+            final result = probePriority(a.$2).compareTo(probePriority(b.$2));
+            return result == 0 ? a.$1.compareTo(b.$1) : result;
           });
         final probes = <SmartRouteNode>{};
         if (current != null) probes.add(current);
-        final targetCount = current == null ? 1 : (activeDemand ? 3 : 2);
+        final targetCount = activeDemand ? 2 : 1;
         if (orderedCandidates.isNotEmpty) {
           var position = (_positions[id] ?? 0) % orderedCandidates.length;
           for (
@@ -1290,7 +1289,7 @@ class ZolnitRouting with WidgetsBindingObserver {
             attempted < orderedCandidates.length && probes.length < targetCount;
             attempted++
           ) {
-            final candidate = orderedCandidates[position];
+            final candidate = orderedCandidates[position].$2;
             if (_engine.nextProbeAt(id, candidate.id)?.isAfter(_now) != true) {
               probes.add(candidate);
             }
@@ -1298,7 +1297,9 @@ class ZolnitRouting with WidgetsBindingObserver {
           }
           _positions[id] = position;
         }
-        Future<void> applyDecision() async {
+        Future<void> applyDecision({bool refresh = true}) async {
+          if (!_current(epoch, intent)) return;
+          if (refresh) await owner.updateGroups();
           if (!_current(epoch, intent) || !_automatic(service)) return;
           final refreshed = ref
               .read(groupsProvider)
@@ -1353,7 +1354,8 @@ class ZolnitRouting with WidgetsBindingObserver {
           );
           if (!applied || !_current(epoch, intent)) return;
           await owner.updateGroups();
-          if (_current(epoch, intent) &&
+          if (current != null &&
+              _current(epoch, intent) &&
               ref
                       .read(groupsProvider)
                       .getGroup(service.route.groupName)
@@ -1368,7 +1370,7 @@ class ZolnitRouting with WidgetsBindingObserver {
           }
         }
 
-        await applyDecision();
+        await applyDecision(refresh: false);
         var writes = Future<void>.value();
         if (probeAllowed) {
           final scope = (_probeScope, intent);
@@ -1453,6 +1455,23 @@ class ZolnitRouting with WidgetsBindingObserver {
               await writes;
             }),
           );
+        }
+        if (current == null && _current(epoch, intent) && _automatic(service)) {
+          final selected = zolnitAppliedRoute(
+            ref.read(groupsProvider),
+            group.name,
+          );
+          final confirmed = candidates
+              .where((node) => node.proxyName == selected)
+              .firstOrNull;
+          if (confirmed != null) {
+            _engine.confirm(
+              serviceId: id,
+              nodeId: confirmed.id,
+              now: _now,
+              generation: epoch,
+            );
+          }
         }
       }
     } catch (error) {
