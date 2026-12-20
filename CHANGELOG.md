@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.1.5 (2026-12-20)
+
+**Bug Fixes**
+
+- **routing** Keep routes visible and connected while testing alternatives, reuse recent AI latency measurements, and retire return-to-China routing. (5f461b0)
+
 ## v2.1.4 (2026-12-08)
 
 **Bug Fixes**

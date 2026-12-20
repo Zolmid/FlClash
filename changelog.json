@@ -2,6 +2,24 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.1.5",
+      "tag": "v2.1.5",
+      "date": "2026-12-20",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "5f461b0",
+              "scope": "routing",
+              "text": "Keep routes visible and connected while testing alternatives, reuse recent AI latency measurements, and retire return-to-China routing."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.1.4",
       "tag": "v2.1.4",
       "date": "2026-12-08",
