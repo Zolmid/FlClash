@@ -18,7 +18,12 @@
             {
               "id": "b3b78cf",
               "scope": "routing",
-              "text": "Block Hong Kong exits in both AI routing modes, check restored selections, and allow reachable nodes in every other region."
+              "text": "Keep the route screen stable when leaving a profile."
+            },
+            {
+              "id": "9a16ddd",
+              "scope": "routing",
+              "text": "Keep existing connections open when routes change. In smart mode, Netflix and YouTube follow general selection, mainland rules use the configured direct route, and only automatic AI selection excludes Hong Kong."
             }
           ]
         }

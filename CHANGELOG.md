@@ -5,7 +5,8 @@
 **Bug Fixes**
 
 - **routing** Keep routes visible and connected while testing alternatives, reuse recent AI latency measurements, and retire return-to-China routing. (5f461b0)
-- **routing** Block Hong Kong exits in both AI routing modes, check restored selections, and allow reachable nodes in every other region. (b3b78cf)
+- **routing** Keep the route screen stable when leaving a profile. (b3b78cf)
+- **routing** Keep existing connections open when routes change. In smart mode, Netflix and YouTube follow general selection, mainland rules use the configured direct route, and only automatic AI selection excludes Hong Kong. (9a16ddd)
 
 ## v2.1.4 (2026-12-08)
 
