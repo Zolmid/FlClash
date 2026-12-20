@@ -57,11 +57,11 @@ bundle 的 TTL 与撤销：bundle 中的过期时间由 `_timestamp` 解析，�
 
 测试：`packages/zolnit_client/test/signed_subscription_test.dart` 中的 `production empty trust map and tampering fail closed`、`v2 capability never gates legacy or third-party subscriptions`；`test/providers/zolnit_signed_subscription_test.dart` 中的 `session invalidation and logout carry the observed intent`。
 
-### 3.3 路由与返回路由
+### 3.3 分流与选线
 
-- 路由：`ZolnitRouting` 持有状态。探测由 [routing_probe_scheduler.dart](../../packages/zolnit_client/lib/src/routing_probe_scheduler.dart) 调度：活动间隔 30 秒，空闲间隔 60 秒，结果缓存 30 秒。健康记录由 [routing_provider_health.dart](../../packages/zolnit_client/lib/src/routing_provider_health.dart) 保留 90 秒。
-- 返回路由：Go 侧 [core/clientbundle/return_route.go](../../core/clientbundle/return_route.go) 与 Dart 侧 [common/zolnit_return_route.dart](../../lib/common/zolnit_return_route.dart)、[providers/zolnit_return_route.dart](../../lib/providers/zolnit_return_route.dart) 同时存在。它描述的是“返回路由的分派绑定”，即哪个 Core 分组被激活，不是支付返回。
-- 测试：`test/common/zolnit_return_route_test.dart` 中的 `explicit dispatch bindings start local and observe both Core parents`（本地分派绑定与两个 Core 父组）。它不覆盖支付返回，支付返回见第 3.5 节。
+- Core 校验签名订阅后安装分流规则。智能分流将普通流量和影音交给通用选线，将 AI 交给独立选线。只有 AI 自动组按实际出口排除香港。[配置加载](../../core/config.go) · [分流规则](../../core/app_smart_routing.go)
+- 通用和 AI 的自动组复用近期测速并逐步采用结果。线路更新影响新连接，已有连接继续走原线路。[通用选线](../../core/default_auto_routing.go) · [AI 选线](../../core/ai_auto_routing.go)
+- App 自 2.1.5 起隐藏历史回国入口。订阅仍引用这些组时保留规则名称，将回国分组切至本地直连。[Core 配置准备](../../core/clientbundle/prepare.go) · [App 配置准备](../../lib/providers/zolnit_bundle.dart)
 
 ### 3.4 实时消息：WebSocket、重连与 HTTP 读取
 

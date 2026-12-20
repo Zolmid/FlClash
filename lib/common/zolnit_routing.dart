@@ -4,6 +4,8 @@ import 'package:fl_clash/common/yaml.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:zolnit_client/zolnit_client.dart';
 
+const zolnitDefaultAutomaticGroup = 'zn.default.auto';
+
 bool isSmartRoutingProxyType(Object? type) {
   if (type is! String) return false;
   return const {

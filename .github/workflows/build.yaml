@@ -331,6 +331,11 @@ jobs:
             plugins/rust_api/rust
           cache-directories: .dart_tool/hooks_runner
 
+      - name: Ensure Flutter ZIP support on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash tool/ci/ensure_windows_unzip.sh
+
       - name: Setup Flutter
         uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
         with:
@@ -770,6 +775,11 @@ jobs:
       - name: Enable git long paths (Windows)
         if: startsWith(matrix.os, 'windows')
         run: git config --global core.longpaths true
+
+      - name: Ensure Flutter ZIP support on Windows
+        if: runner.os == 'Windows'
+        shell: bash
+        run: bash tool/ci/ensure_windows_unzip.sh
 
       # Stable publishes no Windows or Linux arm64 archive; master makes the action
       # clone the SDK at the pinned tag and let it fetch the host's own Dart SDK.

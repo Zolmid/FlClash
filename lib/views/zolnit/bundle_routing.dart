@@ -2,13 +2,11 @@ import 'dart:async';
 
 import 'package:fl_clash/common/context.dart';
 import 'package:fl_clash/common/zolnit_routing.dart';
-import 'package:fl_clash/common/zolnit_return_route.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_routing.dart';
-import 'package:fl_clash/providers/zolnit_return_route.dart';
 import 'package:fl_clash/ui/icons/icons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -64,7 +62,10 @@ class _ZolnitBundleRoutingPanelState
     final bundle = session.clientBundle;
     final profile = ref.watch(currentProfileProvider);
     final services =
-        bundle?.routingManifest.services ?? const <ManagedRouteService>[];
+        bundle?.routingManifest.services.where(
+          (service) => !service.useDefaultRoute,
+        ) ??
+        const <ManagedRouteService>[];
     final service =
         services
             .where((s) => s.route.id == widget.selectedServiceId)
@@ -75,11 +76,6 @@ class _ZolnitBundleRoutingPanelState
     final managed =
         profile != null && isCurrentZolnitBundleProfile(profile, session);
     final connected = ref.watch(coreStatusProvider) == CoreStatus.connected;
-    final returnRoute = currentZolnitReturnRoute(session, profile, groups);
-    final returnEnabled =
-        connected &&
-        !ref.watch(safeModeProvider) &&
-        bundle?.isFresh(ref.read(zolnitBundleClockProvider)()) == true;
     final available =
         managed &&
         profile.zolnitBundleId == bundle?.bundleId &&
@@ -193,9 +189,7 @@ class _ZolnitBundleRoutingPanelState
       key: const ValueKey('bundle-current-route'),
       style: zolnitText(context, 11, color: ZolnitColors.of(context).muted),
     );
-    if (message == null &&
-        (!managed || service == null) &&
-        returnRoute == null) {
+    if (message == null && (!managed || service == null)) {
       return const SizedBox.shrink();
     }
     final colors = ZolnitColors.of(context);
@@ -211,14 +205,6 @@ class _ZolnitBundleRoutingPanelState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            if (returnRoute != null) ...[
-              _ReturnControls(
-                session: session,
-                route: returnRoute,
-                enabled: returnEnabled,
-              ),
-              const SizedBox(height: 12),
-            ],
             if (message != null)
               Text(
                 message,
@@ -507,114 +493,6 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
                 : const SizedBox.shrink(),
           ),
         ),
-      ],
-    );
-  }
-}
-
-class _ReturnControls extends ConsumerStatefulWidget {
-  const _ReturnControls({
-    required this.session,
-    required this.route,
-    required this.enabled,
-  });
-
-  final ZolnitSessionController session;
-  final ZolnitReturnRoute route;
-  final bool enabled;
-
-  @override
-  ConsumerState<_ReturnControls> createState() => _ReturnControlsState();
-}
-
-class _ReturnControlsState extends ConsumerState<_ReturnControls> {
-  bool _busy = false;
-  bool _failed = false;
-
-  Future<void> _change(bool enabled, {String? optionId}) async {
-    if (_busy) return;
-    setState(() {
-      _busy = true;
-      _failed = false;
-    });
-    try {
-      final applied = await setZolnitReturnRouting(
-        ref,
-        widget.session,
-        enabled,
-        optionId: optionId,
-      );
-      if (mounted && !applied) setState(() => _failed = true);
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = context.appLocalizations;
-    final route = widget.route;
-    final available = widget.enabled && route.activationAvailable && !_busy;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(text.zolnitReturnRoute, style: zolnitText(context, 13)),
-        if (route.activationAvailable)
-          Row(
-            children: [
-              Expanded(child: Text(text.zolnitReturnEnabled)),
-              Switch(
-                key: const ValueKey('bundle-return-enabled'),
-                value: route.active,
-                onChanged:
-                    available && (route.active || route.options.isNotEmpty)
-                    ? (value) => unawaited(_change(value))
-                    : null,
-              ),
-            ],
-          ),
-        if (!route.active)
-          Text(text.zolnitReturnLocal, style: zolnitText(context, 12)),
-        DropdownButton<String>(
-          key: const ValueKey('bundle-return-route'),
-          isExpanded: true,
-          value: route.selectedId,
-          hint: Text(
-            route.options.isEmpty
-                ? text.zolnitRouteUnavailable
-                : text.zolnitSelectServer,
-          ),
-          icon: const GlyphIcon(AppGlyphs.chevronDown, size: 16),
-          underline: const SizedBox.shrink(),
-          items: [
-            for (final option in route.options)
-              DropdownMenuItem(
-                value: option.id,
-                child: Text(option.label(text)),
-              ),
-          ],
-          onChanged: available && route.active && route.options.isNotEmpty
-              ? (value) {
-                  if (value != null) {
-                    unawaited(_change(true, optionId: value));
-                  }
-                }
-              : null,
-        ),
-        if (_busy)
-          Text(
-            text.loading,
-            key: const ValueKey('bundle-return-pending'),
-            style: zolnitText(context, 12),
-          ),
-        if (_failed)
-          Text(
-            text.zolnitRouteChangeFailed,
-            key: const ValueKey('bundle-return-error'),
-            style: zolnitText(context, 12),
-          ),
       ],
     );
   }

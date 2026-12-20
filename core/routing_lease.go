@@ -7,7 +7,8 @@ import (
 	"maps"
 	"time"
 
-	"github.com/metacubex/mihomo/adapter/outboundgroup"
+	"core/clientbundle"
+
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
 )
@@ -162,6 +163,7 @@ func stopRoutingLeaseTimerLocked(state *routingLeaseState) {
 func resetRoutingLeaseInstance() {
 	selectMu.Lock()
 	defer selectMu.Unlock()
+	stopDefaultAutoLocked()
 	revokeRoutingLeaseObservedLocked(activeRoutingLease, true, "instance_reset")
 	activeRoutingLease = nil
 	routingLeaseInstanceID = rand.Text()
@@ -172,10 +174,24 @@ func resetRoutingLeaseInstance() {
 func clearRoutingLeaseForConfigChange() {
 	selectMu.Lock()
 	defer selectMu.Unlock()
+	stopDefaultAutoLocked()
 	retireReturnRouteLocked()
 	revokeRoutingLeaseObservedLocked(activeRoutingLease, true, "config_replaced")
 	routingConfigurationGeneration++
 	recordLeaseObservationLocked("config_replaced", "configuration")
+}
+
+// Managed automatic groups must pick from the current configuration's verified
+// candidates. A saved group member can point to a different exit after renewal.
+func initialRoutingSelections(lease *RoutingLeaseSpec, selections map[string]string) map[string]string {
+	if lease == nil || len(selections) == 0 {
+		return selections
+	}
+	initial := maps.Clone(selections)
+	for _, service := range lease.Services {
+		delete(initial, service.AutomaticGroup)
+	}
+	return initial
 }
 
 func parseRoutingLeaseServices(specs []RoutingLeaseServiceSpec, proxies map[string]constant.Proxy) (
@@ -354,7 +370,7 @@ func enforceInitialRoutingLeaseSelectionsLocked(state *routingLeaseState, proxie
 		if current == rejectProxyName {
 			continue
 		}
-		setSelectorRejectLocked(svc.automaticGroup, svc.automaticSelector)
+		setSelectorRejectLocked(svc.automaticSelector)
 	}
 }
 
@@ -434,27 +450,15 @@ func sameAIAutoRace(state *routingLeaseState, spec *RoutingLeaseSpec, service *r
 		previous.manualProxy == service.manualProxy && maps.Equal(previous.aiAutoProxies, service.aiAutoProxies)
 }
 
-func setSelectorRejectLocked(groupName string, selector outboundgroup.SelectAble) bool {
+func setSelectorRejectLocked(selector pickableGroup) bool {
 	if selector == nil {
 		return false
 	}
-	var current string
-	if group, ok := selector.(outboundgroup.ProxyGroup); ok {
-		current = group.Now()
-	}
+	current := selector.Now()
 	if err := selector.Set(rejectProxyName); err != nil {
 		selector.ForceSet(rejectProxyName)
 	}
-	if group, ok := selector.(outboundgroup.ProxyGroup); ok {
-		after := group.Now()
-		if after != current {
-			closeConnectionsForSelection(groupName, after)
-			return true
-		}
-		return false
-	}
-	closeConnectionsForSelection(groupName, rejectProxyName)
-	return true
+	return selector.Now() != current
 }
 
 func revokeActiveRoutingLeaseLocked(state *routingLeaseState, refresh bool) {
@@ -474,7 +478,7 @@ func revokeRoutingLeaseObservedLocked(state *routingLeaseState, refresh bool, ki
 	for _, svc := range state.serviceOrder {
 		clear(svc.allowedProxies)
 		if svc.automaticSelector != nil && proxies[svc.automaticGroup] == svc.automaticProxy {
-			if setSelectorRejectLocked(svc.automaticGroup, svc.automaticSelector) {
+			if setSelectorRejectLocked(svc.automaticSelector) {
 				changed = true
 			}
 		}
@@ -574,6 +578,9 @@ func authorizeAndResolveSelectorLocked(params *ChangeProxyParams) (selector pick
 	}()
 
 	ensureRoutingLeaseFreshLocked()
+	if defaultAutoCancel != nil && params.GroupName == clientbundle.DefaultAutomaticGroup {
+		return nil, errRoutingLeaseProxyNotAllowed
+	}
 	state := activeRoutingLease
 	if state == nil {
 		if params.RoutingLease != nil {

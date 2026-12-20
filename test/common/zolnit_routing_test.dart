@@ -45,11 +45,11 @@ void main() {
       final signedMembers = signedSelector['proxies'] as List;
       final automatic = group(prepared.config, 'zn.default.auto');
       expect(selector['proxies'], ['zn.default.auto', ...signedMembers]);
-      expect(automatic['type'], 'url-test');
-      expect(
-        automatic['proxies'],
-        signedMembers.where((name) => name != 'DIRECT'),
-      );
+      expect(automatic['type'], 'select');
+      expect(automatic['proxies'], [
+        'REJECT',
+        ...signedMembers.where((name) => name != 'DIRECT'),
+      ]);
       for (final service in prepared.manifest!.services) {
         expect(prepared.engine!.candidates(service.route.id), hasLength(4));
         expect(

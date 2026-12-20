@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-func TestPrepareReturnRouteUsesProducerMappingsAndAllDeliveredNames(t *testing.T) {
+func TestPrepareDisablesLegacyReturnRouteWithoutMutatingSignedInput(t *testing.T) {
 	body, err := os.ReadFile("../../packages/zolnit_client/test/fixtures/ui-groups-bundle-producer-v1.json")
 	if err != nil {
 		t.Fatal(err)
@@ -19,14 +19,8 @@ func TestPrepareReturnRouteUsesProducerMappingsAndAllDeliveredNames(t *testing.T
 	if code != "" {
 		t.Fatal(code)
 	}
-	policy := prepared.ReturnRoute
-	if !policy.Valid() || len(policy.Outbounds) != len(prepared.Bundle.Outbounds) {
-		t.Fatal("missing complete optional policy")
-	}
-	for i, outbound := range prepared.Bundle.Outbounds {
-		if policy.Outbounds[i] != outbound.Name {
-			t.Fatal("whitelist did not come from delivered outbounds")
-		}
+	if prepared.ReturnRoute != nil {
+		t.Fatal("retired feature still supplied a routing lease")
 	}
 	var data map[string]any
 	_ = json.Unmarshal(body, &data)
@@ -37,17 +31,18 @@ func TestPrepareReturnRouteUsesProducerMappingsAndAllDeliveredNames(t *testing.T
 	if yaml.Unmarshal(prepared.Document, &app) != nil {
 		t.Fatal("invalid prepared app config")
 	}
+	role := data["routing"].(map[string]any)["ui_groups"].([]any)[0].(map[string]any)
+	groupName := role["group"]
 	found := false
 	for _, raw := range app["proxy-groups"].([]any) {
 		group := raw.(map[string]any)
-		if group["name"] == policy.GroupName {
-			for _, name := range group["proxies"].([]any) {
-				found = found || name == "REJECT"
-			}
+		if group["name"] == groupName {
+			members := group["proxies"].([]any)
+			found = group["hidden"] == true && len(members) == 1 && members[0] == "DIRECT"
 		}
 	}
 	if !found {
-		t.Fatal("prepared app config has no real blocking member")
+		t.Fatal("retired group can still select a return route")
 	}
 	snapshot := append([]byte(nil), body...)
 	_, code = Prepare(envelope, "account-1", "{}", time.Unix(1001, 0))
@@ -57,7 +52,7 @@ func TestPrepareReturnRouteUsesProducerMappingsAndAllDeliveredNames(t *testing.T
 
 	routing := data["routing"].(map[string]any)
 	original := routing["ui_groups"]
-	for _, bad := range []any{nil, 42, "bad", []any{}, []any{map[string]any{"id": "return_route", "group": policy.GroupName, "options": "bad"}}} {
+	for _, bad := range []any{nil, 42, "bad", []any{}, []any{map[string]any{"id": "return_route", "group": groupName, "options": "bad"}}} {
 		routing["ui_groups"] = bad
 		changed, _ := json.Marshal(map[string]any{"data": data})
 		next, code := Prepare(changed, "account-1", "{}", time.Unix(1001, 0))
@@ -67,7 +62,7 @@ func TestPrepareReturnRouteUsesProducerMappingsAndAllDeliveredNames(t *testing.T
 	}
 	routing["ui_groups"] = original
 	groups := routing["ui_groups"].([]any)
-	role := groups[0].(map[string]any)
+	role = groups[0].(map[string]any)
 	options := role["options"].([]any)
 	options[1].(map[string]any)["target"] = "DIRECT"
 	changed, _ := json.Marshal(map[string]any{"data": data})

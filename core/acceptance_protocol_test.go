@@ -336,11 +336,9 @@ func TestAcceptanceProtocolIsolated(t *testing.T) {
 		connection["sha256"] = hex.EncodeToString(hash[:])
 
 		parts := []string{acceptanceInstall("install", body)}
-		parts = append(parts, acceptanceReturn("select_return", "hk_lite"))
 		probe := acceptanceAction("probe")
 		probe["url"] = destination.URL
-		probe["role"] = "hk_lite"
-		probe["cn_provider"] = "synthetic-cn"
+		probe["outbound_id"] = outbounds[0].(map[string]any)["id"].(string)
 		parts = append(parts, acceptanceLine(probe))
 		parts = append(parts, acceptanceLine(acceptanceAction("inspect")))
 		parts = append(parts, acceptanceLine(acceptanceAction("finish")))
@@ -405,24 +403,17 @@ func TestAcceptanceProtocolIsolated(t *testing.T) {
 	original, _ := json.Marshal(initial)
 
 	parts := []string{acceptanceInstall("install", initial)}
-	parts = append(parts, acceptanceReturn("select_return", "hk_optimized"))
 
-	probe1 := acceptanceAction("probe")
-	probe1["url"] = destination.URL
-	probe1["role"] = "hk_optimized"
-	probe1["cn_provider"] = "synthetic-cn"
-	parts = append(parts, acceptanceLine(probe1))
+	probe := func(bundle map[string]any) string {
+		outbound := bundle["data"].(map[string]any)["outbounds"].([]any)[0].(map[string]any)
+		action := acceptanceAction("probe")
+		action["url"], action["outbound_id"] = destination.URL, outbound["id"]
+		return acceptanceLine(action)
+	}
+	parts = append(parts, probe(initial))
 
 	parts = append(parts, acceptanceInstall("renew", renewal))
-	parts = append(parts, acceptanceReturn("assert_stale_return", "hk_lite"))
-	parts = append(parts, acceptanceReturn("assert_unavailable_return", "hk_optimized"))
-	parts = append(parts, acceptanceReturn("select_return", "hk_lite"))
-
-	probe2 := acceptanceAction("probe")
-	probe2["url"] = destination.URL
-	probe2["role"] = "hk_lite"
-	probe2["cn_provider"] = "synthetic-cn"
-	parts = append(parts, acceptanceLine(probe2))
+	parts = append(parts, probe(renewal))
 
 	parts = append(parts, acceptanceLine(acceptanceAction("inspect")))
 	parts = append(parts, acceptanceLine(acceptanceAction("finish")))
@@ -474,7 +465,7 @@ func TestAcceptanceProtocolIsolated(t *testing.T) {
 		reports = append(reports, rpt)
 	}
 
-	expectedActions := []string{"install", "select_return", "probe", "renew", "assert_stale_return", "assert_unavailable_return", "select_return", "probe", "inspect", "finish"}
+	expectedActions := []string{"install", "probe", "renew", "probe", "inspect", "finish"}
 	if len(reports) != len(expectedActions) {
 		t.Fatalf("expected %d reports, got %d", len(expectedActions), len(reports))
 	}

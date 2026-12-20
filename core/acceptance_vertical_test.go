@@ -212,37 +212,22 @@ func TestAcceptanceVerticalIsolated(t *testing.T) {
 		if scenario == "absent" {
 			delete(renewal["data"].(map[string]any)["routing"].(map[string]any), "ui_groups")
 		}
-		parts = append(parts, acceptanceReturn("select_return", "hk_optimized"), acceptanceInstall("renew", renewal), acceptanceReturn("assert_stale_return", "hk_lite"), acceptanceReturn("assert_unavailable_return", "hk_optimized"), acceptanceReturn("select_return", "hk_lite"))
-	case "available":
-		parts = append(parts, acceptanceReturn("assert_unavailable_return", "hk_lite"))
-		expected, success = "return_still_available", false
+		parts = append(parts, acceptanceInstall("renew", renewal))
+		if scenario != "absent" {
+			parts = append(parts, acceptanceReturn("select_return", "hk_lite"))
+			expected, success = "return_unavailable", false
+		}
+	case "available", "probe", "priority", "cn_mismatch", "and", "dst", "leaf", "authoritative":
+		parts = append(parts, acceptanceReturn("select_return", "hk_lite"))
+		expected, success = "return_unavailable", false
 	case "empty":
 		expected, success = "rules_not_ready", false
-	case "probe", "priority", "cn_mismatch", "and", "dst", "leaf", "authoritative":
-		parts = append(parts, acceptanceReturn("select_return", "hk_lite"))
-		probe := acceptanceAction("probe")
-		probe["url"], probe["role"], probe["cn_provider"] = destination.URL, "hk_lite", "synthetic-cn"
-		if scenario == "cn_mismatch" {
-			probe["url"] = "https://192.0.2.1/"
-			expected, success = "cn_rule_mismatch", false
-		}
-		parts = append(parts, acceptanceLine(probe))
-		if scenario == "priority" {
-			expected, success = "return_route_mismatch", false
-		}
-		if scenario == "leaf" {
-			expected, success = "probe_leaf_mismatch", false
-		}
 	case "malformed":
 		parts = []string{`{"schema_version":1,"schema_version":1,"action":"finish","secret":"PUBLIC_SYNTHETIC_MARKER"}` + "\n"}
 		expected, success = "invalid_command", false
 	case "oversize":
 		parts = []string{strings.Repeat(" ", acceptanceMaxLine+2)}
 		expected, success = "invalid_command", false
-	}
-	if scenario == "absent" {
-		parts = []string{parts[0], parts[1], parts[2], acceptanceReturn("assert_unavailable_return", "hk_optimized")}
-		expected, success = "return_unavailable", false
 	}
 	parts = append(parts, acceptanceLine(acceptanceAction("inspect")), acceptanceLine(acceptanceAction("finish")))
 	if scenario == "trailing" {
@@ -294,14 +279,6 @@ func TestAcceptanceVerticalIsolated(t *testing.T) {
 		if scenario == "panic" {
 			panic("PUBLIC_SYNTHETIC_MARKER")
 		}
-		if scenario == "manual_expired" && index == 4 {
-			if guard := handleGetRoutingLease(); guard != nil {
-				handleInvalidateRoutingLease(guard)
-			}
-			if handleGetRoutingLease() != nil || handleGetClientBundleOwner().ReturnRouteGuard == nil {
-				t.Fatal("manual authority regression missing")
-			}
-		}
 		if index == 1 {
 			if (&acceptanceSession{initializers: []*acceptanceInitializer{{done: make(chan struct{})}}}).ready(10 * time.Millisecond) {
 				t.Fatal("config ACK masqueraded as loaded rules")
@@ -315,9 +292,8 @@ func TestAcceptanceVerticalIsolated(t *testing.T) {
 			if healthRequests.Load() != 0 {
 				t.Fatal("autonomous health networking")
 			}
-			spec := clientBundleSetup.RoutingLease.ReturnRoute
-			if tunnel.AllProxies()[spec.Options[1].Target].Type() != C.URLTest || tunnel.AllProxies()[spec.Options[2].Target].Type() != C.Fallback {
-				t.Fatal("group types changed")
+			if clientBundleSetup.RoutingLease.ReturnRoute != nil {
+				t.Fatal("legacy return policy became active")
 			}
 		}
 		cfg := currentConfig

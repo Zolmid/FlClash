@@ -64,11 +64,9 @@ func handleResetConnections() bool {
 	return true
 }
 
-// A connection that went out over a network the device has left hangs until
-// TCP gives up on it, and so do the DNS clients' pooled connections.
+// Refresh the resolvers and route probes for new connections after a network change.
 func handleResetNetwork() {
 	firstPartyHTTP.resetIdle()
-	handleCloseConnections()
 	configMu.Lock()
 	defer configMu.Unlock()
 	resolver.ClearCache()
@@ -79,6 +77,9 @@ func handleResetNetwork() {
 	selectMu.Lock()
 	defer selectMu.Unlock()
 	ensureRoutingLeaseFreshLocked()
+	if defaultAutoCancel != nil {
+		startDefaultAutoLocked()
+	}
 	if state := activeRoutingLease; state != nil && !state.revoked {
 		stopAIAutoRacesLocked(state)
 		for _, service := range state.serviceOrder {
@@ -86,7 +87,6 @@ func handleResetNetwork() {
 				continue
 			}
 			service.aiAutoUnavailable = false
-			setSelectorRejectLocked(service.automaticGroup, service.automaticSelector)
 			reconcileAIAutoRaceLocked(state, service)
 		}
 	}

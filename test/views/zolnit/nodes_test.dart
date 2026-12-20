@@ -297,80 +297,28 @@ void main() {
     );
   }
 
-  testWidgets('failed servers are hidden by default and can be retested', (
+  testWidgets('failed routes remain visible after returning to the app', (
     tester,
   ) async {
-    await preparePrivateBundle(tester);
-    final container = harness.container;
-    final nodes = container.read(zolnitSessionProvider).nodeList;
-    final testUrl = container.read(realTestUrlProvider());
-    final delays = container.read(delayDataSourceProvider.notifier);
-    delays.setDelay(Delay(name: nodes[0].proxyName, url: testUrl, value: -1));
-    delays.setDelay(Delay(name: nodes[1].proxyName, url: testUrl, value: -2));
-    delays.setDelay(Delay(name: nodes[2].proxyName, url: testUrl, value: 0));
-    await tester.pumpAndSettle();
-
-    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsNothing);
-    expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsNothing);
-    expect(find.byKey(ValueKey('zolnit-route-${nodes[2].id}')), findsOneWidget);
-    final filters = find.byKey(const ValueKey('zolnit-nodes-filters'));
-    expect(find.text('显示检测失败的线路'), findsNothing);
-    await tester.tap(filters);
-    await tester.pumpAndSettle();
-    expect(find.textContaining('没有专门规则'), findsNothing);
-    await tester.tap(find.text('显示检测失败的线路'));
-    await tester.pumpAndSettle();
-    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
-    expect(find.byKey(ValueKey('zolnit-route-${nodes[1].id}')), findsOneWidget);
-    await tester.tap(filters);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('显示检测失败的线路'));
-    await tester.pumpAndSettle();
-    delays.setDelay(Delay(name: nodes[0].proxyName, url: testUrl, value: 25));
-    await tester.pumpAndSettle();
-    expect(find.byKey(ValueKey('zolnit-route-${nodes[0].id}')), findsOneWidget);
-  });
-
-  testWidgets('only failed servers are rechecked until recovery', (
-    tester,
-  ) async {
-    _RecordingProxies.recordSamples = true;
-    addTearDown(() => _RecordingProxies.recordSamples = false);
     await preparePrivateBundle(tester, automatic: true);
     final container = harness.container;
-    final node = container.read(zolnitSessionProvider).nodeList.first;
+    final nodes = container.read(zolnitSessionProvider).nodeList;
     final url = container.read(realTestUrlProvider());
+    final delays = container.read(delayDataSourceProvider.notifier);
+    for (final node in nodes) {
+      delays.setDelay(Delay(name: node.proxyName, url: url, value: -1));
+    }
+    final visibility = container.read(appVisibleProvider.notifier);
+    visibility.value = false;
+    await tester.pump();
+    visibility.value = true;
+    await tester.pumpAndSettle();
+    for (final node in nodes) {
+      expect(find.byKey(ValueKey('zolnit-route-${node.id}')), findsOneWidget);
+    }
     final action =
         container.read(proxiesActionProvider.notifier) as _RecordingProxies;
-    final tile = find.byKey(ValueKey('zolnit-route-${node.id}'));
-    final visibility = container.read(appVisibleProvider.notifier);
-    action.measurementResult = NodeDelayBatchResult.allFailed;
-    container
-        .read(delayDataSourceProvider.notifier)
-        .setDelay(Delay(name: node.proxyName, url: url, value: -1));
-    await tester.pump();
-    expect(tile, findsNothing);
-    final beforeRecovery = action.measurements.length;
-    visibility.value = false;
-    await tester.pump(const Duration(minutes: 2));
-    expect(action.measurements, hasLength(beforeRecovery));
-    visibility.value = true;
-    await tester.pump(const Duration(minutes: 1));
-    await tester.pump();
-    expect(action.measurements.skip(beforeRecovery).map((entry) => entry.$1), [
-      [node.proxyName],
-    ]);
-    expect(tile, findsNothing);
-    action.measurementResult = NodeDelayBatchResult.observed;
-    await tester.pump(const Duration(minutes: 1));
-    await tester.pump();
-    expect(action.measurements.skip(beforeRecovery).map((entry) => entry.$1), [
-      [node.proxyName],
-      [node.proxyName],
-    ]);
-    expect(tile, findsOneWidget);
-    await tester.pump(const Duration(minutes: 2));
-    expect(action.measurements, hasLength(beforeRecovery + 2));
+    expect(action.measurements, isEmpty);
   });
 
   testWidgets('smart routing selects through the nested manual path', (
@@ -452,6 +400,9 @@ void main() {
               as _RecordingProxies;
       await tester.pump();
 
+      expect(action.measurements, isEmpty);
+      await tester.tap(find.byTooltip('延迟测试'));
+      await tester.pump();
       expect(action.measurements, hasLength(1));
       expect(
         action.measurements.single.$1,
@@ -468,130 +419,8 @@ void main() {
         harness.container.read(zolnitSessionProvider).nodeList.last.proxyName,
       );
       expect(action.measurements.single.$2, defaultTestUrl);
-      await tester.tap(find.byTooltip('延迟测试'));
-      await tester.pump();
-      expect(action.measurements, hasLength(2));
     },
   );
-
-  testWidgets('retries an automatic batch with no observations', (
-    tester,
-  ) async {
-    _RecordingProxies.initialMeasurementResult =
-        NodeDelayBatchResult.unavailable;
-    addTearDown(
-      () => _RecordingProxies.initialMeasurementResult =
-          NodeDelayBatchResult.observed,
-    );
-    await preparePrivateBundle(tester, automatic: true);
-    _RecordingProxies.initialMeasurementResult = NodeDelayBatchResult.observed;
-    final action =
-        harness.container.read(proxiesActionProvider.notifier)
-            as _RecordingProxies;
-    await tester.pump();
-    expect(action.measurements, hasLength(1));
-    action.measurementResult = NodeDelayBatchResult.observed;
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pump();
-    expect(action.measurements, hasLength(2));
-    await tester.pump(const Duration(seconds: 20));
-    expect(action.measurements, hasLength(2));
-  });
-
-  for (final recovery in [true, false]) {
-    testWidgets('all-failed batch gets one bounded retry, recovery=$recovery', (
-      tester,
-    ) async {
-      _RecordingProxies.initialMeasurementResult =
-          NodeDelayBatchResult.allFailed;
-      _RecordingProxies.recordSamples = true;
-      addTearDown(() {
-        _RecordingProxies.initialMeasurementResult =
-            NodeDelayBatchResult.observed;
-        _RecordingProxies.recordSamples = false;
-      });
-      await preparePrivateBundle(tester, automatic: true);
-      _RecordingProxies.initialMeasurementResult =
-          NodeDelayBatchResult.observed;
-      final action =
-          harness.container.read(proxiesActionProvider.notifier)
-              as _RecordingProxies;
-      await tester.pump();
-      expect(action.measurements, hasLength(1));
-      expect(
-        harness.container.read(delayDataSourceProvider)[defaultTestUrl]!.values,
-        everyElement(-1),
-      );
-      if (recovery) action.measurementResult = NodeDelayBatchResult.observed;
-      await tester.pump(const Duration(seconds: 10));
-      await tester.pump();
-      expect(action.measurements, hasLength(2));
-      expect(
-        harness.container.read(delayDataSourceProvider)[defaultTestUrl]!.values,
-        everyElement(recovery ? 39 : -1),
-      );
-      await tester.pump(const Duration(seconds: 40));
-      expect(action.measurements, hasLength(2));
-    });
-  }
-
-  testWidgets('all-failed retry waits until the app is visible', (
-    tester,
-  ) async {
-    _RecordingProxies.initialMeasurementResult = NodeDelayBatchResult.allFailed;
-    addTearDown(
-      () => _RecordingProxies.initialMeasurementResult =
-          NodeDelayBatchResult.observed,
-    );
-    await preparePrivateBundle(tester, automatic: true);
-    _RecordingProxies.initialMeasurementResult = NodeDelayBatchResult.observed;
-    final action =
-        harness.container.read(proxiesActionProvider.notifier)
-            as _RecordingProxies;
-    await tester.pump();
-    harness.container.read(appVisibleProvider.notifier).value = false;
-    await tester.pump(const Duration(seconds: 10));
-    expect(action.measurements, hasLength(1));
-    harness.container.read(appVisibleProvider.notifier).value = true;
-    await tester.pump();
-    expect(action.measurements, hasLength(2));
-  });
-
-  testWidgets('new configuration retries after an older busy batch finishes', (
-    tester,
-  ) async {
-    final old = Completer<NodeDelayBatchResult>();
-    _RecordingProxies.initialBlockedMeasurement = old;
-    _RecordingProxies.recordSamples = true;
-    addTearDown(() {
-      _RecordingProxies.initialBlockedMeasurement = null;
-      _RecordingProxies.recordSamples = false;
-    });
-    await preparePrivateBundle(tester, automatic: true);
-    _RecordingProxies.initialBlockedMeasurement = null;
-    final action =
-        harness.container.read(proxiesActionProvider.notifier)
-            as _RecordingProxies;
-    await tester.pump();
-    expect(action.measurements, hasLength(1));
-    const newUrl = 'https://new-probe.example.invalid/';
-    final setting = harness.container.read(appSettingProvider);
-    harness.container.read(appSettingProvider.notifier).value = setting
-        .copyWith(testUrl: newUrl);
-    await tester.pump();
-    await tester.pump();
-    expect(action.measurements, hasLength(1));
-    old.complete(NodeDelayBatchResult.unavailable);
-    await tester.pump();
-    await tester.pump(const Duration(seconds: 10));
-    await tester.pump();
-    expect(action.measurements, hasLength(2));
-    expect(action.measurements.last.$2, newUrl);
-    expect(
-      harness.container.read(delayDataSourceProvider)[newUrl]!.values,
-      everyElement(39),
-    );
-  });
 
   testWidgets('stale taps recheck connection, profile and bundle freshness', (
     tester,

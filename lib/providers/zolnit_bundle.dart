@@ -5,6 +5,7 @@ import 'package:collection/collection.dart';
 import 'package:crypto/crypto.dart';
 import 'package:fl_clash/common/common.dart';
 import 'package:fl_clash/common/zolnit_routing.dart';
+import 'package:fl_clash/common/zolnit_return_route.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -270,17 +271,36 @@ PreparedZolnitRouting prepareClientBundleConfiguration(
       routing['nodes'] = <Json>[];
     }
     config.remove(routingManifestKey);
-    _addDefaultAutomaticGroup(
-      config,
-      names,
-      reserved: {
-        for (final service in checked.services) ...[
-          service.groupName,
-          service.route.groupName,
-          service.manualGroup,
-        ],
-      },
-    );
+    final reserved = {
+      for (final service in checked.services) ...[
+        service.groupName,
+        service.route.groupName,
+        service.manualGroup,
+      ],
+    };
+    final retired = ZolnitReturnRoute.corePolicy(input.bundle);
+    if (retired != null) {
+      final hidden =
+          {
+            retired['groupName'],
+            for (final option in retired['options'] as List<Json>)
+              option['target'],
+            for (final dispatch in retired['dispatches'] as List<Json>? ?? [])
+              dispatch['groupName'],
+          }..removeAll({
+            ...reserved,
+            ..._defaultRuleTargets(config['rules']),
+            zolnitDefaultAutomaticGroup,
+          });
+      for (final group in rawGroups.cast<Map>()) {
+        if (!hidden.contains(group['name'])) continue;
+        group.remove('use');
+        group['type'] = 'select';
+        group['proxies'] = ['DIRECT'];
+        group['hidden'] = true;
+      }
+    }
+    _addDefaultAutomaticGroup(config, names, reserved: reserved);
     return prepareZolnitRouting(
       config,
       routingMetadata: routing,
@@ -293,14 +313,9 @@ PreparedZolnitRouting prepareClientBundleConfiguration(
   }
 }
 
-void _addDefaultAutomaticGroup(
-  Map<String, dynamic> config,
-  Set<String> nodes, {
-  required Set<String> reserved,
-}) {
-  final rules = config['rules'];
-  if (rules is! List) return;
-  final defaults = {
+Set<String> _defaultRuleTargets(Object? rules) {
+  if (rules is! List) return {};
+  return {
     for (final rule in rules.whereType<String>())
       if (rule.split(',').map((part) => part.trim()).toList() case [
         final type,
@@ -308,6 +323,14 @@ void _addDefaultAutomaticGroup(
       ] when type.toUpperCase() == 'MATCH')
         name,
   };
+}
+
+void _addDefaultAutomaticGroup(
+  Map<String, dynamic> config,
+  Set<String> nodes, {
+  required Set<String> reserved,
+}) {
+  final defaults = _defaultRuleTargets(config['rules']);
   if (defaults.length != 1 || reserved.contains(defaults.single)) return;
   final groups = (config['proxy-groups'] as List).cast<Map>();
   final byName = {for (final group in groups) group['name']: group};
@@ -320,7 +343,7 @@ void _addDefaultAutomaticGroup(
     return;
   }
   final candidates = members.where(nodes.contains).toSet();
-  const automatic = 'zn.default.auto';
+  const automatic = zolnitDefaultAutomaticGroup;
   if (candidates.isEmpty ||
       byName.containsKey(automatic) ||
       reserved.contains(automatic) ||
@@ -332,11 +355,8 @@ void _addDefaultAutomaticGroup(
     ...groups,
     {
       'name': automatic,
-      'type': 'url-test',
-      'proxies': candidates.toList(),
-      'url': defaultTestUrl,
-      'interval': 300,
-      'lazy': true,
+      'type': 'select',
+      'proxies': ['REJECT', ...candidates],
     },
   ];
 }

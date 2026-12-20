@@ -2,6 +2,34 @@
   "schemaVersion": 2,
   "versions": [
     {
+      "version": "2.1.5",
+      "tag": "v2.1.5",
+      "date": "2026-12-20",
+      "prerelease": false,
+      "groups": [
+        {
+          "type": "fix",
+          "entries": [
+            {
+              "id": "5f461b0",
+              "scope": "routing",
+              "text": "Keep routes visible and connected while testing alternatives, reuse recent AI latency measurements, and retire return-to-China routing."
+            },
+            {
+              "id": "b3b78cf",
+              "scope": "routing",
+              "text": "Keep the route screen stable when leaving a profile."
+            },
+            {
+              "id": "9a16ddd",
+              "scope": "routing",
+              "text": "Keep existing connections open when routes change. In smart mode, Netflix and YouTube follow general selection, mainland rules use the configured direct route, and only automatic AI selection excludes Hong Kong."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.1.4",
       "tag": "v2.1.4",
       "date": "2026-12-08",

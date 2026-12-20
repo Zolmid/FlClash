@@ -19,12 +19,14 @@ class ManagedRouteService {
     required this.groupName,
     required this.manualGroup,
     required this.providers,
+    this.useDefaultRoute = false,
   });
 
   final SmartRouteService route;
   final String groupName;
   final String manualGroup;
   final Set<String> providers;
+  final bool useDefaultRoute;
 
   Iterable<String> get probeUrls =>
       providers.map((provider) => routingProviderProbeUrls[provider]!);
@@ -120,6 +122,7 @@ class SmartRoutingManifest {
           groupName: raw['group'] as String,
           manualGroup: raw['manual'] as String,
           providers: Set.unmodifiable(providers),
+          useDefaultRoute: raw['kind'] == 'media',
         ),
       );
     }

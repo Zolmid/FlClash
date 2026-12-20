@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/metacubex/mihomo/adapter"
+	"github.com/metacubex/mihomo/adapter/outbound"
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/component/resource"
@@ -18,6 +19,7 @@ import (
 	"github.com/metacubex/mihomo/rules"
 	rp "github.com/metacubex/mihomo/rules/provider"
 	"github.com/metacubex/mihomo/tunnel"
+	"github.com/metacubex/mihomo/tunnel/statistic"
 )
 
 type routeRecorder struct {
@@ -222,6 +224,22 @@ func TestNetworkResetAndListenerStopAdvanceRouteEpoch(t *testing.T) {
 	}
 	if len(recorder.published()) != 2 {
 		t.Fatalf("published %d route changes, want 2", len(recorder.published()))
+	}
+}
+
+func TestNetworkChangeLeavesEstablishedConnectionsOpen(t *testing.T) {
+	local, peer := net.Pipe()
+	proxy := networkNode(t, "established")
+	conn := outbound.NewConn(local, proxy.Adapter())
+	tracker := statistic.NewTCPTracker(conn, statistic.DefaultManager, &constant.Metadata{}, nil, 0, 0, false)
+	t.Cleanup(func() {
+		_ = tracker.Close()
+		_ = peer.Close()
+	})
+
+	handleResetNetwork()
+	if statistic.DefaultManager.Get(tracker.ID()) == nil {
+		t.Fatal("changing networks closed an established connection without testing its path")
 	}
 }
 

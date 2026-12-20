@@ -437,6 +437,53 @@ void main() {
       verifyNever(core.resetConnections);
     });
 
+    test(
+      'preserves connections when a ZolNit profile switches routes',
+      () async {
+        final container = buildContainer(
+          profile: _selectedProfile('before').copyWith(zolnitAccountId: '1'),
+        );
+        container.read(appSettingProvider.notifier).value =
+            const AppSettingProps(closeConnections: true);
+
+        await actionOf(
+          container,
+        ).changeProxy(groupName: 'Proxy', proxyName: 'HK-01');
+
+        verify(
+          () => core.changeProxy(
+            const ChangeProxyParams(groupName: 'Proxy', proxyName: 'HK-01'),
+          ),
+        ).called(1);
+        verifyNever(core.closeConnections);
+        verifyNever(core.resetConnections);
+      },
+    );
+
+    test(
+      'preserves connections when automatic routing rejects new flows',
+      () async {
+        final container = buildContainer(profile: _selectedProfile('before'));
+
+        expect(
+          await actionOf(container).changeAutomaticProxy(
+            groupName: 'Proxy',
+            proxyName: 'REJECT',
+            isCurrent: () => true,
+          ),
+          isTrue,
+        );
+
+        verify(
+          () => core.changeProxy(
+            const ChangeProxyParams(groupName: 'Proxy', proxyName: 'REJECT'),
+          ),
+        ).called(1);
+        verifyNever(core.closeConnections);
+        verifyNever(core.resetConnections);
+      },
+    );
+
     test('resets connections instead when the setting is off', () async {
       final container = buildContainer();
       container.read(appSettingProvider.notifier).value = const AppSettingProps(

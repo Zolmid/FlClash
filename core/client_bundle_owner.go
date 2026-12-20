@@ -298,15 +298,15 @@ func applyPreparedClientBundleLocked(prepared *clientbundle.Prepared, previous *
 		rememberClientBundleSetupLocked(&renewed)
 		return true, nil
 	}
-	clearRoutingLeaseForConfigChange()
 	raw, err := unmarshalRawConfig(prepared.Document)
 	if err != nil {
 		return false, errors.New("invalid renewed client configuration")
 	}
-	cfg, err := parsePlatformConfig(withReturnRouteReject(raw, lease))
+	cfg, err := parsePlatformConfig(withRoutingSelectors(raw, lease))
 	if err != nil || prepared.Bundle.Expires <= routingLeaseNow().Unix() {
 		return false, errors.New("invalid renewed client configuration")
 	}
+	clearRoutingLeaseForConfigChange()
 	params := *previous
 	params.SelectedMap = map[string]string{}
 	if previous.tunnelStartup {
@@ -358,7 +358,7 @@ func routingLeaseForPrepared(prepared *clientbundle.Prepared, previous *RoutingL
 		if !aiGroups[service.AutomaticGroup] {
 			proxies = nil
 		}
-		lease.Services = append(lease.Services, RoutingLeaseServiceSpec{GroupName: service.GroupName,
+		lease.Services = append(lease.Services, RoutingLeaseServiceSpec{GroupName: service.GroupName, UseDefaultRoute: service.UseDefaultRoute,
 			AutomaticGroup: service.AutomaticGroup, ManualGroup: service.ManualGroup,
 			AllowedProxies: service.AllowedProxies, AIAutoProxies: proxies})
 	}

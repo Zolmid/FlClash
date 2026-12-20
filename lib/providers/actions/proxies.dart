@@ -116,6 +116,7 @@ class ProxiesAction extends _$ProxiesAction {
   final _selectionQueues = <String, Future<void>>{};
   final _selectionIntents = <String, int>{};
   int _groupsRequest = 0;
+  (int?, String?)? _groupsProfile;
   int _selectionRevision = 0;
 
   @override
@@ -213,6 +214,7 @@ class ProxiesAction extends _$ProxiesAction {
     final request = ++_groupsRequest;
     final selectionRevision = _selectionRevision;
     final profile = ref.read(currentProfileProvider);
+    final profileIdentity = (profile?.id, profile?.zolnitAccountId);
     final configuration = _core.configurationChanges.value;
     bool current() =>
         ref.mounted &&
@@ -254,6 +256,17 @@ class ProxiesAction extends _$ProxiesAction {
         retryIf: (res) => res.isEmpty && current(),
       );
       if (current()) {
+        if (groups.isEmpty &&
+            profileIdentity == _groupsProfile &&
+            ref.read(coreStatusProvider) == CoreStatus.connected &&
+            ref.read(groupsProvider).isNotEmpty) {
+          commonPrint.log(
+            'updateGroups kept the last usable groups',
+            logLevel: LogLevel.warning,
+          );
+          return;
+        }
+        _groupsProfile = profileIdentity;
         ref.read(groupsProvider.notifier).value = groups;
       }
     } catch (e) {
@@ -387,7 +400,11 @@ class ProxiesAction extends _$ProxiesAction {
       () => _currentSelectedName(groupName),
     );
     profilesAction.updateCurrentSelectedMap(groupName, proxyName);
-    final closeConnections = ref.read(appSettingProvider).closeConnections;
+    final profile = ref.read(currentProfileProvider);
+    final preserveConnections =
+        automatic || (profile != null && isZolnitBundleProfile(profile));
+    final closeConnections =
+        !preserveConnections && ref.read(appSettingProvider).closeConnections;
     final params = ChangeProxyParams(
       groupName: groupName,
       proxyName: proxyName,
@@ -420,9 +437,9 @@ class ProxiesAction extends _$ProxiesAction {
     }
     if (!isCurrent()) return false;
     try {
-      if (!closeConnections) {
+      if (!preserveConnections && !closeConnections) {
         await _core.resetConnections();
-        if (!automatic && ref.read(appSettingProvider).promptCloseConnections) {
+        if (ref.read(appSettingProvider).promptCloseConnections) {
           final context = globalState.navigatorKey.currentContext;
           if (context != null && context.mounted) {
             context.showNotifier(

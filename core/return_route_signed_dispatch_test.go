@@ -100,9 +100,8 @@ func TestSignedReturnDispatchRenewal(t *testing.T) {
 	if err != nil || !result.Installed {
 		t.Fatal("install signed initial", result, err)
 	}
-	guard := handleGetClientBundleOwner().ReturnRouteGuard
-	if _, err := handleSetClientReturnRoute(&SetClientReturnRouteParams{RoutingLease: guard, Enabled: boolPtr(true), OptionID: "hk_lite"}); err != nil {
-		t.Fatal("enable", err)
+	if handleGetClientBundleOwner().ReturnRouteGuard != nil {
+		t.Fatal("signed install published a return-route guard")
 	}
 	if _, err := applySigned(t, renewed); err != nil {
 		t.Fatal("apply signed renewal", err)
@@ -111,13 +110,7 @@ func TestSignedReturnDispatchRenewal(t *testing.T) {
 	if err != nil || !result.Installed {
 		t.Fatal("install signed renewal", result, err)
 	}
-	rr := activeRoutingLease.returnRoute
-	if rr == nil || !rr.enabled || rr.selectedID != "hk_lite" || len(rr.dispatches) != 2 {
-		t.Fatal("signed renewal lost dispatch state")
-	}
-	for _, d := range rr.dispatches {
-		if d.selector.Now() != rr.spec.GroupName {
-			t.Fatal("signed renewal reset dispatch")
-		}
+	if activeRoutingLease.returnRoute != nil || handleGetClientBundleOwner().ReturnRouteGuard != nil {
+		t.Fatal("signed renewal installed a retired return route")
 	}
 }

@@ -55,6 +55,37 @@ func appRoutingTestLease() *RoutingLeaseSpec {
 	return &RoutingLeaseSpec{AccountID: "account", BundleID: "bundle", ConnectionDigest: "digest"}
 }
 
+func TestConfiguredMediaUsesTheGeneralRouteWithoutChangingAIOrMainland(t *testing.T) {
+	cfg := appRoutingFixture(t)
+	lease := appRoutingTestLease()
+	lease.Services = []RoutingLeaseServiceSpec{
+		{GroupName: "ai"},
+		{GroupName: "media", UseDefaultRoute: true},
+	}
+	applyDefaultServiceRoutes(cfg, lease)
+	for _, test := range []struct {
+		host, want string
+	}{
+		{"media.example", "fallback"},
+		{"ai.example", "ai"},
+		{"im.qq.com", "domestic"},
+		{"foreign.example", "proxy"},
+	} {
+		t.Run(test.host, func(t *testing.T) {
+			metadata := C.Metadata{Host: test.host, NetWork: C.TCP}
+			for _, rule := range cfg.Rules {
+				if matched, target := rule.Match(&metadata, C.RuleMatchHelper{}); matched {
+					if target != test.want || rule.Adapter() != test.want {
+						t.Fatalf("route=%s configured=%s, want %s", target, rule.Adapter(), test.want)
+					}
+					return
+				}
+			}
+			t.Fatal("missing route")
+		})
+	}
+}
+
 func TestAppSmartRoutingPrecedence(t *testing.T) {
 	cfg := appRoutingFixture(t)
 	if !installSmartAppRouting(cfg, appRoutingTestLease(), "android") || len(cfg.Rules) != 11 {
@@ -76,8 +107,8 @@ func TestAppSmartRoutingPrecedence(t *testing.T) {
 		{"domestic App scoped to publisher", "img.qpic.cn", "", "com.tencent.mm", "domestic", C.AND, true},
 		{"same domain without App identity", "img.qpic.cn", "", "", "fallback", C.MATCH, true},
 		{"domestic App with unknown destination", "unknown.test.cn", "", "com.tencent.mobileqq", "fallback", C.MATCH, true},
-		{"proxy App with literal China IP", "", "198.51.100.10", "org.telegram.messenger", "proxy", C.AND, true},
-		{"China IP with unknown App", "", "198.51.100.10", "org.telegram.messenger.copy", "domestic", C.RuleSet, true},
+		{"China IP before proxy App", "", "198.51.100.10", "org.telegram.messenger", "domestic", C.RuleSet, false},
+		{"China IP with unknown App", "", "198.51.100.10", "org.telegram.messenger.copy", "domestic", C.RuleSet, false},
 		{"Signal proxy on unknown domain", "unknown.example", "", "org.thoughtcrime.securesms", "proxy", C.AND, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
@@ -114,7 +145,7 @@ func TestAppSmartRoutingDesktopPaths(t *testing.T) {
 			if !installSmartAppRouting(cfg, appRoutingTestLease(), test.platform) {
 				t.Fatal("desktop rule table was not extended")
 			}
-			app := cfg.Rules[len(cfg.Rules)-3]
+			app := cfg.Rules[len(cfg.Rules)-2]
 			metadata := C.Metadata{NetWork: C.TCP, ProcessPath: test.valid}
 			if match, target := app.Match(&metadata, C.RuleMatchHelper{}); !match || target != "proxy" {
 				t.Fatal("known installation path did not use proxy")

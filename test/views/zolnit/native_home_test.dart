@@ -210,83 +210,13 @@ void main() {
   }
 
   testWidgets(
-    'native return roles dispatch exact Core aliases and hide aliases from snapshots',
+    'legacy return routes are absent from native home and commands are rejected',
     (tester) async {
-      final raw = returnRouteFixture();
-      final (snapshot, _) = await mountReturnFixture(tester, raw);
-      expect(
-        jsonEncode(snapshot.toJson()['returnRoute']),
-        isNot(contains('zn.group.')),
+      final (snapshot, _) = await mountReturnFixture(
+        tester,
+        returnRouteFixture(),
       );
-      expect(snapshot.toJson()['returnRoute']['options'], hasLength(3));
-      final mapping = (raw['routing']['ui_groups'] as List).single;
-      for (final option in mapping['options'] as List) {
-        final response =
-            jsonDecode(
-                  await _fromPlatform(
-                        'performCommand',
-                        jsonEncode({
-                          'schemaVersion': 1,
-                          'id': 'route-${option['id']}',
-                          'accountGeneration': snapshot.accountGeneration,
-                          'action': 'selectReturnRoute',
-                          'payload': {'optionId': option['id']},
-                        }),
-                      )
-                      as String,
-                )
-                as Map;
-        expect(response['accepted'], isTrue);
-        final owner =
-            harness.container.read(proxiesActionProvider.notifier)
-                as _ReturnRouteAction;
-        expect(owner.selections.last, (mapping['group'], option['target']));
-      }
-      await tester.pumpWidget(const SizedBox.shrink());
-    },
-    skip: !enabled,
-    variant: macos,
-  );
-
-  testWidgets(
-    'native restricted graph hides unusable roles and rejects a pre-downgrade command',
-    (tester) async {
-      final raw = returnRouteAvailabilityFixture();
-      final (snapshot, profile) = await mountReturnFixture(tester, raw);
-      expect(
-        jsonEncode(snapshot.toJson()['returnRoute']),
-        isNot(contains('zn.group.')),
-      );
-      expect(snapshot.toJson()['returnRoute']['options'], hasLength(3));
-      final restricted = returnRouteAvailabilityFixture(
-        restricted: true,
-        bundleId: 'downgraded',
-      );
-      harness.panel = (request) => request.url.path.endsWith('/client/bundle')
-          ? zolnitJson(restricted)
-          : zolnitPanelFixture(request);
-      await tester.runAsync(
-        () => harness.session.refreshClientBundle(
-          coreVersion: 'v1.19.32',
-          clock: () =>
-              DateTime.fromMillisecondsSinceEpoch(1001000, isUtc: true),
-        ),
-      );
-      harness.container
-          .read(profilesProvider.notifier)
-          .put(
-            profile.copyWith(
-              zolnitBundleId: harness.session.clientBundle!.bundleId,
-            ),
-          );
-      final mapping = (restricted['routing']['ui_groups'] as List).single;
-      final usableTarget = mapping['options'][1]['target'] as String;
-      harness.container.read(groupsProvider.notifier).value = [
-        for (final group in returnRouteCoreGroups(restricted))
-          group.name == mapping['group']
-              ? group.copyWith(now: usableTarget)
-              : group,
-      ];
+      expect(snapshot.toJson()['returnRoute'], isNull);
       final response =
           jsonDecode(
                 await _fromPlatform(
@@ -296,32 +226,13 @@ void main() {
                         'id': 'old-return-menu',
                         'accountGeneration': snapshot.accountGeneration,
                         'action': 'selectReturnRoute',
-                        'payload': {'optionId': 'hk_optimized'},
+                        'payload': {'optionId': 'hk_lite'},
                       }),
                     )
                     as String,
               )
               as Map;
       expect(response['accepted'], isFalse);
-      expect(
-        (harness.container.read(proxiesActionProvider.notifier)
-                as _ReturnRouteAction)
-            .selections,
-        isEmpty,
-      );
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.pump();
-      final updated = NativeUiSnapshot.decode(
-        await _fromPlatform('getSnapshot') as String,
-      );
-      expect(updated.toJson()['returnRoute']['selectedId'], 'hk_lite');
-      expect(
-        (updated.toJson()['returnRoute']['options'] as List).map(
-          (item) => item['id'],
-        ),
-        ['hk_lite'],
-      );
       await tester.pumpWidget(const SizedBox.shrink());
     },
     skip: !enabled,

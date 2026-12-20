@@ -16,7 +16,7 @@ import (
 
 const (
 	aiRaceInterval = time.Minute
-	aiLatencyURL   = "https://www.gstatic.com/generate_204"
+	aiLatencyURL   = defaultTestURL
 	aiRaceWorkers  = 4
 )
 
@@ -44,7 +44,7 @@ func reconcileAIAutoRaceLocked(state *routingLeaseState, service *routingLeaseSe
 			service.aiAutoCancel = nil
 		}
 		service.aiAutoUnavailable = false
-		setSelectorRejectLocked(service.automaticGroup, service.automaticSelector)
+		setSelectorRejectLocked(service.automaticSelector)
 		return
 	}
 	if service.aiAutoCancel == nil {
@@ -60,7 +60,9 @@ func aiAutoRaceCurrentLocked(ctx context.Context, state *routingLeaseState, serv
 		service.policySelector.Now() == service.automaticGroup
 }
 
-func applyAIAutoWinner(ctx context.Context, state *routingLeaseState, service *routingLeaseService, name string, finished bool) bool {
+func applyAIAutoWinner(ctx context.Context, state *routingLeaseState, service *routingLeaseService,
+	name string, finished bool,
+) bool {
 	selectMu.Lock()
 	defer selectMu.Unlock()
 	ensureRoutingLeaseFreshLocked()
@@ -76,7 +78,6 @@ func applyAIAutoWinner(ctx context.Context, state *routingLeaseState, service *r
 		if err := service.automaticSelector.Set(name); err != nil {
 			return false
 		}
-		closeConnectionsForSelection(service.automaticGroup, name)
 	}
 	if finished || name != rejectProxyName {
 		unavailable := name == rejectProxyName
@@ -90,9 +91,10 @@ func applyAIAutoWinner(ctx context.Context, state *routingLeaseState, service *r
 }
 
 type aiRaceResult struct {
-	name  string
-	delay int64
-	valid bool
+	name     string
+	delay    int64
+	valid    bool
+	excluded bool
 }
 
 func runAIAutoRace(ctx context.Context, state *routingLeaseState, service *routingLeaseService) {
@@ -102,7 +104,7 @@ func runAIAutoRace(ctx context.Context, state *routingLeaseState, service *routi
 	}
 	sort.Strings(names)
 	for ctx.Err() == nil {
-		if !raceAIOutbounds(ctx, state, service, names, func(ctx context.Context, proxy constant.Proxy) (int64, bool) {
+		if !raceAIOutbounds(ctx, state, service, names, func(ctx context.Context, proxy constant.Proxy) aiRaceResult {
 			return measureAIOutbound(ctx, proxy, runProbe)
 		}) {
 			return
@@ -118,7 +120,7 @@ func runAIAutoRace(ctx context.Context, state *routingLeaseState, service *routi
 }
 
 func raceAIOutbounds(ctx context.Context, state *routingLeaseState, service *routingLeaseService, names []string,
-	measure func(context.Context, constant.Proxy) (int64, bool)) bool {
+	measure func(context.Context, constant.Proxy) aiRaceResult) bool {
 	selectMu.Lock()
 	ensureRoutingLeaseFreshLocked()
 	if !aiAutoRaceCurrentLocked(ctx, state, service) {
@@ -128,32 +130,54 @@ func raceAIOutbounds(ctx context.Context, state *routingLeaseState, service *rou
 	current := service.automaticSelector.Now()
 	selectMu.Unlock()
 
-	winner := aiRaceResult{name: rejectProxyName}
-	if proxy := service.aiAutoProxies[current]; proxy != nil {
-		delay, ok := measure(ctx, proxy)
-		if ok {
-			winner = aiRaceResult{name: current, delay: delay, valid: true}
-		} else if !applyAIAutoWinner(ctx, state, service, rejectProxyName, false) {
-			return false
-		}
+	winner, ok := raceOutbounds(ctx, names, service.aiAutoProxies, current, measure, func(name string) bool {
+		return applyAIAutoWinner(ctx, state, service, name, false)
+	})
+	if !ok {
+		return false
 	}
-	jobs := make(chan string, len(names))
-	results := make(chan aiRaceResult, len(names))
+	if winner.valid {
+		return applyAIAutoWinner(ctx, state, service, winner.name, true)
+	}
+	if !winner.excluded && service.aiAutoProxies[current] != nil {
+		return applyAIAutoWinner(ctx, state, service, current, true)
+	}
+	return applyAIAutoWinner(ctx, state, service, rejectProxyName, true)
+}
+
+func raceOutbounds(ctx context.Context, names []string, proxies map[string]constant.Proxy, current string,
+	measure func(context.Context, constant.Proxy) aiRaceResult, apply func(string) bool,
+) (aiRaceResult, bool) {
+	now := time.Now()
+	cached := make(map[string]int64, len(names))
 	for _, name := range names {
-		if name != current {
-			jobs <- name
+		cached[name] = cachedRouteDelay(proxies[name], now)
+	}
+	ordered := append([]string(nil), names...)
+	sort.SliceStable(ordered, func(i, j int) bool {
+		a, b := ordered[i], ordered[j]
+		if a == current || b == current {
+			return a == current && b != current
 		}
+		return cached[a] > 0 && (cached[b] == 0 || cached[a] < cached[b])
+	})
+
+	jobs := make(chan string, len(ordered))
+	results := make(chan aiRaceResult, len(ordered))
+	for _, name := range ordered {
+		jobs <- name
 	}
 	close(jobs)
 	var workers sync.WaitGroup
-	for range min(aiRaceWorkers, len(jobs)) {
+	for range min(aiRaceWorkers, len(ordered)) {
 		workers.Go(func() {
 			for name := range jobs {
 				if ctx.Err() != nil {
 					return
 				}
-				delay, valid := measure(ctx, service.aiAutoProxies[name])
-				results <- aiRaceResult{name: name, delay: delay, valid: valid}
+				result := measure(ctx, proxies[name])
+				result.name = name
+				results <- result
 			}
 		})
 	}
@@ -161,21 +185,64 @@ func raceAIOutbounds(ctx context.Context, state *routingLeaseState, service *rou
 		workers.Wait()
 		close(results)
 	}()
-	for result := range results {
-		if result.valid && (!winner.valid || result.delay < winner.delay ||
-			(result.delay == winner.delay && winner.name != current && result.name < winner.name)) {
-			if !winner.valid && !applyAIAutoWinner(ctx, state, service, result.name, false) {
-				return false
-			}
-			winner = result
-		}
-	}
-	return applyAIAutoWinner(ctx, state, service, winner.name, true)
+
+	return selectFromRouteResults(ctx, results, current, proxies[current] != nil, apply)
 }
 
-func measureAIOutbound(ctx context.Context, proxy constant.Proxy, probe func(context.Context, probeRequest) *ProbeResult) (int64, bool) {
+func selectFromRouteResults(ctx context.Context, results <-chan aiRaceResult, current string, currentPending bool,
+	apply func(string) bool,
+) (aiRaceResult, bool) {
+	var winner aiRaceResult
+	currentExcluded := false
+	applied := current
+	for result := range results {
+		if result.name == current {
+			currentPending = false
+			currentExcluded = result.excluded
+		}
+		if result.valid && (!winner.valid || result.delay < winner.delay ||
+			(result.delay == winner.delay && result.name == current)) {
+			winner = result
+		}
+		if currentPending {
+			continue
+		}
+		next := ""
+		if winner.valid {
+			next = winner.name
+		} else if currentExcluded {
+			next = rejectProxyName
+		}
+		if next != "" && next != applied {
+			if !apply(next) {
+				return winner, false
+			}
+			applied = next
+		}
+	}
+	winner.excluded = currentExcluded
+	return winner, ctx.Err() == nil
+}
+
+func cachedRouteDelay(proxy constant.Proxy, now time.Time) int64 {
+	if proxy == nil {
+		return 0
+	}
+	history := proxy.ExtraDelayHistories()[aiLatencyURL].History
+	if len(history) == 0 {
+		return 0
+	}
+	latest := history[len(history)-1]
+	age := now.Sub(latest.Time)
+	if age < 0 || age >= aiRaceInterval || latest.Delay == 65535 {
+		return 0
+	}
+	return int64(latest.Delay)
+}
+
+func measureAIOutbound(ctx context.Context, proxy constant.Proxy, probe func(context.Context, probeRequest) *ProbeResult) aiRaceResult {
 	if proxy == nil || !aiRaceSlots.acquire(ctx) {
-		return 0, false
+		return aiRaceResult{}
 	}
 	defer aiRaceSlots.release()
 	country := observeAIOutbound(ctx, proxy, probe, clientbundle.EgressObservationURL, "application/json")
@@ -183,16 +250,23 @@ func measureAIOutbound(ctx context.Context, proxy constant.Proxy, probe func(con
 		country = observeAIOutbound(ctx, proxy, probe, clientbundle.EgressTraceURL, "text/plain")
 	}
 	if country == "" || country == "HK" {
-		return 0, false
+		return aiRaceResult{excluded: country == "HK"}
+	}
+	return measureRouteDelay(ctx, proxy, probe)
+}
+
+func measureRouteDelay(ctx context.Context, proxy constant.Proxy, probe func(context.Context, probeRequest) *ProbeResult) aiRaceResult {
+	if delay := cachedRouteDelay(proxy, time.Now()); delay > 0 {
+		return aiRaceResult{delay: delay, valid: true}
 	}
 	result := probe(ctx, probeRequest{
 		method: http.MethodHead, url: aiLatencyURL, proxy: proxy,
 		timeout: 5 * time.Second, noRedirect: true,
 	})
 	if result == nil || result.Error != "" || result.StatusCode != http.StatusNoContent {
-		return 0, false
+		return aiRaceResult{}
 	}
-	return result.Delay, true
+	return aiRaceResult{delay: result.Delay, valid: true}
 }
 
 func observeAIOutbound(ctx context.Context, proxy constant.Proxy, probe func(context.Context, probeRequest) *ProbeResult, url, contentType string) string {

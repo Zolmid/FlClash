@@ -333,6 +333,9 @@ class RouteTracker extends _$RouteTracker {
   /// Deferred because a widget releases its target from dispose.
   void _unsubscribe() {
     _cancelRetry();
+    if (!ref.mounted) {
+      return;
+    }
     final generation = ++_generation;
     scheduleMicrotask(() {
       if (ref.mounted && generation == _generation && state.live) {

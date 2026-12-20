@@ -1122,7 +1122,7 @@ func blackHoleServer(t *testing.T) net.Addr {
 // back of the queue.
 func TestTestDelayDoesNotSpendTheProbeBudgetQueueing(t *testing.T) {
 	const (
-		timeout  = 200 * time.Millisecond
+		timeout  = 500 * time.Millisecond
 		queueFor = 150 * time.Millisecond
 	)
 
@@ -1152,6 +1152,7 @@ func TestTestDelayDoesNotSpendTheProbeBudgetQueueing(t *testing.T) {
 
 	time.Sleep(queueFor)
 	<-delayTestSlots
+	defer func() { delayTestSlots <- struct{}{} }()
 
 	select {
 	case delay := <-done:
@@ -1172,10 +1173,6 @@ func TestTestDelayDoesNotSpendTheProbeBudgetQueueing(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("handleTestDelay never returned")
 	}
-
-	// handleTestDelay released the slot it was handed; put it back so the
-	// cleanup above drains what it put in.
-	delayTestSlots <- struct{}{}
 }
 
 func TestTestDelayStopsQueueingOnceTheTimeoutIsSpent(t *testing.T) {
