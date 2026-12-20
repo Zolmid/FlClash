@@ -159,6 +159,7 @@ type SetupBase struct {
 }
 
 type RoutingLeaseServiceSpec struct {
+	AI             bool     `json:"ai,omitempty"`
 	GroupName      string   `json:"groupName"`
 	AutomaticGroup string   `json:"automaticGroup"`
 	ManualGroup    string   `json:"manualGroup"`

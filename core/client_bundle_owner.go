@@ -323,6 +323,14 @@ func applyPreparedClientBundleLocked(prepared *clientbundle.Prepared, previous *
 				params.SelectedMap[name] = selector.Now()
 			}
 		}
+		if state := activeRoutingLease; state != nil &&
+			state.accountID == lease.AccountID && state.accountGeneration == lease.AccountGeneration {
+			for _, service := range state.serviceOrder {
+				if service.ai && service.aiManual.target != "" {
+					params.SelectedMap[service.manualGroup] = service.aiManual.target
+				}
+			}
+		}
 		selectMu.Unlock()
 	}
 	for _, service := range prepared.Services {
@@ -358,7 +366,7 @@ func routingLeaseForPrepared(prepared *clientbundle.Prepared, previous *RoutingL
 		if !aiGroups[service.AutomaticGroup] {
 			proxies = nil
 		}
-		lease.Services = append(lease.Services, RoutingLeaseServiceSpec{GroupName: service.GroupName,
+		lease.Services = append(lease.Services, RoutingLeaseServiceSpec{AI: service.AI, GroupName: service.GroupName,
 			AutomaticGroup: service.AutomaticGroup, ManualGroup: service.ManualGroup,
 			AllowedProxies: service.AllowedProxies, AIAutoProxies: proxies})
 	}

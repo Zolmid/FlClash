@@ -41,7 +41,7 @@ final class RouteTrackerProvider
   }
 }
 
-String _$routeTrackerHash() => r'963d2bc465b7bcd6b16b63fb2e7abd4094bed87a';
+String _$routeTrackerHash() => r'fb12c47a4f71439421e514ed70c85f2bb9498764';
 
 abstract class _$RouteTracker extends $Notifier<RouteState> {
   RouteState build();

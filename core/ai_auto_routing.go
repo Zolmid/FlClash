@@ -27,14 +27,20 @@ func stopAIAutoRacesLocked(state *routingLeaseState) {
 		return
 	}
 	for _, service := range state.serviceOrder {
-		if service.aiAutoCancel != nil {
-			service.aiAutoCancel()
-			service.aiAutoCancel = nil
-		}
+		stopAIRacesLocked(service)
 	}
 }
 
+func stopAIRacesLocked(service *routingLeaseService) {
+	if service.aiAutoCancel != nil {
+		service.aiAutoCancel()
+		service.aiAutoCancel = nil
+	}
+	stopAIManualWatchLocked(service)
+}
+
 func reconcileAIAutoRaceLocked(state *routingLeaseState, service *routingLeaseService) {
+	reconcileAIManualWatchLocked(state, service)
 	if state.revoked || len(service.aiAutoProxies) == 0 {
 		return
 	}
@@ -251,14 +257,19 @@ func measureAIOutbound(ctx context.Context, proxy constant.Proxy, probe func(con
 		return aiRaceResult{}
 	}
 	defer aiRaceSlots.release()
-	country := observeAIOutbound(ctx, proxy, probe, clientbundle.EgressObservationURL, "application/json")
-	if country == "" && ctx.Err() == nil {
-		country = observeAIOutbound(ctx, proxy, probe, clientbundle.EgressTraceURL, "text/plain")
-	}
+	country := aiOutboundCountry(ctx, proxy, probe)
 	if country == "" || country == "HK" {
 		return aiRaceResult{excluded: country == "HK"}
 	}
 	return measureRouteDelay(ctx, proxy, probe)
+}
+
+func aiOutboundCountry(ctx context.Context, proxy constant.Proxy, probe func(context.Context, probeRequest) *ProbeResult) string {
+	country := observeAIOutbound(ctx, proxy, probe, clientbundle.EgressObservationURL, "application/json")
+	if country == "" && ctx.Err() == nil {
+		return observeAIOutbound(ctx, proxy, probe, clientbundle.EgressTraceURL, "text/plain")
+	}
+	return country
 }
 
 func measureRouteDelay(ctx context.Context, proxy constant.Proxy, probe func(context.Context, probeRequest) *ProbeResult) aiRaceResult {

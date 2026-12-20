@@ -53,8 +53,8 @@ func assertQualification(t *testing.T, prepared *Prepared, allowed bool) {
 		g := raw.(map[string]any)
 		if g["name"] == "zn.service.ai.manual" {
 			names := g["proxies"].([]any)
-			if len(names) != 4 || names[3] != "DIRECT" {
-				t.Fatal("manual authorization or DIRECT lost")
+			if len(names) != 5 || names[0] != "DIRECT" || names[1] != "REJECT" {
+				t.Fatal("AI manual routes lost their signed outbounds, DIRECT, or verification fallback")
 			}
 			return
 		}

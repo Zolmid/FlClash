@@ -1,6 +1,7 @@
 package core
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"maps"
@@ -165,20 +166,49 @@ func selectableGroup(groupName string) (pickableGroup, error) {
 }
 
 func handleChangeProxy(params *ChangeProxyParams) *ChangeProxyResult {
+	return changeProxyWithAIProbe(params, probeAIManualCountry)
+}
+
+func changeProxyWithAIProbe(params *ChangeProxyParams, observe func(context.Context, constant.Proxy) string) *ChangeProxyResult {
 	selectMu.Lock()
 	defer selectMu.Unlock()
 
+	ensureRoutingLeaseFreshLocked()
+	var aiManual, aiPolicy *routingLeaseService
+	if state := activeRoutingLease; state != nil {
+		if service := state.manualGroups[params.GroupName]; service != nil && service.ai {
+			aiManual = service
+		}
+		if service := state.policyGroups[params.GroupName]; service != nil && service.ai {
+			aiPolicy = service
+		}
+	}
+	if aiManual != nil && params.RoutingLease == nil {
+		if err := verifyAIManualSelectionLocked(activeRoutingLease, aiManual, params.ProxyName, observe); err != nil {
+			return &ChangeProxyResult{Message: err.Error()}
+		}
+	}
 	selector, err := authorizeAndResolveSelectorLocked(params)
 	if err != nil {
 		return &ChangeProxyResult{Message: err.Error()}
 	}
 	before := selector.Now()
+	if aiPolicy != nil && before != params.ProxyName {
+		if params.ProxyName == aiPolicy.manualGroup {
+			prepareAIManualActivationLocked(aiPolicy)
+		} else {
+			aiPolicy.aiManual.revision++
+		}
+	}
 	if params.ProxyName == "" {
 		selector.ForceSet(params.ProxyName)
 	} else if err := selector.Set(params.ProxyName); err != nil {
 		return &ChangeProxyResult{Message: err.Error()}
 	}
 	changed := selector.Now() != before
+	if aiManual != nil {
+		aiManualSelectionAppliedLocked(activeRoutingLease, aiManual, selector.Now())
+	}
 	if changed && activeRoutingLease != nil {
 		if service := activeRoutingLease.policyGroups[params.GroupName]; service != nil {
 			reconcileAIAutoRaceLocked(activeRoutingLease, service)

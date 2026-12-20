@@ -2,6 +2,7 @@ package core
 
 import (
 	"slices"
+	"time"
 
 	"github.com/metacubex/mihomo/component/resolver"
 	"github.com/metacubex/mihomo/constant"
@@ -98,9 +99,11 @@ func handleResetNetwork() {
 	if state := activeRoutingLease; state != nil && !state.revoked {
 		stopAIAutoRacesLocked(state)
 		for _, service := range state.serviceOrder {
-			if len(service.aiAutoProxies) == 0 {
+			if !service.ai {
 				continue
 			}
+			service.aiManual.revision++
+			service.aiManual.verifiedAt = time.Time{}
 			service.aiAutoUnavailable = false
 			reconcileAIAutoRaceLocked(state, service)
 		}

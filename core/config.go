@@ -263,7 +263,7 @@ func applyParsedConfigLocked(cfg *config.Config, params *SetupParams, applyError
 			resolver.ProxyServerHostResolver = owned
 		}
 		replaceRulesGenerationLocked(tunnel.Rules())
-		patchSelectGroupLocked(params.SelectedMap)
+		patchSelectGroupLocked(safeAIManualPicks(params.RoutingLease, params.SelectedMap))
 		if applyError == nil {
 			installRoutingLeaseLocked(params.RoutingLease, params.SelectedMap)
 		} else {

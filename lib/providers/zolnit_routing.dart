@@ -281,6 +281,7 @@ class ZolnitRouting with WidgetsBindingObserver {
         for (final service
             in plan.manifest?.services ?? const <ManagedRouteService>[])
           {
+            if (service.route.isAi) 'ai': true,
             'groupName': service.groupName,
             'automaticGroup': service.route.groupName,
             'manualGroup': service.manualGroup,

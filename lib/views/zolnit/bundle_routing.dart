@@ -403,6 +403,9 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
     final text = context.appLocalizations;
     final colors = ZolnitColors.of(context);
     final selected = _pending ?? widget.mode;
+    final selectedRoute = widget.service.route.isAi
+        ? widget.manualSelection
+        : (_pendingRoute ?? widget.manualSelection);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -426,11 +429,9 @@ class _ServiceModeControlState extends ConsumerState<_ServiceModeControl> {
             key: const ValueKey('bundle-manual-route'),
             value:
                 widget.manualNodes.any(
-                  (node) =>
-                      node.proxyName ==
-                      (_pendingRoute ?? widget.manualSelection),
+                  (node) => node.proxyName == selectedRoute,
                 )
-                ? (_pendingRoute ?? widget.manualSelection)
+                ? selectedRoute
                 : null,
             isExpanded: true,
             hint: Text(text.zolnitChooseRoute),
