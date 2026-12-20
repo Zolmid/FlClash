@@ -7,112 +7,83 @@ import (
 	"testing"
 	"time"
 
-	"github.com/metacubex/mihomo/adapter"
-	"github.com/metacubex/mihomo/adapter/outboundgroup"
-	"github.com/metacubex/mihomo/adapter/provider"
 	"github.com/metacubex/mihomo/constant"
-	cp "github.com/metacubex/mihomo/constant/provider"
 	"github.com/metacubex/mihomo/tunnel"
 	"go.yaml.in/yaml/v3"
 )
 
-func TestClientBundleReturnRouteProducerAliasesReachCoreWithoutChangingAI(t *testing.T) {
+func TestRetiredReturnRouteProducerGroupsCannotChangeRouting(t *testing.T) {
 	body, err := os.ReadFile("../packages/zolnit_client/test/fixtures/ui-groups-bundle-producer-v1.json")
 	if err != nil {
 		t.Fatal(err)
 	}
-	envelope, _ := json.Marshal(map[string]json.RawMessage{"data": body})
+	envelope, err := json.Marshal(map[string]json.RawMessage{"data": body})
+	if err != nil {
+		t.Fatal(err)
+	}
 	prepared, code := clientbundle.Prepare(envelope, "account-1", "{}", time.Unix(1001, 0))
 	if code != "" {
 		t.Fatal(code)
 	}
-	var data struct {
+	var roles struct {
 		Routing struct {
 			Groups []struct {
 				ID      string `json:"id"`
 				Group   string `json:"group"`
 				Options []struct {
-					ID     string `json:"id"`
 					Target string `json:"target"`
 				} `json:"options"`
 			} `json:"ui_groups"`
 		} `json:"routing"`
 	}
-	if err := json.Unmarshal(body, &data); err != nil {
+	if err := json.Unmarshal(body, &roles); err != nil {
 		t.Fatal(err)
 	}
-	if len(data.Routing.Groups) != 1 || data.Routing.Groups[0].ID != "return_route" {
+	if len(roles.Routing.Groups) != 1 || roles.Routing.Groups[0].ID != "return_route" {
 		t.Fatal("missing producer role")
 	}
-	role := data.Routing.Groups[0]
-	if len(role.Options) != 3 {
-		t.Fatal("incomplete producer options")
-	}
+	role := roles.Routing.Groups[0]
 	var doc struct {
 		Groups []struct {
 			Name    string   `yaml:"name"`
 			Type    string   `yaml:"type"`
 			Members []string `yaml:"proxies"`
+			Hidden  bool     `yaml:"hidden"`
 		} `yaml:"proxy-groups"`
 	}
 	if err := yaml.Unmarshal(prepared.Document, &doc); err != nil {
 		t.Fatal(err)
 	}
-	proxies := map[string]constant.Proxy{"REJECT": rejectNode(), "DIRECT": directNode("DIRECT")}
-	for _, outbound := range prepared.Bundle.Outbounds {
-		proxies[outbound.Name] = networkNode(t, outbound.Name)
+	direct := directNode("DIRECT")
+	proxies := map[string]constant.Proxy{"DIRECT": direct, "REJECT": rejectNode()}
+	retired := map[string]bool{role.Group: true}
+	for _, option := range role.Options {
+		retired[option.Target] = true
 	}
 	for _, group := range doc.Groups {
-		if group.Type != "url-test" && group.Type != "fallback" {
+		if !retired[group.Name] {
 			continue
 		}
-		members := []constant.Proxy{}
-		for _, name := range group.Members {
-			if node := proxies[name]; node != nil {
-				members = append(members, node)
-			}
+		if !group.Hidden || group.Type != "select" || len(group.Members) != 1 || group.Members[0] != "DIRECT" {
+			t.Fatalf("retired group is still active: %+v", group)
 		}
-		hc := provider.NewHealthCheck(members, "", 0, 0, true, nil)
-		pd, err := provider.NewCompatibleProvider(group.Name, members, hc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		var actual outboundgroup.ProxyGroup
-		if group.Type == "fallback" {
-			actual, err = outboundgroup.NewFallback(outboundgroup.GroupCommonOption{Name: group.Name},
-				outboundgroup.FallbackOption{}, proxies["REJECT"], []cp.ProxyProvider{pd})
-		} else {
-			actual, err = outboundgroup.NewURLTest(outboundgroup.GroupCommonOption{Name: group.Name},
-				outboundgroup.URLTestOption{}, proxies["REJECT"], []cp.ProxyProvider{pd})
-		}
-		if err != nil {
-			t.Fatal(err)
-		}
-		proxies[group.Name] = adapter.NewProxy(actual)
+		proxies[group.Name] = selectorOver(t, group.Name, direct)
 	}
-	members := []constant.Proxy{}
-	for _, option := range role.Options {
-		if proxies[option.Target] == nil {
-			t.Fatalf("producer target missing: %s", option.ID)
-		}
-		if option.Target == "DIRECT" || option.Target == "REJECT" {
-			t.Fatal("reserved return target")
-		}
-		members = append(members, proxies[option.Target])
+	selector := proxies[role.Group]
+	if selector == nil {
+		t.Fatal("rules lost the retired selector")
 	}
-	selector := selectorOver(t, role.Group, members...)
-	proxies[role.Group] = selector
-	ai := selectorOver(t, "zn.service.ai", proxies["DIRECT"], proxies["REJECT"])
-	proxies["zn.service.ai"] = ai
+	ai := selectorOver(t, "zn.service.ai", direct, proxies["REJECT"])
+	proxies[ai.Name()] = ai
 	tunnel.UpdateProxies(proxies, nil)
 	t.Cleanup(func() { settleMessageBatcher(); tunnel.UpdateProxies(nil, nil) })
 	for _, option := range role.Options {
 		result := handleChangeProxy(&ChangeProxyParams{GroupName: role.Group, ProxyName: option.Target})
-		if result.Message != "" || selector.Adapter().(pickableGroup).Now() != option.Target {
-			t.Fatalf("Core rejected %s: %s", option.ID, result.Message)
+		if result.Message == "" || groupNow(t, selector) != "DIRECT" {
+			t.Fatalf("retired return option %q changed the selector", option.Target)
 		}
-		if ai.Adapter().(pickableGroup).Now() != "DIRECT" {
-			t.Fatal("return choice altered independent AI selector")
-		}
+	}
+	if groupNow(t, ai) != "DIRECT" {
+		t.Fatal("retiring return routes altered the AI selector")
 	}
 }

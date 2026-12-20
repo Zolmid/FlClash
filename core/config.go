@@ -250,6 +250,7 @@ func applyParsedConfigLocked(cfg *config.Config, params *SetupParams, applyError
 	func() {
 		selectMu.Lock()
 		defer selectMu.Unlock()
+		stopDefaultAutoLocked()
 		hub.ApplyConfig(cfg)
 		if previous := activeOwnedDNS.Swap(owned); previous != nil && previous != owned {
 			previous.revoked.Store(true)
@@ -267,6 +268,9 @@ func applyParsedConfigLocked(cfg *config.Config, params *SetupParams, applyError
 			installRoutingLeaseLocked(params.RoutingLease, params.SelectedMap)
 		} else {
 			installRoutingLeaseLocked(nil)
+		}
+		if applyError == nil && params.RoutingLease != nil {
+			startDefaultAutoLocked()
 		}
 		refreshRouteLocked(true)
 	}()

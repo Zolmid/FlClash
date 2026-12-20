@@ -91,125 +91,42 @@ func TestReturnRouteInitialAndNativeRenewalInstall(t *testing.T) {
 	isRunning.Store(false)
 	body := returnInstallBody(t, false)
 	prepared, code := clientbundle.Prepare(body, "account-1", "{}", time.Unix(1001, 0))
-	if code != "" || prepared.ReturnRoute == nil {
-		t.Fatal("synthetic producer preparation failed")
+	if code != "" || prepared.ReturnRoute != nil {
+		t.Fatal("synthetic producer must prepare without return authority")
 	}
 	initialLease := &RoutingLeaseSpec{AccountID: "account-1", AccountGeneration: 7, RenewalOverlay: "{}",
 		BundleID: prepared.Bundle.ID, ConfigurationDigest: prepared.Digest, ExpiresAt: 1100_000,
-		ConnectionDigest: prepared.Bundle.Connection.SHA, MetadataDigest: prepared.MetadataDigest, ReturnRoute: prepared.ReturnRoute}
+		ConnectionDigest: prepared.Bundle.Connection.SHA, MetadataDigest: prepared.MetadataDigest}
 	for _, service := range prepared.Services {
 		initialLease.Services = append(initialLease.Services, RoutingLeaseServiceSpec{
 			GroupName: service.GroupName, AutomaticGroup: service.AutomaticGroup, ManualGroup: service.ManualGroup, AllowedProxies: service.AllowedProxies})
 	}
-	var sourceConfig map[string]any
-	if yaml.Unmarshal(prepared.Document, &sourceConfig) != nil {
-		t.Fatal("invalid app config")
-	}
-	for _, raw := range sourceConfig["proxy-groups"].([]any) {
-		entry := raw.(map[string]any)
-		if entry["name"] != prepared.ReturnRoute.GroupName {
-			continue
-		}
-		members := []any{}
-		for _, name := range entry["proxies"].([]any) {
-			if name != "REJECT" {
-				members = append(members, name)
-			}
-		}
-		entry["proxies"] = members
-	}
-	source, err := yaml.Marshal(sourceConfig)
-	if err != nil {
-		t.Fatal(err)
-	}
 	path := filepath.Join(constant.Path.HomeDir(), "config.yaml")
-	if os.WriteFile(path, source, 0600) != nil {
+	if os.WriteFile(path, prepared.Document, 0600) != nil {
 		t.Fatal("source write failed")
 	}
-	immutableSource := filepath.Join(t.TempDir(), "v1-source.yaml")
-	if os.WriteFile(immutableSource, source, 0600) != nil {
-		t.Fatal("profile source write failed")
-	}
-	baseConfig, err := loadSetupConfig(&SetupParams{Base: &SetupBase{Path: immutableSource, Overlay: "{}"}, RoutingLease: initialLease})
-	if err != nil || !returnRouteMember(prepared.ReturnRoute, "REJECT", baseConfig.Proxies) {
-		t.Fatal("base setup omitted prepared blocking member")
-	}
-	unchanged, err := os.ReadFile(immutableSource)
-	if err != nil || !bytes.Equal(unchanged, source) {
-		t.Fatal("base setup changed immutable source bytes")
-	}
-	if os.WriteFile(path, source, 0600) != nil {
-		t.Fatal("source restore failed")
-	}
 	if err := applyConfig(&SetupParams{RoutingLease: initialLease}); err != nil {
-		t.Fatal("initial Core setup failed")
+		t.Fatal("initial Core setup failed:", err)
 	}
 	after, err := os.ReadFile(path)
-	if err != nil || !bytes.Equal(after, source) {
+	if err != nil || !bytes.Equal(after, prepared.Document) {
 		t.Fatal("initial setup changed source bytes")
 	}
-	group := prepared.ReturnRoute.GroupName
-	selector, err := selectableGroup(group)
-	if err != nil {
-		t.Fatal(err)
+	context := handleGetClientBundleOwner()
+	if context == nil || context.ReturnRouteGuard != nil {
+		t.Fatal("initial installation published a return-route guard")
 	}
-	if !returnRouteMember(prepared.ReturnRoute, "REJECT", currentConfig.Proxies) {
-		t.Fatal("initial setup published selector without blocking member")
-	}
-	first := prepared.ReturnRoute.Options[0].Target
-	optimized := prepared.ReturnRoute.Options[2].Target
-	lite := prepared.ReturnRoute.Options[1].Target
-	if selector.Now() != first {
-		t.Fatal("initial Core default changed despite available role")
-	}
-	initial := handleGetClientBundleOwner().ReturnRouteGuard
-	if handleChangeProxy(&ChangeProxyParams{GroupName: group, ProxyName: optimized, RoutingLease: initial}).Message != "" {
-		t.Fatal("manual role unavailable before downgrade")
-	}
-	begin.ClientBundleOwnerContext = *handleGetClientBundleOwner()
+	begin.ClientBundleOwnerContext = *context
 	owner, err := handleBeginClientBundleOwner(begin)
 	if err != nil {
 		t.Fatal(err)
 	}
 	applied, err := handleInstallClientBundle(&InstallClientBundleParams{Owner: owner, Sequence: 1, Body: string(returnInstallBody(t, true))})
 	if err != nil || !applied {
-		t.Fatal("native owner renewal failed")
+		t.Fatal("native owner renewal failed:", err)
 	}
-	selector, err = selectableGroup(group)
-	if err != nil || selector.Now() != lite {
-		t.Fatal("native downgrade kept unusable cached role")
-	}
-	if !returnRouteMember(prepared.ReturnRoute, "REJECT", currentConfig.Proxies) {
-		t.Fatal("native renewal published selector without blocking member")
-	}
-	if clientBundleSetup.RoutingLease.ReturnRoute == nil || handleGetClientBundleOwner().ReturnRouteGuard == nil {
-		t.Fatal("native renewal dropped optional return authority")
-	}
-	if handleChangeProxy(&ChangeProxyParams{GroupName: group, ProxyName: optimized, RoutingLease: initial}).Message == "" {
-		t.Fatal("old renewal guard survived new graph")
-	}
-	current := handleGetClientBundleOwner().ReturnRouteGuard
-	if handleChangeProxy(&ChangeProxyParams{GroupName: group, ProxyName: optimized, RoutingLease: current}).Message == "" {
-		t.Fatal("new guard authorized empty downgraded role")
-	}
-	if handleChangeProxy(&ChangeProxyParams{GroupName: group, ProxyName: lite, RoutingLease: current}).Message != "" {
-		t.Fatal("remaining role rejected after native renewal")
-	}
-	// The unchanged-config renewal path must keep the same usable selection, too.
-	next, code := clientbundle.Prepare(returnInstallBody(t, true), "account-1", "{}", time.Unix(1001, 0))
-	if code != "" {
-		t.Fatal(code)
-	}
-	intent := uint64(11)
-	clientBundleSetup.RoutingLease.SignedIntent = &intent
-	configMu.Lock()
-	reused, err := applyPreparedClientBundleLocked(next, clientBundleSetup)
-	configMu.Unlock()
-	if err != nil || !reused || selector.Now() != lite {
-		t.Fatal("same-config renewal reset manual selection")
-	}
-	if clientBundleSetup.RoutingLease.SignedIntent == nil || *clientBundleSetup.RoutingLease.SignedIntent != intent {
-		t.Fatal("native renewal dropped signed session intent")
+	if clientBundleSetup.RoutingLease.ReturnRoute != nil || handleGetClientBundleOwner().ReturnRouteGuard != nil {
+		t.Fatal("native renewal re-enabled retired return routing")
 	}
 	if currentConfig == nil || currentConfig.General.MixedPort != 0 || currentConfig.DNS.Enable || currentConfig.General.Tun.Enable {
 		t.Fatal("synthetic installation enabled host networking")

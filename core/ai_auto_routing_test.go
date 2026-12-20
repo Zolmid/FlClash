@@ -30,7 +30,7 @@ func TestAIOutboundRequiresObservedCountryBeforeMeasuring(t *testing.T) {
 	} {
 		t.Run(tc.country+"/"+tc.ip+"/"+tc.trace, func(t *testing.T) {
 			calls := 0
-			delay, eligible := measureAIOutbound(context.Background(), proxy, func(_ context.Context, req probeRequest) *ProbeResult {
+			result := measureAIOutbound(context.Background(), proxy, func(_ context.Context, req probeRequest) *ProbeResult {
 				t.Helper()
 				calls++
 				if req.proxy != proxy || !req.noRedirect || req.proxyName != "" {
@@ -59,8 +59,8 @@ func TestAIOutboundRequiresObservedCountryBeforeMeasuring(t *testing.T) {
 					return nil
 				}
 			})
-			if eligible != tc.eligible || calls != tc.expectedRequests || (eligible && delay != 57) {
-				t.Fatalf("eligible=%v delay=%d calls=%d", eligible, delay, calls)
+			if result.valid != tc.eligible || calls != tc.expectedRequests || (result.valid && result.delay != 57) {
+				t.Fatalf("eligible=%v delay=%d calls=%d", result.valid, result.delay, calls)
 			}
 		})
 	}
@@ -82,24 +82,24 @@ func TestAIRaceSelectsFastestVerifiedExitAndRejectsUnverifiedWrites(t *testing.T
 		t.Fatal("lease RPC bypassed live egress check")
 	}
 	current := context.Background()
-	if !raceAIOutbounds(current, state, service, []string{"us-exit", "sg-exit"}, func(_ context.Context, proxy constant.Proxy) (int64, bool) {
+	if !raceAIOutbounds(current, state, service, []string{"us-exit", "sg-exit"}, func(_ context.Context, proxy constant.Proxy) aiRaceResult {
 		if proxy == fixture.sgExit {
-			return 12, true
+			return aiRaceResult{delay: 12, valid: true}
 		}
-		return 41, true
+		return aiRaceResult{delay: 41, valid: true}
 	}) {
 		t.Fatal("race rejected its own result")
 	}
 	if got := groupNow(t, fixture.auto); got != "sg-exit" {
 		t.Fatalf("automatic selection = %s", got)
 	}
-	if !raceAIOutbounds(current, state, service, []string{"us-exit", "sg-exit"}, func(context.Context, constant.Proxy) (int64, bool) {
-		return 0, false
-	}) || groupNow(t, fixture.auto) != rejectProxyName || !routeState().AIUnavailable["AI 自动"] {
-		t.Fatal("completed race without a verified exit did not report unavailable")
+	if !raceAIOutbounds(current, state, service, []string{"us-exit", "sg-exit"}, func(context.Context, constant.Proxy) aiRaceResult {
+		return aiRaceResult{}
+	}) || groupNow(t, fixture.auto) != "sg-exit" || routeState().AIUnavailable["AI 自动"] {
+		t.Fatal("transient failure replaced a previously qualified exit")
 	}
-	if !raceAIOutbounds(current, state, service, []string{"us-exit", "sg-exit"}, func(_ context.Context, proxy constant.Proxy) (int64, bool) {
-		return 25, proxy == fixture.usExit
+	if !raceAIOutbounds(current, state, service, []string{"us-exit", "sg-exit"}, func(_ context.Context, proxy constant.Proxy) aiRaceResult {
+		return aiRaceResult{delay: 25, valid: proxy == fixture.usExit}
 	}) || groupNow(t, fixture.auto) != "us-exit" || routeState().AIUnavailable["AI 自动"] {
 		t.Fatal("next live race did not recover when an exit became reachable")
 	}
@@ -109,5 +109,79 @@ func TestAIRaceSelectsFastestVerifiedExitAndRejectsUnverifiedWrites(t *testing.T
 	}
 	if !handleInvalidateRoutingLease(guard) || groupNow(t, fixture.auto) != rejectProxyName {
 		t.Fatal("revocation did not retire the selected exit")
+	}
+}
+
+func TestRouteRaceAppliesBeforeSlowCandidateFinishes(t *testing.T) {
+	slow := networkNode(t, "slow")
+	fast := networkNode(t, "fast")
+	proxies := map[string]constant.Proxy{"slow": slow, "fast": fast}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+	defer cancel()
+	finishSlow := make(chan struct{})
+	got := make(chan string, 2)
+	done := make(chan bool, 1)
+	go func() {
+		_, ok := raceOutbounds(ctx, []string{"slow", "fast"}, proxies, rejectProxyName,
+			func(ctx context.Context, proxy constant.Proxy) aiRaceResult {
+				if proxy == slow {
+					select {
+					case <-ctx.Done():
+						return aiRaceResult{}
+					case <-finishSlow:
+						return aiRaceResult{delay: 150, valid: true}
+					}
+				}
+				return aiRaceResult{delay: 20, valid: true}
+			},
+			func(name string) bool { got <- name; return true },
+		)
+		done <- ok
+	}()
+	select {
+	case name := <-got:
+		if name != "fast" {
+			t.Fatalf("picked %s first", name)
+		}
+	case <-ctx.Done():
+		t.Fatal("no route selected while the slow probe was pending")
+	}
+	close(finishSlow)
+	if !<-done || len(got) != 0 {
+		t.Fatal("slower result displaced the route")
+	}
+}
+
+type cachedDelayProxy struct {
+	constant.Proxy
+	history []constant.DelayHistory
+}
+
+func (p cachedDelayProxy) ExtraDelayHistories() map[string]constant.ProxyState {
+	return map[string]constant.ProxyState{aiLatencyURL: {History: p.history}}
+}
+
+func TestAICachedDelayStillRequiresLiveNonHongKongExit(t *testing.T) {
+	proxy := cachedDelayProxy{
+		Proxy:   networkNode(t, "cached"),
+		history: []constant.DelayHistory{{Time: time.Now(), Delay: 36}},
+	}
+	for _, country := range []string{"JP", "HK"} {
+		result := measureAIOutbound(context.Background(), proxy, func(_ context.Context, req probeRequest) *ProbeResult {
+			if req.url != clientbundle.EgressObservationURL {
+				t.Fatal("fresh delay was tested twice")
+			}
+			return &ProbeResult{
+				StatusCode: http.StatusOK,
+				header:     metahttp.Header{"Content-Type": []string{"application/json"}},
+				Body:       fmt.Sprintf(`{"ip":"1.1.1.1","country":%q}`, country),
+			}
+		})
+		if country == "JP" && (!result.valid || result.delay != 36) {
+			t.Fatalf("cached delay not reused: %+v", result)
+		}
+		if country == "HK" && (result.valid || !result.excluded) {
+			t.Fatalf("cache admitted a Hong Kong exit: %+v", result)
+		}
 	}
 }

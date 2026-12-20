@@ -42,8 +42,8 @@ func TestPreparePreservesManualAndAppPreferencesWithoutInventingQualifications(t
 	}
 	primary := groups["zn.group.7d6c0940067f8441016b14eb"]["proxies"].([]any)
 	automatic := groups["zn.default.auto"]
-	if primary[0] != "zn.default.auto" || automatic["type"] != "url-test" ||
-		!slices.Equal(automatic["proxies"].([]any), []any{"zn.node.hysteria.8", "zn.node.vless.7"}) {
+	if primary[0] != "zn.default.auto" || automatic["type"] != "select" ||
+		!slices.Equal(automatic["proxies"].([]any), []any{"REJECT", "zn.node.hysteria.8", "zn.node.vless.7"}) {
 		t.Fatal("default selector lost automatic or signed physical routes")
 	}
 	var ai []string

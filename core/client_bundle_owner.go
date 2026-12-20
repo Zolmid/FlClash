@@ -298,7 +298,6 @@ func applyPreparedClientBundleLocked(prepared *clientbundle.Prepared, previous *
 		rememberClientBundleSetupLocked(&renewed)
 		return true, nil
 	}
-	clearRoutingLeaseForConfigChange()
 	raw, err := unmarshalRawConfig(prepared.Document)
 	if err != nil {
 		return false, errors.New("invalid renewed client configuration")
@@ -307,6 +306,7 @@ func applyPreparedClientBundleLocked(prepared *clientbundle.Prepared, previous *
 	if err != nil || prepared.Bundle.Expires <= routingLeaseNow().Unix() {
 		return false, errors.New("invalid renewed client configuration")
 	}
+	clearRoutingLeaseForConfigChange()
 	params := *previous
 	params.SelectedMap = map[string]string{}
 	if previous.tunnelStartup {

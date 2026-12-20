@@ -11,7 +11,6 @@ import 'package:fl_clash/providers/providers.dart';
 import 'package:fl_clash/providers/zolnit.dart';
 import 'package:fl_clash/providers/zolnit_bundle.dart';
 import 'package:fl_clash/providers/zolnit_native_renewal.dart';
-import 'package:fl_clash/common/zolnit_return_route.dart';
 import 'package:fl_clash/providers/zolnit_vault.dart';
 import 'package:fl_clash/common/zolnit_native_renewal.dart';
 import 'package:flutter/widgets.dart'
@@ -69,7 +68,6 @@ typedef _RoutingPlan = ({
   String? bundleId,
   String? renewalOverlay,
   String? connectionDigest,
-  Map<String, dynamic>? returnRoute,
 });
 
 typedef _LeaseIdentity = (int, int, DateTime, String?, String?);
@@ -181,7 +179,6 @@ class ZolnitRouting with WidgetsBindingObserver {
     String? bundleId,
     String? renewalOverlay,
     String? connectionDigest,
-    Map<String, dynamic>? returnRoute,
   }) {
     if (!manages(profileId)) return;
     final session = ref.read(zolnitSessionProvider);
@@ -203,7 +200,6 @@ class ZolnitRouting with WidgetsBindingObserver {
       bundleId: bundleId,
       renewalOverlay: renewalOverlay,
       connectionDigest: connectionDigest,
-      returnRoute: returnRoute,
     );
     _preparedPlans[(profileId, digest)] = _staged!;
     while (_preparedPlans.length > 8) {
@@ -280,7 +276,6 @@ class ZolnitRouting with WidgetsBindingObserver {
       if (plan.metadataIdentity != null)
         'metadataDigest': plan.metadataIdentity,
       if (plan.renewalOverlay != null) 'renewalOverlay': plan.renewalOverlay,
-      if (plan.returnRoute != null) 'returnRoute': plan.returnRoute,
       'expiresAt': plan.expiresAt!.millisecondsSinceEpoch,
       'services': [
         for (final service
@@ -948,7 +943,6 @@ class ZolnitRouting with WidgetsBindingObserver {
           bundleId: bundle.bundleId,
           connectionDigest: bundle.connectionSha256,
           renewalOverlay: plan.renewalOverlay,
-          returnRoute: ZolnitReturnRoute.corePolicy(bundle),
         );
         _active = _staged;
         _staged = null;
@@ -1271,21 +1265,111 @@ class ZolnitRouting with WidgetsBindingObserver {
           );
         }
         final semantics = _semantics(service);
+        final cachedDelays = ref.read(
+          delayDataSourceProvider,
+        )[ref.read(realTestUrlProvider())];
+        final orderedCandidates = [...candidates]
+          ..sort((a, b) {
+            final da = cachedDelays?[a.proxyName];
+            final db = cachedDelays?[b.proxyName];
+            int rank(int? value) => value != null && value > 0
+                ? value
+                : value != null && value < 0
+                ? 1 << 30
+                : 1 << 29;
+            final result = rank(da).compareTo(rank(db));
+            return result == 0 ? a.id.compareTo(b.id) : result;
+          });
         final probes = <SmartRouteNode>{};
         if (current != null) probes.add(current);
-        if (candidates.isNotEmpty) {
-          var offset = (_positions[id] ?? 0) % candidates.length;
-          final targetCount = activeDemand ? 2 : 1;
+        final targetCount = current == null ? 1 : (activeDemand ? 3 : 2);
+        if (orderedCandidates.isNotEmpty) {
+          var position = (_positions[id] ?? 0) % orderedCandidates.length;
           for (
             var attempted = 0;
-            attempted < candidates.length && probes.length < targetCount;
+            attempted < orderedCandidates.length && probes.length < targetCount;
             attempted++
           ) {
-            probes.add(candidates[offset]);
-            offset = (offset + 1) % candidates.length;
+            final candidate = orderedCandidates[position];
+            if (_engine.nextProbeAt(id, candidate.id)?.isAfter(_now) != true) {
+              probes.add(candidate);
+            }
+            position = (position + 1) % orderedCandidates.length;
           }
-          _positions[id] = offset;
+          _positions[id] = position;
         }
+        Future<void> applyDecision() async {
+          if (!_current(epoch, intent) || !_automatic(service)) return;
+          final refreshed = ref
+              .read(groupsProvider)
+              .getGroup(service.route.groupName);
+          final liveMembers =
+              refreshed?.all
+                  .where((proxy) => isSmartRoutingProxyType(proxy.type))
+                  .map((proxy) => proxy.name)
+                  .toSet() ??
+              const <String>{};
+          final appliedCurrent = zolnitAppliedRoute(
+            ref.read(groupsProvider),
+            service.route.groupName,
+          );
+          final decision = _engine.decide(
+            serviceId: id,
+            now: _now,
+            qualifiedCurrentNodeId: candidates
+                .where((node) => node.proxyName == appliedCurrent)
+                .firstOrNull
+                ?.id,
+            availableNodeIds: {
+              for (final node in candidates)
+                if (liveMembers.contains(node.proxyName) &&
+                    (_providerHealth
+                            .assess(
+                              nodeId: node.id,
+                              providers: service.providers,
+                              now: _now,
+                              semantics: semantics,
+                            )
+                            .usableTransportSample ||
+                        node.proxyName == appliedCurrent))
+                  node.id,
+            },
+          );
+          if (decision.manual || decision.nodeId == null) return;
+          final node = manifest.nodes
+              .where((node) => node.id == decision.nodeId)
+              .firstOrNull;
+          if (node == null) return;
+          final proxy = node.proxyName;
+          if (refreshed?.all.any((p) => p.name == proxy) != true ||
+              refreshed?.realNow == proxy) {
+            return;
+          }
+          final applied = await owner.changeAutomaticProxy(
+            groupName: service.route.groupName,
+            proxyName: proxy,
+            routingLease: guard,
+            isCurrent: () => _current(epoch, intent) && _automatic(service),
+          );
+          if (!applied || !_current(epoch, intent)) return;
+          await owner.updateGroups();
+          if (_current(epoch, intent) &&
+              ref
+                      .read(groupsProvider)
+                      .getGroup(service.route.groupName)
+                      ?.realNow ==
+                  proxy) {
+            _engine.confirm(
+              serviceId: id,
+              nodeId: node.id,
+              now: _now,
+              generation: epoch,
+            );
+          }
+        }
+
+        await applyDecision();
+        var writes = Future<void>.value();
         if (probeAllowed) {
           final scope = (_probeScope, intent);
           await Future.wait(
@@ -1365,74 +1449,9 @@ class ZolnitRouting with WidgetsBindingObserver {
                   latencyMs: evidence.latencyMs?.toDouble(),
                 ),
               );
+              writes = writes.then((_) => applyDecision());
+              await writes;
             }),
-          );
-        }
-        if (!_current(epoch, intent)) return;
-        await owner.updateGroups();
-        if (!_current(epoch, intent) || !_automatic(service)) continue;
-        final refreshed = ref
-            .read(groupsProvider)
-            .getGroup(service.route.groupName);
-        final liveMembers =
-            refreshed?.all
-                .where((proxy) => isSmartRoutingProxyType(proxy.type))
-                .map((proxy) => proxy.name)
-                .toSet() ??
-            const <String>{};
-        final appliedCurrent = zolnitAppliedRoute(
-          ref.read(groupsProvider),
-          service.route.groupName,
-        );
-        final decision = _engine.decide(
-          serviceId: id,
-          now: _now,
-          qualifiedCurrentNodeId: candidates
-              .where((node) => node.proxyName == appliedCurrent)
-              .firstOrNull
-              ?.id,
-          availableNodeIds: {
-            for (final node in candidates)
-              if (liveMembers.contains(node.proxyName) &&
-                  _providerHealth
-                      .assess(
-                        nodeId: node.id,
-                        providers: service.providers,
-                        now: _now,
-                        semantics: semantics,
-                      )
-                      .usableTransportSample)
-                node.id,
-          },
-        );
-        if (decision.manual) continue;
-        final node = manifest.nodes
-            .where((node) => node.id == decision.nodeId)
-            .firstOrNull;
-        final proxy = node?.proxyName ?? 'REJECT';
-        if (refreshed?.all.any((p) => p.name == proxy) != true ||
-            refreshed?.realNow == proxy) {
-          continue;
-        }
-        final applied = await owner.changeAutomaticProxy(
-          groupName: service.route.groupName,
-          proxyName: proxy,
-          routingLease: guard,
-          isCurrent: () => _current(epoch, intent) && _automatic(service),
-        );
-        if (!applied || !_current(epoch, intent)) continue;
-        await owner.updateGroups();
-        if (_current(epoch, intent) &&
-            ref
-                    .read(groupsProvider)
-                    .getGroup(service.route.groupName)
-                    ?.realNow ==
-                proxy) {
-          _engine.confirm(
-            serviceId: id,
-            nodeId: node?.id,
-            now: _now,
-            generation: epoch,
           );
         }
       }

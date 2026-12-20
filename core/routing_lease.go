@@ -7,6 +7,8 @@ import (
 	"maps"
 	"time"
 
+	"core/clientbundle"
+
 	"github.com/metacubex/mihomo/adapter/outboundgroup"
 	"github.com/metacubex/mihomo/constant"
 	"github.com/metacubex/mihomo/tunnel"
@@ -162,6 +164,7 @@ func stopRoutingLeaseTimerLocked(state *routingLeaseState) {
 func resetRoutingLeaseInstance() {
 	selectMu.Lock()
 	defer selectMu.Unlock()
+	stopDefaultAutoLocked()
 	revokeRoutingLeaseObservedLocked(activeRoutingLease, true, "instance_reset")
 	activeRoutingLease = nil
 	routingLeaseInstanceID = rand.Text()
@@ -172,6 +175,7 @@ func resetRoutingLeaseInstance() {
 func clearRoutingLeaseForConfigChange() {
 	selectMu.Lock()
 	defer selectMu.Unlock()
+	stopDefaultAutoLocked()
 	retireReturnRouteLocked()
 	revokeRoutingLeaseObservedLocked(activeRoutingLease, true, "config_replaced")
 	routingConfigurationGeneration++
@@ -574,6 +578,9 @@ func authorizeAndResolveSelectorLocked(params *ChangeProxyParams) (selector pick
 	}()
 
 	ensureRoutingLeaseFreshLocked()
+	if defaultAutoCancel != nil && params.GroupName == clientbundle.DefaultAutomaticGroup {
+		return nil, errRoutingLeaseProxyNotAllowed
+	}
 	state := activeRoutingLease
 	if state == nil {
 		if params.RoutingLease != nil {

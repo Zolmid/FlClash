@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:fl_clash/common/app_localizations.dart';
 import 'package:fl_clash/common/context.dart';
+import 'package:fl_clash/common/zolnit_routing.dart';
 import 'package:fl_clash/enum/enum.dart';
 import 'package:fl_clash/models/models.dart';
 import 'package:fl_clash/providers/providers.dart';
@@ -21,13 +22,6 @@ import 'data.dart';
 import 'node_groups.dart';
 import 'bundle_routing.dart';
 import 'skin.dart';
-
-final _failedDelayRetryProvider = Provider((_) => _FailedDelayRetry());
-
-class _FailedDelayRetry {
-  Object? key;
-  bool used = false;
-}
 
 class ZolnitNodesPage extends ConsumerStatefulWidget {
   const ZolnitNodesPage({
@@ -50,11 +44,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   String _routingService = 'ai';
   int _selectionRequest = 0;
   String _query = '';
-  bool _showFailed = false;
-  Object? _measurementKey;
   int _measurementRevision = 0;
-  Timer? _measurementRetry;
-  Timer? _failedNodeRecovery;
   late int _generation = widget.session.api.generation;
   final _searchController = TextEditingController();
   final _searchFocus = FocusNode();
@@ -72,21 +62,12 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
       _region = '';
       _routingService = 'ai';
       _query = '';
-      _showFailed = false;
       _searchController.clear();
-      _measurementKey = null;
-      _measurementRetry?.cancel();
-      _measurementRetry = null;
-      _failedNodeRecovery?.cancel();
-      _failedNodeRecovery = null;
-      _scheduleFailedNodeRecovery();
     }
   }
 
   @override
   void dispose() {
-    _measurementRetry?.cancel();
-    _failedNodeRecovery?.cancel();
     _searchController.dispose();
     _searchFocus.dispose();
     super.dispose();
@@ -95,32 +76,10 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
   @override
   void initState() {
     super.initState();
-    ref.listenManual(groupsProvider, (_, _) => _autoMeasure());
-    ref.listenManual(delayDataSourceProvider, (_, _) {
-      _scheduleFailedNodeRecovery();
-    });
-    ref.listenManual(realTestUrlProvider(), (_, _) {
-      _scheduleFailedNodeRecovery();
-    });
-    ref.listenManual(coreStatusProvider, (_, _) {
-      _scheduleFailedNodeRecovery();
-    });
-    ref.listenManual(safeModeProvider, (_, _) {
-      _scheduleFailedNodeRecovery();
-    });
-    ref.listenManual(appVisibleProvider, (_, visible) {
-      if (visible) _autoMeasure();
-      _scheduleFailedNodeRecovery();
-    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _scheduleFailedNodeRecovery();
       if (ref.read(initProvider) && ref.read(currentProfileProvider) == null) {
-        unawaited(
-          widget.sync().then((_) => _autoMeasure(), onError: (Object _) {}),
-        );
-      } else {
-        _autoMeasure();
+        unawaited(widget.sync().catchError((Object _) => null));
       }
     });
   }
@@ -131,77 +90,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
       !ref.read(safeModeProvider) &&
       ref.read(coreStatusProvider) == CoreStatus.connected &&
       _isCurrentAccount(ref, watch: false);
-
-  List<ZolnitNode> _failedNodes() {
-    final delays = ref.read(
-      delayDataSourceProvider,
-    )[ref.read(realTestUrlProvider())];
-    return [
-      for (final node in widget.session.nodeList)
-        if ((delays?[node.proxyName] ?? 0) < 0) node,
-    ];
-  }
-
-  void _scheduleFailedNodeRecovery() {
-    if (!_canMeasure()) {
-      _failedNodeRecovery?.cancel();
-      _failedNodeRecovery = null;
-      return;
-    }
-    if (_failedNodeRecovery != null || _failedNodes().isEmpty) return;
-    late final Timer recovery;
-    recovery = Timer(const Duration(minutes: 1), () async {
-      if (_canMeasure()) {
-        final failed = _failedNodes();
-        if (failed.isNotEmpty) await _measureNodes(retryNodes: failed);
-      }
-      if (identical(_failedNodeRecovery, recovery)) {
-        _failedNodeRecovery = null;
-        _scheduleFailedNodeRecovery();
-      }
-    });
-    _failedNodeRecovery = recovery;
-  }
-
-  void _autoMeasure() {
-    if (!_canMeasure()) return;
-    final key = (
-      widget.session.api.generation,
-      widget.session.clientBundle?.bundleId,
-      ref.read(currentProfileProvider)?.id,
-      widget.session.nodeList.map((node) => node.proxyName).join('\u0000'),
-      ref.read(realTestUrlProvider()),
-    );
-    if (_measurementKey == key) return;
-    final budget = ref.read(_failedDelayRetryProvider);
-    if (budget.key != key) {
-      budget.key = key;
-      budget.used = false;
-    }
-    _measurementRetry?.cancel();
-    _measurementRetry = null;
-    _measurementKey = key;
-    unawaited(
-      _measureNodes().then((result) {
-        if (!mounted ||
-            _measurementKey != key ||
-            result == NodeDelayBatchResult.observed) {
-          return;
-        }
-        if (result == NodeDelayBatchResult.allFailed) {
-          if (budget.key != key || budget.used) return;
-          budget.used = true;
-        }
-        _measurementRetry ??= Timer(const Duration(seconds: 10), () {
-          _measurementRetry = null;
-          if (mounted && _measurementKey == key) {
-            _measurementKey = null;
-            _autoMeasure();
-          }
-        });
-      }),
-    );
-  }
 
   bool _isCurrentAccount(WidgetRef ref, {required bool watch}) =>
       zolnitProfileIsCurrent(ref, widget.session, watch: watch);
@@ -216,7 +104,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         loadZolnitRouteMetadata(bundle).then((hosts) {
           if (mounted && _hostsKey == key) {
             setState(() => _hosts = hosts);
-            _autoMeasure();
           }
         }, onError: (Object _) {}),
       );
@@ -340,7 +227,8 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
           .toSet();
       final computed = {
         for (final candidate in allGroups)
-          if (candidate.type.isComputedSelected &&
+          if ((candidate.type.isComputedSelected ||
+                  candidate.name == zolnitDefaultAutomaticGroup) &&
               candidate.all.any((proxy) => nodes.contains(proxy.name)))
             candidate.name,
       };
@@ -479,10 +367,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     if (path != null) await _selectPath(path);
   }
 
-  Future<NodeDelayBatchResult> _measureNodes({
-    bool manual = false,
-    List<ZolnitNode>? retryNodes,
-  }) async {
+  Future<NodeDelayBatchResult> _measureNodes() async {
     if (!_canMeasure()) return NodeDelayBatchResult.unavailable;
     final url = ref.read(realTestUrlProvider());
     final uri = Uri.tryParse(url);
@@ -491,14 +376,14 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
         (uri.scheme != 'http' && uri.scheme != 'https')) {
       return NodeDelayBatchResult.unavailable;
     }
-    final nodes = retryNodes ?? _orderedProbeNodes();
+    final nodes = _orderedProbeNodes();
     final proxies = [
       for (final node in nodes)
         if (node.proxyName.trim().isNotEmpty)
           Proxy(name: node.proxyName, type: 'ss'),
     ];
     if (proxies.isEmpty) return NodeDelayBatchResult.unavailable;
-    return _runNodeBatch(proxies, url, manual: manual);
+    return _runNodeBatch(proxies, url);
   }
 
   List<ZolnitNode> _orderedProbeNodes() {
@@ -531,26 +416,23 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
 
   Future<NodeDelayBatchResult> _runNodeBatch(
     List<Proxy> proxies,
-    String url, {
-    required bool manual,
-  }) async {
+    String url,
+  ) async {
     final group = 'zolnit-nodes-${widget.session.api.generation}';
     final testing = ref.read(delayTestingGroupsProvider.notifier);
     if (!testing.start(group)) return NodeDelayBatchResult.unavailable;
     final revision = ++_measurementRevision;
     try {
-      final telemetry = manual ? ref.read(zolnitPosthogProvider) : null;
-      if (telemetry != null) {
-        telemetry.featureUsed('latency_test', telemetry.captureGeneration());
-      }
-      final generation = telemetry?.captureGeneration(diagnostic: true);
+      final telemetry = ref.read(zolnitPosthogProvider);
+      telemetry.featureUsed('latency_test', telemetry.captureGeneration());
+      final generation = telemetry.captureGeneration(diagnostic: true);
       final session = widget.session;
       return await ref
           .read(proxiesActionProvider.notifier)
           .delayTestNodes(
             proxies,
             url,
-            onMeasured: generation == null || telemetry == null
+            onMeasured: generation == null
                 ? null
                 : (metrics) {
                     if (!mounted ||
@@ -595,17 +477,14 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     final nodes = privateTransport && bundle == null
         ? const <ZolnitNode>[]
         : widget.session.nodeList;
-    final metadata = bundle == null
-        ? const ZolnitRouteMetadata({}, null)
-        : _serverHosts(bundle);
-    final hosts = metadata?.hosts;
-    final entries = hosts == null
-        ? const <ZolnitRouteEntry>[]
-        : _routeEntries(
-            nodes,
-            metadata!,
-            bundle?.exitIds ?? const <String, String>{},
-          );
+    final metadata =
+        (bundle == null ? null : _serverHosts(bundle)) ??
+        const ZolnitRouteMetadata({}, null);
+    final entries = _routeEntries(
+      nodes,
+      metadata,
+      bundle?.exitIds ?? const <String, String>{},
+    );
     final regions = _regions(entries);
     final selector = _findSelector(ref);
     final activePath = _activePath(selector);
@@ -629,14 +508,8 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
             entry.primary,
     };
     final matching = _filtered(entries);
-    final failed = {
-      for (final entry in matching)
-        if (entry.members.every((node) => (delayOf(node) ?? 0) < 0)) entry.key,
-    };
     final filtered = sortZolnitRoutesByLatency(
-      matching
-          .where((entry) => _showFailed || !failed.contains(entry.key))
-          .toList(),
+      matching,
       (entry) => shown[entry.key]!,
       delayOf,
     );
@@ -647,12 +520,11 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
     final automatic =
         !selector.manual ||
         activePath.any(
-          (name) => groups.getGroup(name)?.type.isComputedSelected == true,
+          (name) =>
+              name == zolnitDefaultAutomaticGroup ||
+              groups.getGroup(name)?.type.isComputedSelected == true,
         );
     final canTest = currentAccount && !safe && core == CoreStatus.connected;
-    if (canTest) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _autoMeasure());
-    }
     final currentEntry = active == null
         ? null
         : entries.where((entry) => entry.contains(active)).firstOrNull;
@@ -719,26 +591,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                       onQueryChanged: (value) => setState(() => _query = value),
                       allLabel: l10n.zolnitAllRegions,
                       searchHint: l10n.zolnitSearchNodes,
-                      action: failed.isNotEmpty || _showFailed
-                          ? PopupMenuButton<bool>(
-                              key: const ValueKey('zolnit-nodes-filters'),
-                              tooltip: l10n.filter,
-                              icon: GlyphIcon(
-                                AppGlyphs.sliders,
-                                size: 19,
-                                color: colors.muted,
-                              ),
-                              onSelected: (value) =>
-                                  setState(() => _showFailed = value),
-                              itemBuilder: (_) => [
-                                CheckedPopupMenuItem(
-                                  value: !_showFailed,
-                                  checked: _showFailed,
-                                  child: Text(l10n.zolnitShowFailedNodes),
-                                ),
-                              ],
-                            )
-                          : null,
                     ),
                   ],
                 ),
@@ -762,7 +614,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                           if (!privateTransport || bundle != null)
                             Expanded(
                               child: Text(
-                                '${_showFailed ? l10n.zolnitAllNodes : l10n.zolnitAvailableRoutes} (${filtered.length})',
+                                '${l10n.zolnitAvailableRoutes} (${filtered.length})',
                                 style: zolnitText(
                                   context,
                                   13,
@@ -790,7 +642,7 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                             _DelayTestButton(
                               groupName:
                                   'zolnit-nodes-${widget.session.api.generation}',
-                              onPressed: () => _measureNodes(manual: true),
+                              onPressed: _measureNodes,
                             ),
                         ],
                       ),
@@ -800,8 +652,6 @@ class _ZolnitNodesPageState extends ConsumerState<ZolnitNodesPage> {
                         _EmptyState(
                           message: nodes.isEmpty
                               ? bundleMessage ?? l10n.zolnitNoNodes
-                              : failed.isNotEmpty && !_showFailed
-                              ? l10n.zolnitFailedNodesHidden
                               : l10n.zolnitNoMatchingNodes,
                           colors: colors,
                         )
@@ -917,7 +767,6 @@ class _Toolbar extends StatelessWidget {
     required this.onQueryChanged,
     required this.allLabel,
     required this.searchHint,
-    this.action,
   });
 
   final ZolnitSkin skin;
@@ -930,7 +779,6 @@ class _Toolbar extends StatelessWidget {
   final ValueChanged<String> onQueryChanged;
   final String allLabel;
   final String searchHint;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -973,16 +821,7 @@ class _Toolbar extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 3,
-      children: [
-        Row(
-          spacing: 6,
-          children: [
-            Expanded(child: search),
-            ?action,
-          ],
-        ),
-        filters,
-      ],
+      children: [search, filters],
     );
   }
 }

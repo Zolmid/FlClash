@@ -79,6 +79,9 @@ func handleResetNetwork() {
 	selectMu.Lock()
 	defer selectMu.Unlock()
 	ensureRoutingLeaseFreshLocked()
+	if defaultAutoCancel != nil {
+		startDefaultAutoLocked()
+	}
 	if state := activeRoutingLease; state != nil && !state.revoked {
 		stopAIAutoRacesLocked(state)
 		for _, service := range state.serviceOrder {
@@ -86,7 +89,6 @@ func handleResetNetwork() {
 				continue
 			}
 			service.aiAutoUnavailable = false
-			setSelectorRejectLocked(service.automaticGroup, service.automaticSelector)
 			reconcileAIAutoRaceLocked(state, service)
 		}
 	}

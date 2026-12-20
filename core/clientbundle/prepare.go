@@ -10,6 +10,8 @@ import (
 	"go.yaml.in/yaml/v3"
 )
 
+const DefaultAutomaticGroup = "zn.default.auto"
+
 type ServiceSpec struct {
 	GroupName, AutomaticGroup, ManualGroup string
 	AllowedProxies, AIAutoProxies          []string
@@ -163,12 +165,34 @@ func Prepare(body []byte, account, overlay string, now time.Time) (*Prepared, st
 	for _, key := range []string{"x-zolnit-routing", "zolnit-routing"} {
 		delete(config, key)
 	}
-	returnRoute := prepareReturnRoute(root.Data.Routing.UIGroups, validated.Bundle, nextGroups)
-	groupsForApp := make([]map[string]any, 0, len(nextGroups))
-	for _, group := range nextGroups {
-		groupsForApp = append(groupsForApp, group.(map[string]any))
+	if retired := prepareReturnRoute(root.Data.Routing.UIGroups, validated.Bundle, groups); retired != nil {
+		hidden := map[string]bool{retired.GroupName: true}
+		for _, option := range retired.Options {
+			hidden[option.Target] = true
+		}
+		for _, dispatch := range retired.Dispatches {
+			hidden[dispatch.GroupName] = true
+		}
+		for name := range defaultRuleTargets(config["rules"]) {
+			delete(hidden, name)
+		}
+		delete(hidden, DefaultAutomaticGroup)
+		for _, service := range services {
+			delete(hidden, service.GroupName)
+			delete(hidden, service.AutomaticGroup)
+			delete(hidden, service.ManualGroup)
+		}
+		for _, entry := range nextGroups {
+			group := entry.(map[string]any)
+			if !hidden[group["name"].(string)] {
+				continue
+			}
+			delete(group, "use")
+			group["type"] = "select"
+			group["proxies"] = []string{"DIRECT"}
+			group["hidden"] = true
+		}
 	}
-	config["proxy-groups"] = WithReturnRouteReject(groupsForApp, returnRoute)
 	document, err := yaml.Marshal(config)
 	if err != nil {
 		return nil, "invalid_connection_yaml"
@@ -188,12 +212,10 @@ func Prepare(body []byte, account, overlay string, now time.Time) (*Prepared, st
 	metadataHash := sha256.Sum256(metadata)
 	return &Prepared{Document: document, Bundle: validated.Bundle, Digest: hex.EncodeToString(hash[:]),
 		MetadataDigest: hex.EncodeToString(metadataHash[:]),
-		Services:       services,
-		ReturnRoute:    returnRoute}, ""
+		Services:       services}, ""
 }
 
-func addDefaultAutomaticGroup(rawRules any, groups []any, validated *Validated, services []ServiceSpec) []any {
-	const automatic = "zn.default.auto"
+func defaultRuleTargets(rawRules any) map[string]bool {
 	rules, _ := rawRules.([]any)
 	defaults := map[string]bool{}
 	for _, raw := range rules {
@@ -203,6 +225,12 @@ func addDefaultAutomaticGroup(rawRules any, groups []any, validated *Validated, 
 			defaults[strings.TrimSpace(name)] = true
 		}
 	}
+	return defaults
+}
+
+func addDefaultAutomaticGroup(rawRules any, groups []any, validated *Validated, services []ServiceSpec) []any {
+	const automatic = DefaultAutomaticGroup
+	defaults := defaultRuleTargets(rawRules)
 	if len(defaults) != 1 || validated.Proxies[automatic] != nil {
 		return groups
 	}
@@ -242,8 +270,7 @@ func addDefaultAutomaticGroup(rawRules any, groups []any, validated *Validated, 
 	}
 	primary["proxies"] = append([]any{automatic}, members...)
 	return append(groups, map[string]any{
-		"name": automatic, "type": "url-test", "proxies": candidates,
-		"url": "https://www.gstatic.com/generate_204", "interval": 300, "lazy": true,
+		"name": automatic, "type": "select", "proxies": append([]string{"REJECT"}, candidates...),
 	})
 }
 
