@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/metacubex/mihomo/component/ca"
-	"github.com/metacubex/mihomo/tunnel"
 )
 
 type dispatchAuditWriter struct {
@@ -99,84 +98,49 @@ func TestAcceptanceReturnDispatchIsolated(t *testing.T) {
 	defer server.listener.Close()
 	initial := dispatchProtocolFixture(t, server, fingerprint, false, scenario == "bypass_parent", false)
 	renewed := dispatchProtocolFixture(t, server, fingerprint, true, false, scenario == "metadata_loss")
-	set := func(enabled bool, role string) string {
-		value := acceptanceAction("set_return_routing")
-		value["enabled"] = enabled
-		if role != "" {
-			value["role"] = role
-		}
-		return acceptanceLine(value)
-	}
-	probe := func(role string, local bool) string {
-		value := acceptanceAction("probe")
-		value["url"], value["cn_provider"] = destination.URL, "synthetic-cn"
-		if local {
-			value["action"] = "probe_local_return"
-		} else {
-			value["role"] = role
-		}
-		return acceptanceLine(value)
-	}
 	parts := []string{acceptanceInstall("install", initial)}
-	if scenario == "disabled" {
-		parts = append(parts, acceptanceReturn("select_return", "direct"), probe("direct", false))
-	} else {
-		if scenario == "normal" {
-			parts = append(parts, probe("", true))
-		}
-		for _, role := range []string{"direct", "hk_lite", "hk_optimized"} {
-			parts = append(parts, set(true, role))
-			if scenario != "metadata_loss" {
-				parts = append(parts, probe(role, false))
-			}
-		}
+	if scenario != "disabled" {
 		parts = append(parts, acceptanceInstall("renew", renewed))
-		parts = append(parts, acceptanceReturn("assert_stale_return", "hk_lite"), probe("hk_optimized", false))
-		parts = append(parts, set(false, ""), probe("", true))
 	}
-	parts = append(parts, acceptanceLine(acceptanceAction("finish")))
-	blocked := false
-	output := &dispatchAuditWriter{onReport: func(report acceptanceReport) {
-		if scenario == "metadata_loss" && report.Action == "renew" && report.Code == "install_failed" {
-			selectMu.Lock()
-			defer selectMu.Unlock()
-			state := activeRoutingLease
-			if state == nil || state.returnRoute == nil || !state.returnRoute.blocked {
-				t.Fatal("replacement did not block revoked dispatch")
-			}
-			for _, d := range state.returnRoute.dispatches {
-				if d.selector.Now() != d.spec.ReturnTarget {
-					t.Fatal("replacement leaked local")
-				}
-			}
-			selector, ok := returnRouteSelector(&state.returnRoute.spec, tunnel.AllProxies())
-			blocked = ok && selector.Now() == "REJECT"
-		}
-	}}
-	input := &acceptanceStages{parts: parts, before: func(index int) {
-		if index > 0 && currentConfig != nil {
-			if ca.AddCertificate(string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: destination.Certificate().Raw}))) != nil {
-				t.Fatal("synthetic trust")
-			}
-		}
-	}}
-	ok := RunClientBundleAcceptance(input, output, strings.Repeat("a", 40), 10*time.Second)
-	if ok != (scenario == "normal") {
-		t.Fatalf("dispatch result: %s", output.String())
-	}
+	set := acceptanceAction("set_return_routing")
+	set["enabled"], set["role"] = true, "hk_lite"
+	parts = append(parts, acceptanceLine(set), acceptanceLine(acceptanceAction("finish")))
 	var last acceptanceReport
-	for _, line := range bytes.Split(bytes.TrimSpace(output.Bytes()), []byte{10}) {
-		_ = json.Unmarshal(line, &last)
+	probeCount := int32(0)
+	output := &dispatchAuditWriter{onReport: func(report acceptanceReport) {
+		last = report
+		if !report.OK || (report.Action != "install" && report.Action != "renew") {
+			return
+		}
+		owner := handleGetClientBundleOwner()
+		if owner == nil || owner.ReturnRouteGuard != nil {
+			t.Fatal("retired dispatch exposed a return-route guard")
+		}
+		if ca.AddCertificate(string(pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: destination.Certificate().Raw}))) != nil {
+			t.Fatal("synthetic trust")
+		}
+		result := handleProbe(&ProbeParams{Url: destination.URL, Timeout: 5000})
+		target := "fixture.return_dispatch"
+		if scenario == "bypass_parent" && report.Action == "install" {
+			target = initial["data"].(map[string]any)["routing"].(map[string]any)["ui_groups"].([]any)[0].(map[string]any)["group"].(string)
+		}
+		if result == nil || result.Error != "" || result.StatusCode != http.StatusNoContent ||
+			len(result.Chains) == 0 || result.Chains[0] != directProxyName || !nativeContains(result.Chains, target) {
+			t.Fatalf("retired dispatch did not keep the original rule and go direct: %+v", result)
+		}
+		probeCount++
+	}}
+	input := &acceptanceStages{parts: parts}
+	if RunClientBundleAcceptance(input, output, strings.Repeat("a", 40), 10*time.Second) ||
+		last.Action != "set_return_routing" || last.Code != "return_unavailable" {
+		t.Fatalf("retired dispatch accepted a write: %s", output.String())
 	}
-	expected := map[string]string{"normal": "ok", "disabled": "return_dispatch_mismatch", "bypass_parent": "return_route_mismatch", "metadata_loss": "install_failed"}[scenario]
-	if last.Code != expected || scenario == "metadata_loss" && !blocked {
-		t.Fatalf("dispatch proof failed: %s", output.String())
+	wantProbes := int32(2)
+	if scenario == "disabled" {
+		wantProbes = 1
 	}
-	if scenario == "normal" && (hits.Load() != 6 || forwarder.forwards.Load() != 4) {
-		t.Fatalf("network counts %d/%d", hits.Load(), forwarder.forwards.Load())
-	}
-	if scenario == "bypass_parent" && hits.Load() != 1 || scenario == "disabled" && hits.Load() != 0 {
-		t.Fatal("negative did not exercise intended path")
+	if probeCount != wantProbes || hits.Load() != wantProbes || forwarder.forwards.Load() != 0 {
+		t.Fatalf("wrong dispatch network counts: probes=%d hits=%d forwards=%d", probeCount, hits.Load(), forwarder.forwards.Load())
 	}
 	if isInit.Load() || currentConfig != nil {
 		t.Fatal("acceptance Core not cleaned")
