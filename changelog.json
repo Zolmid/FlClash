@@ -14,6 +14,11 @@
               "id": "5f461b0",
               "scope": "routing",
               "text": "Keep routes visible and connected while testing alternatives, reuse recent AI latency measurements, and retire return-to-China routing."
+            },
+            {
+              "id": "b3b78cf",
+              "scope": "routing",
+              "text": "Block Hong Kong exits in both AI routing modes, check restored selections, and allow reachable nodes in every other region."
             }
           ]
         }
